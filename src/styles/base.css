@@ -1,0 +1,30 @@
+/* Base mínima do NeuroPaladar (o resto do visual está em src/terapia/*.css, prefixo np-). */
+html, body, #root { min-height: 100%; }
+body { -webkit-font-smoothing: antialiased; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
+}
+
+.np-carregando-pagina { min-height: 100vh; }
+
+/* Herdado do Vouti (src/index.css de lá) e que o NeuroPaladar usava sem saber — mantido para o
+   visual ficar idêntico depois da separação. */
+*, ::before, ::after { border-color: rgb(229, 231, 235); }
+body {
+  letter-spacing: -0.011em;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2 { letter-spacing: -0.03em; }
+
+/* Barra de rolagem fina (como era no Vouti). */
+* { scrollbar-width: thin; scrollbar-color: rgba(43, 41, 35, 0.25) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(43, 41, 35, 0.25); border-radius: 4px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: rgba(43, 41, 35, 0.45); }

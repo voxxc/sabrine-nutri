@@ -1,0 +1,63 @@
+import { lazy, Suspense, type ComponentType } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { NpAuthProvider } from '@/terapia/NpAuthContext';
+
+// Cada tela em um arquivo próprio, carregado só quando abre.
+const pagina = <T extends ComponentType<any>>(carregar: () => Promise<{ default: T }>) => lazy(carregar);
+const secao = (nome: 'NpEstrategias' | 'NpReceitas' | 'NpVideos' | 'NpMesa') =>
+  pagina(() => import('@/terapia/NpSecao').then((m) => ({ default: m[nome] })));
+
+const NpLanding = pagina(() => import('@/terapia/NpLanding'));
+const NpEntrar = pagina(() => import('@/terapia/NpEntrar'));
+const NpConvite = pagina(() => import('@/terapia/NpConvite'));
+const NpPrivacidade = pagina(() => import('@/terapia/NpPrivacidade'));
+const NpShell = pagina(() => import('@/terapia/NpShell'));
+const NpInicio = pagina(() => import('@/terapia/NpInicio'));
+const NpProfissionais = pagina(() => import('@/terapia/NpProfissionais'));
+const NpPacientes = pagina(() => import('@/terapia/NpPacientes'));
+const NpPaciente = pagina(() => import('@/terapia/NpPaciente'));
+const NpBiblioteca = pagina(() => import('@/terapia/NpBiblioteca'));
+const NpConteudo = pagina(() => import('@/terapia/NpConteudo'));
+const NpEstrategias = secao('NpEstrategias');
+const NpReceitas = secao('NpReceitas');
+const NpVideos = secao('NpVideos');
+const NpMesa = secao('NpMesa');
+const NpEnvio = pagina(() => import('@/terapia/NpEnvio'));
+const NpHoje = pagina(() => import('@/terapia/NpHoje'));
+const NpPlano = pagina(() => import('@/terapia/NpPlano'));
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <NpAuthProvider>
+        <Suspense fallback={<div className="np-carregando-pagina" />}>
+          <Routes>
+            <Route path="/" element={<NpLanding />} />
+            <Route path="/entrar" element={<NpEntrar />} />
+            <Route path="/convite/:token" element={<NpConvite />} />
+            <Route path="/privacidade" element={<NpPrivacidade />} />
+            <Route path="/app" element={<NpShell />}>
+              <Route index element={<NpInicio />} />
+              <Route path="profissionais" element={<NpProfissionais />} />
+              <Route path="pacientes" element={<NpPacientes />} />
+              <Route path="pacientes/:id" element={<NpPaciente />} />
+              <Route path="biblioteca" element={<NpBiblioteca />} />
+              <Route path="biblioteca/:id" element={<NpConteudo />} />
+              <Route path="hoje" element={<NpHoje />} />
+              <Route path="plano" element={<NpPlano />} />
+              <Route path="envio" element={<NpEnvio />} />
+              <Route path="estrategias" element={<NpEstrategias />} />
+              <Route path="receitas" element={<NpReceitas />} />
+              <Route path="receitas/:cat" element={<NpReceitas />} />
+              <Route path="videos" element={<NpVideos />} />
+              <Route path="videos/:cat" element={<NpVideos />} />
+              <Route path="mesa" element={<NpMesa />} />
+              <Route path="mesa/:cat" element={<NpMesa />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </NpAuthProvider>
+    </BrowserRouter>
+  );
+}
