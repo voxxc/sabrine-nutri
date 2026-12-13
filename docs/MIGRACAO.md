@@ -35,18 +35,17 @@ biblioteca e 71 arquivos (~10 MB) no bucket. Ainda não há dados de paciente re
 - O projeto não tem mais nada do Vouti: Lovable, PWA, "Ver como", aviso de versão nova e React Query
   ficaram de fora. O build leva ~2 s, contra ~1 min do monorepo.
 
-## Etapa 1: repositório no GitHub (Daniel)
+## Etapa 1: repositório no GitHub
 
-1. Criar o repositório vazio, sem README (sugestão: `voxxc/neuropaladar`, **privado**).
-2. Ligar a pasta `C:\dev\neuropaladar` a ele e subir:
-   ```bash
-   git remote add origin git@github.com:voxxc/neuropaladar.git
-   git push -u origin main
-   ```
-   O ambiente do Claude não consegue dar push direto para o GitHub. Para ele poder subir sozinho
-   depois, há 2 jeitos:
-   - repetir o esquema do `vouti-front`: uma *deploy key* com escrita no repositório, guardada na VPS;
-   - o Daniel dá o push do PC.
+O repositório é **`voxxc/sabrine-nutri`** (criado pelo Daniel em 13/12), e o remote `origin` desta pasta já aponta para ele.
+
+O push sai do PC com uma deploy key só deste repositório. O lado privado fica em
+`C:\Users\danie\.ssh\sabrine_nutri_deploy` e nunca vai para o Git. Ela já está configurada em
+`git config core.sshCommand`, então basta `git push`. A chave pública precisa estar em GitHub →
+`voxxc/sabrine-nutri` → Settings → Deploy keys, com **Allow write access** marcado.
+
+Em outro PC: copiar a chave para `~/.ssh/` e rodar:
+`git config core.sshCommand "ssh -F /dev/null -i ~/.ssh/sabrine_nutri_deploy -o IdentitiesOnly=yes"`
 
 ## Etapa 2: o site passa a sair deste repositório (VPS, baixo risco)
 

@@ -1,7 +1,7 @@
 # NeuroPaladar
 
 Plataforma de terapia alimentar infantil da Nutri Sabrine Zambiazi (Cascavel/PR).
-No ar em **https://neuropaladar.vouti.com.br**.
+No ar em **https://neuropaladar.vouti.com.br**. Repositório: `voxxc/sabrine-nutri`.
 
 Este repositório nasceu em 12/12/2026, separado do monorepo `vouti-front`, onde o NeuroPaladar
 vivia em `src/neuropaladar/`. O código foi trazido sem mudança de comportamento e o visual foi
