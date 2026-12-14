@@ -37,7 +37,7 @@ export type CrmContato = {
   updated_at: string;
 };
 
-export type CrmTipoEvento = 'criado' | 'etapa' | 'responsavel' | 'nota' | 'ligacao' | 'whatsapp' | 'email' | 'consulta' | 'paciente' | 'tarefa';
+export type CrmTipoEvento = 'criado' | 'etapa' | 'responsavel' | 'nota' | 'ligacao' | 'whatsapp' | 'email' | 'consulta' | 'paciente' | 'tarefa' | 'lead';
 export type CrmEvento = { id: string; contato_id: string; tipo: CrmTipoEvento; texto: string | null; autor_id: string | null; created_at: string };
 
 export type CrmTarefa = {
@@ -67,6 +67,7 @@ export const EVENTO_ROTULO: Record<CrmTipoEvento, string> = {
   consulta: 'Consulta',
   paciente: 'Paciente',
   tarefa: 'Tarefa',
+  lead: 'Anúncio',
 };
 export const EVENTOS_MANUAIS: CrmTipoEvento[] = ['nota', 'ligacao', 'whatsapp', 'email', 'consulta'];
 
@@ -256,4 +257,17 @@ export const chamarFuncao = async <T = any>(nome: string, body: Record<string, u
 export const contarNaoLidas = async () => {
   const { data } = await crm.from('wa_conversas').select('nao_lidas').gt('nao_lidas', 0).eq('arquivada', false);
   return ((data ?? []) as { nao_lidas: number }[]).reduce((s, c) => s + c.nao_lidas, 0);
+};
+
+// ------------------------------------------------------------------ Lead Ads da Meta
+export type MetaConexao = {
+  id: string; nome: string; app_id: string | null; page_id: string; page_nome: string | null; verify_token: string;
+  status: 'desconectado' | 'conectado' | 'erro'; ultimo_erro: string | null; verificado_em: string | null; ultima_sincronizacao: string | null;
+  funil_id: string | null; etapa_id: string | null; responsavel_id: string | null; criar_tarefa: boolean;
+};
+export type MetaLead = {
+  id: string; conexao_id: string | null; leadgen_id: string; form_nome: string | null; ad_nome: string | null; campanha_nome: string | null;
+  respostas: { campo: string; valor: string }[]; nome: string | null; telefone: string | null; email: string | null;
+  contato_id: string | null; contato_novo: boolean; recebido_por: 'webhook' | 'sincronizacao' | 'teste'; erro: string | null;
+  criado_em_meta: string | null; created_at: string;
 };

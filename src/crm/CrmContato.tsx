@@ -7,7 +7,7 @@ import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
 import {
   carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
   numeroOuNulo, telefoneBonito, telefoneCanonico,
-  type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento,
+  type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
 } from './crmClient';
 
 type Form = Record<'nome' | 'telefone' | 'email' | 'cidade' | 'crianca_nome' | 'crianca_nascimento' | 'queixa' | 'origem_id'
@@ -33,6 +33,7 @@ const CrmContato = () => {
   const [pessoas, setPessoas] = useState<CrmPessoa[]>([]);
   const [eventos, setEventos] = useState<CrmEvento[]>([]);
   const [tarefas, setTarefas] = useState<CrmTarefa[]>([]);
+  const [leads, setLeads] = useState<MetaLead[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
@@ -60,6 +61,8 @@ const CrmContato = () => {
     });
     void recarregarEventos();
     void recarregarTarefas();
+    void crm.from('meta_leads').select('*').eq('contato_id', id).order('created_at', { ascending: false })
+      .then(({ data }: { data: MetaLead[] | null }) => setLeads(data ?? []));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
@@ -265,6 +268,18 @@ const CrmContato = () => {
         </div>
 
         <aside className="np-ficha-lado crm-lado">
+          {leads.length > 0 && (
+            <section className="np-bloco">
+              <div className="np-bloco-cab"><h3>Formulário do anúncio</h3></div>
+              {leads.map((l) => (
+                <div key={l.id} className="crm-lead-respostas">
+                  <p className="np-dica-esq">{dataHora(l.criado_em_meta ?? l.created_at)}{l.form_nome ? ` · ${l.form_nome}` : ''}{l.campanha_nome ? ` · ${l.campanha_nome}` : ''}</p>
+                  <dl>{l.respostas.map((r, i) => <div key={i}><dt>{r.campo}</dt><dd>{r.valor}</dd></div>)}</dl>
+                </div>
+              ))}
+            </section>
+          )}
+
           <section className="np-bloco">
             <div className="np-bloco-cab"><h3>Tarefas</h3></div>
             <CrmNovaTarefa contatoId={c.id} pessoas={pessoas} aoCriar={(t) => setTarefas((l) => [t, ...l])} />

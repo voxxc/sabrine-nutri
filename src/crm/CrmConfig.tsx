@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho } from './CrmUi';
 import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
+import { CrmMetaLeadsConfig } from './CrmMetaLeadsConfig';
 import { carregarConfig, CORES_ETAPA, crm, TIPO_ETAPA_ROTULO, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmTipoEtapa } from './crmClient';
 
 const CrmConfig = () => {
@@ -190,6 +191,7 @@ const CrmConfig = () => {
         </section>
       </div>
       <CrmWhatsAppConfig />
+      <CrmMetaLeadsConfig />
     </>
   );
 };

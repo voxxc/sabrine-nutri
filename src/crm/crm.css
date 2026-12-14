@@ -234,3 +234,13 @@
   .crm-chat-acoes .np-btn { flex: 1; }
   .crm-chat-compor { padding: 10px; }
 }
+
+/* leads dos anúncios */
+.crm-lead-linha { cursor: pointer; }
+.crm-lead-linha:hover td { background: var(--creme); }
+.crm-lead-respostas td { background: var(--creme); }
+.crm-lead-respostas dl { margin: 0; display: grid; gap: 6px; }
+.crm-lead-respostas dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; }
+.crm-lead-respostas dt { font-size: 13px; color: var(--suave); }
+.crm-lead-respostas dd { margin: 0; font-size: 14px; color: var(--tinta); white-space: pre-wrap; }
+.crm-ev.lead::before { background: var(--damasco); }

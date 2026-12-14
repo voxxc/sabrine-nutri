@@ -50,9 +50,26 @@ App Secret). Publicar: `bash infra/supabase/publicar-funcoes.sh` na VPS.
 Ainda não tem: modelos (templates) da Meta para escrever fora das 24 h, envio de mídia, follow-up agendado.
 Atualização das telas por consulta a cada 4–8 s (o realtime do Supabase está desligado para economizar memória).
 
+## Lead Ads da Meta (pronto para configurar; nenhuma Página ligada ainda)
+Em **CRM › Configurações › Anúncios da Meta** (admin): ID da Página, App ID, App Secret e token do usuário do
+sistema (`leads_retrieval`, `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, `pages_manage_ads`,
+`ads_read`), mais funil/etapa/responsável de destino. "Salvar e conferir" pega o token da Página e assina o app no
+campo `leadgen`. No app da Meta › Webhooks › objeto **Page** › campo **leadgen**: URL
+`https://neuropaladar.vouti.com.br/functions/v1/meta-leads-webhook` + Verify token da conexão.
+- Lead chega → `meta_leads` (uma vez só por leadgen_id) → contato novo no funil (origem "Anúncio (Meta)", respostas do
+  formulário na queixa) ou, se o telefone/e-mail já existe, evento "Preencheu de novo" no contato → tarefa "Responder
+  lead" com prazo de 1 h (desligável).
+- Aviso que não deu para ler (token vencido etc.) fica guardado com o erro; "Sincronizar" lê de novo.
+- **Sincronizar** busca os leads dos últimos 30 dias de todos os formulários da Página (garantia contra aviso perdido).
+- **Gerar lead de teste** mostra o caminho inteiro sem anúncio de verdade (marcado como teste; apagar o contato depois).
+- Tela **Leads** (`/app/crm/leads`): lista com respostas, campanha, se virou contato novo; resumo de 7 dias.
+- Funções: `meta-leads` (configurar, sincronizar, teste) e `meta-leads-webhook` (confere `X-Hub-Signature-256`).
+- Pedir à Meta o **Advanced Access** de `leads_retrieval`/`ads_read` cedo (app em modo de desenvolvimento só vê leads
+  de quem tem papel no app).
+
 ## Próximos módulos (ordem do inventário)
 1. **WhatsApp — complementos**: modelos da Meta, envio de foto/áudio, follow-up agendado.
-2. **Meta Lead Ads**: lead do anúncio cai sozinho no funil (webhook `leadgen` + sincronizar), aviso de lead novo.
+2. **Aviso de lead novo por WhatsApp** para a equipe (quando houver número conectado).
 3. **Consultas/agenda**: agendar a partir do card (move para "Consulta agendada"), lembrete, no-show.
 4. **IA**: resumo da conversa / anamnese; depois atendimento automático.
 5. Relatórios do Meta Ads e Instagram (depende de App Review).

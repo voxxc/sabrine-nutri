@@ -14,6 +14,7 @@ export const CrmAbas = () => {
   const abas = [
     { para: '/app/crm', rot: 'Funil', fim: true },
     { para: '/app/crm/conversas', rot: 'Conversas' },
+    { para: '/app/crm/leads', rot: 'Leads' },
     { para: '/app/crm/contatos', rot: 'Contatos' },
     { para: '/app/crm/tarefas', rot: 'Tarefas' },
     ...(ehAdmin ? [{ para: '/app/crm/config', rot: 'Configurações' }] : []),
