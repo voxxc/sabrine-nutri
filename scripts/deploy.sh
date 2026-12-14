@@ -22,6 +22,8 @@ tar -C dist -czf - . | ssh -F /dev/null -i "$CHAVE" -o BatchMode=yes "$VPS" "
   # assets/ novos entram sem apagar os antigos (abas abertas não quebram); index.html por último
   mkdir -p '$DESTINO'/assets
   cp -a \"\$novo\"/assets/. '$DESTINO'/assets/
+  # demais pastas do public/ (ex.: marca/) e, por último, os arquivos soltos (index.html)
+  find \"\$novo\" -mindepth 1 -maxdepth 1 -type d ! -name assets -exec cp -a {} '$DESTINO'/ \;
   find \"\$novo\" -maxdepth 1 -type f -exec cp -a {} '$DESTINO'/ \;
   rm -rf \"\$novo\"
   chown -R root:root '$DESTINO'
