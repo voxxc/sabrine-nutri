@@ -532,3 +532,17 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 .cx-investido { justify-content: flex-start; }
 .cx-investido > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: auto; } .cx-investido-itens { flex: none; }
 .cx-dash .crm-link { min-height: 0; height: auto; padding: 0; }
+
+/* ---------------------------------------------------------------- NeuroPaladar dentro do menu lateral (administração) */
+.np-admin .np-dentro-admin { background: transparent; min-height: 0; }
+.np-admin .np-dentro-admin .np-w { max-width: none; padding-left: 0; padding-right: 0; }
+.np-cfg { padding: 20px; gap: 14px; display: grid; }
+.np-cfg-lista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.np-cfg-lista li { display: flex; align-items: center; gap: 6px; }
+.np-cfg-ordem { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; background: var(--muted); font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.np-cfg-campos { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.np-cfg-campos:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.np-cfg-lista .cx-icone-btn:disabled { opacity: .3; cursor: default; }
+.np-cfg-novo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.np-cfg-novo .cx-input { flex: 1; min-width: 180px; }
+@media (max-width: 700px) { .np-cfg-campos:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); } }

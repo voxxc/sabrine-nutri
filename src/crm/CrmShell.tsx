@@ -15,7 +15,7 @@ import './crm-temas.css';
 import './crm-tema.css';
 import './crm.css';
 
-type Icone = ComponentType<SVGProps<SVGSVGElement> & { size?: number | string }>;
+export type Icone = ComponentType<SVGProps<SVGSVGElement> & { size?: number | string }>;
 
 /** Ícone do Google Ads em traço, no mesmo peso dos ícones do lucide (igual ao do CRM Solvenza). */
 export const GoogleAdsIcon: Icone = (props) => (
@@ -25,8 +25,8 @@ export const GoogleAdsIcon: Icone = (props) => (
   </svg>
 );
 
-type Filho = { titulo: string; url: string; icone: Icone; fim?: boolean };
-type Item = { titulo: string; icone: Icone; url?: string; fim?: boolean; filhos?: Filho[]; badge?: number };
+export type Filho = { titulo: string; url: string; icone: Icone; fim?: boolean };
+export type Item = { titulo: string; icone: Icone; url?: string; fim?: boolean; filhos?: Filho[]; badge?: number };
 
 const ROTULOS: [RegExp, string][] = [
   [/^\/crm\/?$/, 'Dashboard'], [/^\/crm\/pipelines/, 'Pipelines'], [/^\/crm\/contatos\/./, 'Ficha do contato'],
@@ -38,7 +38,7 @@ const ROTULOS: [RegExp, string][] = [
 const iniciais = (nome: string) =>
   nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·';
 
-const ItemComFilhos = ({ item }: { item: Item }) => {
+export const ItemComFilhos = ({ item }: { item: Item }) => {
   const { pathname } = useLocation();
   const ativo = (item.filhos ?? []).some((f) => pathname === f.url || pathname.startsWith(`${f.url}/`));
   const [aberto, setAberto] = useState(ativo);
@@ -66,7 +66,7 @@ const ItemComFilhos = ({ item }: { item: Item }) => {
   );
 };
 
-const Grupo = ({ rotulo, itens }: { rotulo: string; itens: Item[] }) => (
+export const Grupo = ({ rotulo, itens }: { rotulo: string; itens: Item[] }) => (
   <>
     <p className="cx-nav-secao">{rotulo}</p>
     {itens.map((i) => {
@@ -93,7 +93,7 @@ const luz = (cor: string): number | null => {
   return v ? 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] : null;
 };
 /** Logo da Sabrine no topo do menu: bege (original) na sidebar escura, verde-oliva na clara. */
-const LogoMarca = () => {
+export const LogoMarca = ({ para = '/crm', titulo = 'Ir para o Dashboard' }: { para?: string; titulo?: string }) => {
   const [clara, setClara] = useState(false);
   useEffect(() => {
     const ver = () => {
@@ -109,15 +109,24 @@ const LogoMarca = () => {
     return () => { mo.disconnect(); clearTimeout(t); };
   }, []);
   return (
-    <Link to="/crm" className="cx-logo" title="Ir para o Dashboard" aria-label="Sabrine Zambiazi Nutricionista — ir para o início">
+    <Link to={para} className="cx-logo" title={titulo} aria-label="Sabrine Zambiazi Nutricionista — ir para o início">
       <img src={clara ? '/marca/sabrine-logo-oliva.png' : '/marca/sabrine-logo-bege.png'} alt="Sabrine Zambiazi Nutricionista" />
     </Link>
   );
 };
 
-const Avatar = ({ nome }: { nome: string }) => {
+export const Avatar = ({ nome }: { nome: string }) => {
   const { prefs } = useAparencia();
   return <span className="cx-avatar" aria-hidden="true">{prefs.avatar_url ? <img src={prefs.avatar_url} alt="" /> : iniciais(nome)}</span>;
+};
+
+/** Fontes do visual Solvenza (CRM e administração do NeuroPaladar). */
+export const carregarFonteCx = () => {
+  if (document.getElementById('cx-fonte')) return;
+  const l = document.createElement('link');
+  l.id = 'cx-fonte'; l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Cormorant+Garamond:wght@500;600;700&display=swap';
+  document.head.appendChild(l);
 };
 
 const CrmShell = () => {
@@ -129,6 +138,9 @@ const CrmShell = () => {
 
   useEffect(() => {
     document.title = 'CRM · Sabrine Nutri';
+    carregarFonteCx();
+  }, []);
+  useEffect(() => {
     if (!document.getElementById('cx-fonte')) {
       const l = document.createElement('link');
       l.id = 'cx-fonte'; l.rel = 'stylesheet';

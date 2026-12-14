@@ -25,6 +25,12 @@ const NpMesa = secao('NpMesa');
 const NpEnvio = pagina(() => import('@/terapia/NpEnvio'));
 const NpHoje = pagina(() => import('@/terapia/NpHoje'));
 const NpPlano = pagina(() => import('@/terapia/NpPlano'));
+const npCfg = (nome: 'NpConfigLayout' | 'NpConfigCategorias' | 'NpConfigObjetivos' | 'NpConfigDegraus') =>
+  pagina(() => import('@/terapia/NpConfig').then((m) => ({ default: m[nome] })));
+const NpConfigLayout = npCfg('NpConfigLayout');
+const NpConfigCategorias = npCfg('NpConfigCategorias');
+const NpConfigObjetivos = npCfg('NpConfigObjetivos');
+const NpConfigDegraus = npCfg('NpConfigDegraus');
 const CrmShell = pagina(() => import('@/crm/CrmShell'));
 const CrmEntrar = pagina(() => import('@/crm/CrmEntrar'));
 const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
@@ -91,6 +97,12 @@ export default function App() {
               <Route path="videos/:cat" element={<NpVideos />} />
               <Route path="mesa" element={<NpMesa />} />
               <Route path="mesa/:cat" element={<NpMesa />} />
+              <Route path="config" element={<NpConfigLayout />}>
+                <Route index element={<Navigate to="categorias" replace />} />
+                <Route path="categorias" element={<NpConfigCategorias />} />
+                <Route path="objetivos" element={<NpConfigObjetivos />} />
+                <Route path="degraus" element={<NpConfigDegraus />} />
+              </Route>
             </Route>
             {/* CRM: sistema separado do NeuroPaladar, mesmo login */}
             <Route path="/crm/entrar" element={<CrmEntrar />} />

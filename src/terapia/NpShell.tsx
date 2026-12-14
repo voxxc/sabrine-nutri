@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { NpCarregando, NpPagina } from './NpPagina';
 import { NpWordmark } from './NpMarca';
 import { lerModoCalmo, PAPEL_ROTULO, salvarModoCalmo } from './npClient';
 import { useNpAuth } from './NpAuthContext';
+// menu lateral da administração: só carrega (com o CSS do CRM) para quem administra
+const NpAdminShell = lazy(() => import('./NpAdminShell'));
 
 export type NpShellCtx = { calmo: boolean };
 
@@ -11,12 +13,14 @@ const iniciais = (nome: string) =>
   nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·';
 
 const NpShell = () => {
-  const { user, perfil, loading, signOut } = useNpAuth();
+  const { user, perfil, loading, signOut, ehFamilia } = useNpAuth();
   const nav = useNavigate();
   const [calmo, setCalmo] = useState(lerModoCalmo);
 
   if (loading) return <NpCarregando />;
   if (!user || !perfil || perfil.status !== 'ativo') return <Navigate to="/entrar" replace />;
+  // quem administra (admin, equipe, nutricionista) usa o menu lateral; a família fica com os botões no meio
+  if (!ehFamilia) return <Suspense fallback={<NpCarregando />}><NpAdminShell /></Suspense>;
 
   const alternarCalmo = () => {
     setCalmo((v) => {
