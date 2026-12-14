@@ -49,14 +49,14 @@ const CrmLeads = () => {
     <>
       <CrmCabecalho
         titulo="Leads" enfase="dos anúncios." atual="Leads"
-        acoes={conexoes.length ? <button type="button" className="np-btn cheio" onClick={() => void sincronizar()} disabled={sincronizando}>{sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button> : undefined}
+        acoes={conexoes.length ? <button type="button" className="cx-btn cheio" onClick={() => void sincronizar()} disabled={sincronizando}>{sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button> : undefined}
       />
-      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       {conexoes.length === 0 && (
-        <article className="np-card">
+        <article className="cx-card">
           <h3>Nenhuma Página de anúncios conectada</h3>
-          <p>A administração conecta em <Link to="/app/crm/config">CRM › Configurações › Anúncios da Meta</Link>. Depois disso, cada formulário preenchido vira contato no funil.</p>
+          <p>A administração conecta em <Link to="/crm/config">CRM › Configurações › Anúncios da Meta</Link>. Depois disso, cada formulário preenchido vira contato no funil.</p>
         </article>
       )}
 
@@ -67,29 +67,29 @@ const CrmLeads = () => {
             <div><b>{(leads ?? []).filter((l) => l.contato_novo && l.recebido_por !== 'teste').length}</b><span>viraram contato novo</span></div>
             {porCampanha.slice(0, 2).map(([nome, n]) => <div key={nome}><b>{n}</b><span>{nome}</span></div>)}
           </div>
-          <div className="np-card crm-tabela-wrap">
-            <table className="np-tabela crm-tabela">
+          <div className="cx-card crm-tabela-wrap">
+            <table className="cx-tabela crm-tabela">
               <thead><tr><th>Quando</th><th>Nome</th><th>Telefone</th><th>Formulário / campanha</th><th>No CRM</th></tr></thead>
               <tbody>
                 {leads.map((l) => (
                   <Fragment key={l.id}>
                     <tr className="crm-lead-linha" onClick={() => setAberto((a) => (a === l.id ? null : l.id))}>
-                      <td>{dataHora(l.criado_em_meta ?? l.created_at)}{l.recebido_por === 'teste' && <span className="np-tag info"> teste</span>}</td>
+                      <td>{dataHora(l.criado_em_meta ?? l.created_at)}{l.recebido_por === 'teste' && <span className="cx-tag info"> teste</span>}</td>
                       <td className="nome">{l.nome ?? '—'}</td>
                       <td>{telefoneBonito(l.telefone) || '—'}</td>
                       <td>{l.form_nome ?? '—'}{l.campanha_nome ? <small> · {l.campanha_nome}</small> : null}</td>
                       <td>
-                        {l.erro ? <span className="np-tag atencao" title={l.erro}>Não lido</span>
-                          : l.contato_id ? <Link to={`/app/crm/contatos/${l.contato_id}`} onClick={(e) => e.stopPropagation()}>{l.contato_novo ? 'Contato novo' : 'Já era contato'}</Link>
+                        {l.erro ? <span className="cx-tag atencao" title={l.erro}>Não lido</span>
+                          : l.contato_id ? <Link to={`/crm/contatos/${l.contato_id}`} onClick={(e) => e.stopPropagation()}>{l.contato_novo ? 'Contato novo' : 'Já era contato'}</Link>
                             : '—'}
                       </td>
                     </tr>
                     {aberto === l.id && (
                       <tr className="crm-lead-respostas"><td colSpan={5}>
-                        {l.erro ? <p className="np-erro">{l.erro}. Clique em Sincronizar para tentar de novo.</p> : (
+                        {l.erro ? <p className="cx-erro">{l.erro}. Clique em Sincronizar para tentar de novo.</p> : (
                           <dl>{l.respostas.map((r, i) => <div key={i}><dt>{r.campo}</dt><dd>{r.valor}</dd></div>)}</dl>
                         )}
-                        {l.ad_nome && <p className="np-dica-esq">Anúncio: {l.ad_nome}</p>}
+                        {l.ad_nome && <p className="cx-dica-esq">Anúncio: {l.ad_nome}</p>}
                       </td></tr>
                     )}
                   </Fragment>
@@ -100,7 +100,7 @@ const CrmLeads = () => {
         </>
       )}
       {leads && leads.length === 0 && conexoes.length > 0 && (
-        <article className="np-card"><h3>Nenhum lead ainda</h3><p>Quando alguém preencher um formulário de anúncio, ele aparece aqui e no funil.</p></article>
+        <article className="cx-card"><h3>Nenhum lead ainda</h3><p>Quando alguém preencher um formulário de anúncio, ele aparece aqui e no funil.</p></article>
       )}
     </>
   );

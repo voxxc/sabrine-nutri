@@ -191,9 +191,9 @@ const CrmConversas = () => {
     return (
       <>
         <CrmCabecalho titulo="Conversas" enfase="do WhatsApp." atual="Conversas" />
-        <article className="np-card">
+        <article className="cx-card">
           <h3>Nenhum WhatsApp conectado ainda</h3>
-          <p>A administração conecta o número em <Link to="/app/crm/config">CRM › Configurações › WhatsApp</Link>: por QR code (o número que a clínica já usa) ou pela API oficial da Meta.</p>
+          <p>A administração conecta o número em <Link to="/crm/config">CRM › Configurações › WhatsApp</Link>: por QR code (o número que a clínica já usa) ou pela API oficial da Meta.</p>
         </article>
       </>
     );
@@ -208,15 +208,15 @@ const CrmConversas = () => {
       <div className={`crm-chat ${mostrarPainel ? 'com-conversa' : ''}`}>
         <aside className="crm-chat-lista">
           <div className="crm-chat-filtros">
-            <input className="np-input" type="search" placeholder="Buscar conversa…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar conversa" />
+            <input className="cx-input" type="search" placeholder="Buscar conversa…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar conversa" />
             <div className="crm-segmento" role="group" aria-label="Filtro">
               <button type="button" aria-pressed={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas</button>
               <button type="button" aria-pressed={filtro === 'nao_lidas'} onClick={() => setFiltro('nao_lidas')}>Não lidas</button>
               <button type="button" aria-pressed={filtro === 'arquivadas'} onClick={() => setFiltro('arquivadas')}>Arquivadas</button>
             </div>
           </div>
-          {conversas === null ? <p className="np-vazio crm-chat-vazio">Carregando…</p> : lista.length === 0 ? (
-            <p className="np-vazio crm-chat-vazio">{filtro === 'todas' && !busca ? 'Nenhuma conversa ainda. Quando alguém mandar mensagem para o número conectado, ela aparece aqui.' : 'Nada com esse filtro.'}</p>
+          {conversas === null ? <p className="cx-vazio crm-chat-vazio">Carregando…</p> : lista.length === 0 ? (
+            <p className="cx-vazio crm-chat-vazio">{filtro === 'todas' && !busca ? 'Nenhuma conversa ainda. Quando alguém mandar mensagem para o número conectado, ela aparece aqui.' : 'Nada com esse filtro.'}</p>
           ) : (
             <ul>
               {lista.map((c) => (
@@ -260,11 +260,11 @@ const CrmConversas = () => {
                 </div>
                 <div className="crm-chat-acoes">
                   {aberta?.contato_id || novoContato ? (
-                    <Link className="np-btn vazado" to={`/app/crm/contatos/${aberta?.contato_id ?? novoContato?.id}`}>Ficha</Link>
+                    <Link className="cx-btn vazado" to={`/crm/contatos/${aberta?.contato_id ?? novoContato?.id}`}>Ficha</Link>
                   ) : aberta ? (
-                    <button type="button" className="np-btn vazado" onClick={() => void criarContato()}>Criar contato</button>
+                    <button type="button" className="cx-btn vazado" onClick={() => void criarContato()}>Criar contato</button>
                   ) : null}
-                  {aberta && <button type="button" className="np-btn vazado" onClick={() => void arquivar()}>{aberta.arquivada ? 'Desarquivar' : 'Arquivar'}</button>}
+                  {aberta && <button type="button" className="cx-btn vazado" onClick={() => void arquivar()}>{aberta.arquivada ? 'Desarquivar' : 'Arquivar'}</button>}
                 </div>
               </header>
 
@@ -287,11 +287,11 @@ const CrmConversas = () => {
               {foraDaJanela && (
                 <p className="crm-chat-aviso">Pela API oficial, texto livre só até 24 h depois da última mensagem da família. Fora disso a Meta exige um modelo aprovado (em breve aqui).</p>
               )}
-              {erro && <p className="np-erro crm-chat-erro" role="alert">{erro}</p>}
+              {erro && <p className="cx-erro crm-chat-erro" role="alert">{erro}</p>}
               <form className="crm-chat-compor" onSubmit={enviar}>
-                <textarea className="np-input" rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar}
+                <textarea className="cx-input" rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar}
                   placeholder="Escreva uma mensagem" title="Enter envia; Shift+Enter quebra a linha" maxLength={4096} aria-label="Mensagem" />
-                <button className="np-btn cheio" type="submit" disabled={!texto.trim()}>Enviar</button>
+                <button className="cx-btn cheio" type="submit" disabled={!texto.trim()}>Enviar</button>
               </form>
             </>
           )}

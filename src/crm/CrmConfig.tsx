@@ -24,7 +24,7 @@ const CrmConfig = () => {
   };
   useEffect(() => { void recarregar(); }, []);
 
-  if (!ehAdmin) return <Navigate to="/app/crm" replace />;
+  if (!ehAdmin) return <Navigate to="/crm" replace />;
 
   const erro = (texto: string) => setMsg({ tipo: 'erro', texto });
   const ok = (texto: string) => setMsg({ tipo: 'ok', texto });
@@ -124,16 +124,16 @@ const CrmConfig = () => {
   return (
     <>
       <CrmCabecalho titulo="Configurações" enfase="do CRM." atual="Configurações" />
-      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       <div className="crm-config">
-        <section className="np-bloco">
-          <div className="np-bloco-cab">
+        <section className="cx-bloco">
+          <div className="cx-bloco-cab">
             <h2>Funis e etapas</h2>
-            <button type="button" className="np-btn vazado" onClick={() => void criarFunil()}>Novo funil</button>
+            <button type="button" className="cx-btn vazado" onClick={() => void criarFunil()}>Novo funil</button>
           </div>
           <div className="crm-filtros">
-            <select className="np-input" value={funilId} onChange={(e) => setFunilId(e.target.value)} aria-label="Funil">
+            <select className="cx-input" value={funilId} onChange={(e) => setFunilId(e.target.value)} aria-label="Funil">
               {funis.map((f) => <option key={f.id} value={f.id}>{f.nome}{f.padrao ? ' (padrão)' : ''}{f.arquivado ? ' (arquivado)' : ''}</option>)}
             </select>
             {funil && (
@@ -149,12 +149,12 @@ const CrmConfig = () => {
             {lista.map((e, i) => (
               <li key={e.id}>
                 <CorEtapa cor={e.cor} />
-                <input className="np-input" defaultValue={e.nome} maxLength={60} aria-label="Nome da etapa"
+                <input className="cx-input" defaultValue={e.nome} maxLength={60} aria-label="Nome da etapa"
                   onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.nome) void salvarEtapa(e, { nome: v }); }} />
-                <select className="np-input" value={e.cor} onChange={(ev) => void salvarEtapa(e, { cor: ev.target.value })} aria-label="Cor">
+                <select className="cx-input" value={e.cor} onChange={(ev) => void salvarEtapa(e, { cor: ev.target.value })} aria-label="Cor">
                   {CORES_ETAPA.map((c) => <option key={c.id} value={c.id}>{c.rot}</option>)}
                 </select>
-                <select className="np-input" value={e.tipo} onChange={(ev) => void salvarEtapa(e, { tipo: ev.target.value as CrmTipoEtapa })} aria-label="Tipo">
+                <select className="cx-input" value={e.tipo} onChange={(ev) => void salvarEtapa(e, { tipo: ev.target.value as CrmTipoEtapa })} aria-label="Tipo">
                   {(Object.keys(TIPO_ETAPA_ROTULO) as CrmTipoEtapa[]).map((t) => <option key={t} value={t}>{TIPO_ETAPA_ROTULO[t]}</option>)}
                 </select>
                 <span className="crm-cfg-setas">
@@ -166,28 +166,28 @@ const CrmConfig = () => {
             ))}
           </ol>
           <form className="crm-cfg-nova" onSubmit={(ev) => { ev.preventDefault(); void criarEtapa(); }}>
-            <input className="np-input" value={novaEtapa} onChange={(e) => setNovaEtapa(e.target.value)} placeholder="Nova etapa" maxLength={60} aria-label="Nova etapa" />
-            <button type="submit" className="np-btn cheio" disabled={!novaEtapa.trim()}>Adicionar</button>
+            <input className="cx-input" value={novaEtapa} onChange={(e) => setNovaEtapa(e.target.value)} placeholder="Nova etapa" maxLength={60} aria-label="Nova etapa" />
+            <button type="submit" className="cx-btn cheio" disabled={!novaEtapa.trim()}>Adicionar</button>
           </form>
-          <p className="np-dica-esq">"Fechou" marca a data de fechamento e conta na conversão; "Não seguiu" pede o motivo na ficha.</p>
+          <p className="cx-dica-esq">"Fechou" marca a data de fechamento e conta na conversão; "Não seguiu" pede o motivo na ficha.</p>
         </section>
 
-        <section className="np-bloco">
-          <div className="np-bloco-cab"><h2>Origens</h2></div>
+        <section className="cx-bloco">
+          <div className="cx-bloco-cab"><h2>Origens</h2></div>
           <ul className="crm-cfg-origens">
             {origens.map((o) => (
               <li key={o.id} className={o.ativo ? '' : 'inativa'}>
-                <input className="np-input" defaultValue={o.nome} maxLength={60} aria-label="Nome da origem"
+                <input className="cx-input" defaultValue={o.nome} maxLength={60} aria-label="Nome da origem"
                   onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== o.nome) void salvarOrigem(o, { nome: v }); }} />
                 <label className="crm-check"><input type="checkbox" checked={o.ativo} onChange={(ev) => void salvarOrigem(o, { ativo: ev.target.checked })} /> Em uso</label>
               </li>
             ))}
           </ul>
           <form className="crm-cfg-nova" onSubmit={(ev) => { ev.preventDefault(); void criarOrigem(); }}>
-            <input className="np-input" value={novaOrigem} onChange={(e) => setNovaOrigem(e.target.value)} placeholder="Nova origem" maxLength={60} aria-label="Nova origem" />
-            <button type="submit" className="np-btn cheio" disabled={!novaOrigem.trim()}>Adicionar</button>
+            <input className="cx-input" value={novaOrigem} onChange={(e) => setNovaOrigem(e.target.value)} placeholder="Nova origem" maxLength={60} aria-label="Nova origem" />
+            <button type="submit" className="cx-btn cheio" disabled={!novaOrigem.trim()}>Adicionar</button>
           </form>
-          <p className="np-dica-esq">Desmarcar "Em uso" esconde a origem dos cadastros novos sem mexer nos contatos antigos.</p>
+          <p className="cx-dica-esq">Desmarcar "Em uso" esconde a origem dos cadastros novos sem mexer nos contatos antigos.</p>
         </section>
       </div>
       <CrmWhatsAppConfig />

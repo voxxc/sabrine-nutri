@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { NpAuthProvider } from '@/terapia/NpAuthContext';
 
 // Cada tela em um arquivo próprio, carregado só quando abre.
@@ -25,6 +25,8 @@ const NpMesa = secao('NpMesa');
 const NpEnvio = pagina(() => import('@/terapia/NpEnvio'));
 const NpHoje = pagina(() => import('@/terapia/NpHoje'));
 const NpPlano = pagina(() => import('@/terapia/NpPlano'));
+const CrmShell = pagina(() => import('@/crm/CrmShell'));
+const CrmEntrar = pagina(() => import('@/crm/CrmEntrar'));
 const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
@@ -32,6 +34,12 @@ const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
 const CrmConfig = pagina(() => import('@/crm/CrmConfig'));
 const CrmConversas = pagina(() => import('@/crm/CrmConversas'));
 const CrmLeads = pagina(() => import('@/crm/CrmLeads'));
+
+// endereços antigos (/app/crm/...) do tempo em que o CRM ficava dentro do NeuroPaladar
+const ParaCrmNovo = () => {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/app\/crm/, '/crm') + search} replace />;
+};
 
 export default function App() {
   return (
@@ -60,14 +68,19 @@ export default function App() {
               <Route path="videos/:cat" element={<NpVideos />} />
               <Route path="mesa" element={<NpMesa />} />
               <Route path="mesa/:cat" element={<NpMesa />} />
-              <Route path="crm" element={<CrmFunil />} />
-              <Route path="crm/contatos" element={<CrmContatos />} />
-              <Route path="crm/contatos/:id" element={<CrmContato />} />
-              <Route path="crm/tarefas" element={<CrmTarefas />} />
-              <Route path="crm/conversas" element={<CrmConversas />} />
-              <Route path="crm/leads" element={<CrmLeads />} />
-              <Route path="crm/config" element={<CrmConfig />} />
             </Route>
+            {/* CRM: sistema separado do NeuroPaladar, mesmo login */}
+            <Route path="/crm/entrar" element={<CrmEntrar />} />
+            <Route path="/crm" element={<CrmShell />}>
+              <Route index element={<CrmFunil />} />
+              <Route path="conversas" element={<CrmConversas />} />
+              <Route path="leads" element={<CrmLeads />} />
+              <Route path="contatos" element={<CrmContatos />} />
+              <Route path="contatos/:id" element={<CrmContato />} />
+              <Route path="tarefas" element={<CrmTarefas />} />
+              <Route path="config" element={<CrmConfig />} />
+            </Route>
+            <Route path="/app/crm/*" element={<ParaCrmNovo />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

@@ -1,7 +1,13 @@
 # CRM da Sabrine Nutri
 
 Escrito do zero (14/12/2026), usando o CRM Solvenza só como manual ([INVENTARIO-CRM-SOLVENZA.md](INVENTARIO-CRM-SOLVENZA.md)).
-Fica dentro do mesmo sistema do NeuroPaladar: mesmo login, mesmo banco, em `/app/crm`.
+
+**É um sistema separado do NeuroPaladar** (decisão do Daniel, 14/12): mora em **`https://neuropaladar.vouti.com.br/crm`**,
+com casca e visual próprios no padrão do CRM Solvenza (fundo creme, tinta azul-marinho, destaque cobre, Inter;
+menu lateral de vidro flutuante, barra de vidro no topo) — `src/crm/CrmShell.tsx` + `src/crm/crm-tema.css` (classes `cx-*`).
+O NeuroPaladar (`/app`) fica só com a terapia (bibliotecas, vídeos, acompanhamento da família) e não mostra nada do CRM.
+Os dois usam o mesmo login e o mesmo banco da Sabrine; entrada do CRM em `/crm/entrar`. Endereços antigos `/crm/...`
+redirecionam para `/crm/...`.
 
 ## Quem vê
 - **Admin e nutricionistas** (`np_perfis.papel` admin/profissional): tudo do CRM.
@@ -11,11 +17,11 @@ Fica dentro do mesmo sistema do NeuroPaladar: mesmo login, mesmo banco, em `/app
 ## O que já existe (núcleo)
 | Tela | Rota | O que faz |
 |---|---|---|
-| Funil | `/app/crm` | Kanban por etapa; arrastar muda a etapa na hora; resumo (em andamento, novos 30 dias, fechados no mês, conversão); busca; "Meus" |
-| Contatos | `/app/crm/contatos` | Lista com busca, filtro por etapa/origem, arquivados, exportar planilha (CSV com `;`, abre no Excel) |
-| Ficha | `/app/crm/contatos/:id` | Dados do responsável e da criança, etapa, responsável, valores, histórico (nota/ligação/WhatsApp/e-mail/consulta), tarefas, botão WhatsApp/Ligar, **Virar paciente** (cria a criança no NeuroPaladar e liga os dois) |
-| Tarefas | `/app/crm/tarefas` | Minhas/da equipe, abertas/concluídas, prazo editável, atrasadas em destaque (o botão do início mostra quantas) |
-| Configurações | `/app/crm/config` | Funis (vários, um padrão), etapas (nome, cor, tipo andamento/fechou/não seguiu, ordem), origens |
+| Funil | `/crm` | Kanban por etapa; arrastar muda a etapa na hora; resumo (em andamento, novos 30 dias, fechados no mês, conversão); busca; "Meus" |
+| Contatos | `/crm/contatos` | Lista com busca, filtro por etapa/origem, arquivados, exportar planilha (CSV com `;`, abre no Excel) |
+| Ficha | `/crm/contatos/:id` | Dados do responsável e da criança, etapa, responsável, valores, histórico (nota/ligação/WhatsApp/e-mail/consulta), tarefas, botão WhatsApp/Ligar, **Virar paciente** (cria a criança no NeuroPaladar e liga os dois) |
+| Tarefas | `/crm/tarefas` | Minhas/da equipe, abertas/concluídas, prazo editável, atrasadas em destaque (o botão do início mostra quantas) |
+| Configurações | `/crm/config` | Funis (vários, um padrão), etapas (nome, cor, tipo andamento/fechou/não seguiu, ordem), origens |
 
 ## Banco (`supabase/migrations/20261214120000_crm_nucleo.sql`)
 `crm_funis`, `crm_etapas`, `crm_origens`, `crm_contatos` (o card), `crm_eventos` (histórico), `crm_tarefas`.
@@ -39,7 +45,7 @@ Dois jeitos, lado a lado, escolhidos em **CRM › Configurações › WhatsApp**
   (`https://neuropaladar.vouti.com.br/functions/v1/wa-webhook-meta`) e o Verify Token para colar no app da Meta
   (campo `messages`). Segredos ficam em `wa_segredos` e nunca voltam ao navegador.
 
-Tela **Conversas** (`/app/crm/conversas`): caixa única dos dois tipos, busca, não lidas, arquivar, mídia
+Tela **Conversas** (`/crm/conversas`): caixa única dos dois tipos, busca, não lidas, arquivar, mídia
 (foto/áudio/vídeo/documento em bucket privado `wa-midia`), criar contato a partir da conversa, "Conversar" na ficha.
 Número novo que escreve vira contato na 1ª etapa do funil padrão (origem WhatsApp; desligável por canal).
 A 1ª mensagem do dia de cada lado entra no histórico do contato.
@@ -62,7 +68,7 @@ campo `leadgen`. No app da Meta › Webhooks › objeto **Page** › campo **lea
 - Aviso que não deu para ler (token vencido etc.) fica guardado com o erro; "Sincronizar" lê de novo.
 - **Sincronizar** busca os leads dos últimos 30 dias de todos os formulários da Página (garantia contra aviso perdido).
 - **Gerar lead de teste** mostra o caminho inteiro sem anúncio de verdade (marcado como teste; apagar o contato depois).
-- Tela **Leads** (`/app/crm/leads`): lista com respostas, campanha, se virou contato novo; resumo de 7 dias.
+- Tela **Leads** (`/crm/leads`): lista com respostas, campanha, se virou contato novo; resumo de 7 dias.
 - Funções: `meta-leads` (configurar, sincronizar, teste) e `meta-leads-webhook` (confere `X-Hub-Signature-256`).
 - Pedir à Meta o **Advanced Access** de `leads_retrieval`/`ads_read` cedo (app em modo de desenvolvimento só vê leads
   de quem tem papel no app).

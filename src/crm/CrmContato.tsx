@@ -68,12 +68,12 @@ const CrmContato = () => {
   const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
 
   if (!ehProfissional) return <Navigate to="/app" replace />;
-  if (c === undefined) return <p className="np-lead">Carregando…</p>;
+  if (c === undefined) return <p className="cx-lead">Carregando…</p>;
   if (c === null || !form) {
     return (
       <>
         <CrmCabecalho titulo="Contato" enfase="não encontrado." atual="Contato" />
-        <article className="np-card"><p>Este contato não existe mais. <Link to="/app/crm">Voltar ao funil</Link></p></article>
+        <article className="cx-card"><p>Este contato não existe mais. <Link to="/crm">Voltar ao funil</Link></p></article>
       </>
     );
   }
@@ -166,7 +166,7 @@ const CrmContato = () => {
     if (!window.confirm(`Apagar ${c.nome} de vez? O histórico e as tarefas também somem. Não dá para desfazer.`)) return;
     const { error } = await crm.from('crm_contatos').delete().eq('id', c.id);
     if (error) { setMsg({ tipo: 'erro', texto: 'Não foi possível apagar.' }); return; }
-    nav('/app/crm/contatos', { replace: true });
+    nav('/crm/contatos', { replace: true });
   };
 
   const origemNome = origens.find((o) => o.id === form.origem_id)?.nome ?? '';
@@ -177,20 +177,20 @@ const CrmContato = () => {
         titulo={c.nome} enfase={c.crianca_nome ? `· ${c.crianca_nome}` : ''} atual={c.nome}
         acoes={(
           <>
-            {c.telefone && <Link className="np-btn cheio" to={`/app/crm/conversas?contato=${c.id}`}>Conversar</Link>}
-            {wa && <a className="np-btn vazado" href={wa} target="_blank" rel="noreferrer" title="Abre no WhatsApp deste computador/celular">WhatsApp Web</a>}
-            {c.telefone && <a className="np-btn vazado" href={`tel:+${telefoneCanonico(c.telefone)}`}>Ligar</a>}
+            {c.telefone && <Link className="cx-btn cheio" to={`/crm/conversas?contato=${c.id}`}>Conversar</Link>}
+            {wa && <a className="cx-btn vazado" href={wa} target="_blank" rel="noreferrer" title="Abre no WhatsApp deste computador/celular">WhatsApp Web</a>}
+            {c.telefone && <a className="cx-btn vazado" href={`tel:+${telefoneCanonico(c.telefone)}`}>Ligar</a>}
           </>
         )}
       />
 
-      {c.arquivado_em && <p className="np-aviso">Este contato está <b>arquivado</b> e não aparece no funil.</p>}
-      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+      {c.arquivado_em && <p className="cx-aviso">Este contato está <b>arquivado</b> e não aparece no funil.</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
-      <div className="np-ficha crm-ficha">
-        <div className="np-ficha-principal">
-          <section className="np-bloco">
-            <div className="np-bloco-cab">
+      <div className="cx-ficha crm-ficha">
+        <div className="cx-ficha-principal">
+          <section className="cx-bloco">
+            <div className="cx-bloco-cab">
               <h2>Etapa</h2>
               {etapa && <span className="crm-etapa-atual"><CorEtapa cor={etapa.cor} />{etapa.nome}</span>}
             </div>
@@ -201,16 +201,16 @@ const CrmContato = () => {
                 </button>
               ))}
             </div>
-            <div className="np-form-grade">
-              <label className="np-campo"><span>Responsável</span>
-                <select className="np-input" value={c.responsavel_id ?? ''} onChange={(e) => void mudar({ responsavel_id: e.target.value || null }, 'Responsável alterado.')}>
+            <div className="cx-form-grade">
+              <label className="cx-campo"><span>Responsável</span>
+                <select className="cx-input" value={c.responsavel_id ?? ''} onChange={(e) => void mudar({ responsavel_id: e.target.value || null }, 'Responsável alterado.')}>
                   <option value="">Ninguém</option>
                   {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
                 </select>
               </label>
               {funis.filter((f) => !f.arquivado).length > 1 && (
-                <label className="np-campo"><span>Funil</span>
-                  <select className="np-input" value={c.funil_id} onChange={(e) => {
+                <label className="cx-campo"><span>Funil</span>
+                  <select className="cx-input" value={c.funil_id} onChange={(e) => {
                     const prim = etapas.filter((x) => x.funil_id === e.target.value).sort((a, b) => a.ordem - b.ordem)[0];
                     if (prim) void mudar({ funil_id: e.target.value, etapa_id: prim.id }, 'Funil alterado.');
                   }}>
@@ -220,80 +220,80 @@ const CrmContato = () => {
               )}
             </div>
             {c.paciente_id ? (
-              <Link className="np-aviso np-aviso-link" to={`/app/pacientes/${c.paciente_id}`}><b>Paciente no NeuroPaladar.</b> Abrir a ficha da criança →</Link>
+              <Link className="cx-aviso cx-aviso-link" to={`/app/pacientes/${c.paciente_id}`}><b>Paciente no NeuroPaladar.</b> Abrir a ficha da criança →</Link>
             ) : (
-              <button type="button" className="np-btn caramelo crm-virar" onClick={() => void virarPaciente()}>Virar paciente no NeuroPaladar</button>
+              <button type="button" className="cx-btn caramelo crm-virar" onClick={() => void virarPaciente()}>Virar paciente no NeuroPaladar</button>
             )}
           </section>
 
-          <form className="np-bloco" onSubmit={salvarDados}>
-            <div className="np-bloco-cab"><h2>Dados</h2></div>
-            <div className="np-form-grade">
-              <label className="np-campo"><span>Nome</span><input className="np-input" {...campo('nome')} maxLength={120} /></label>
-              <label className="np-campo"><span>WhatsApp / telefone</span><input className="np-input" {...campo('telefone')} inputMode="tel" /></label>
-              <label className="np-campo"><span>E-mail</span><input className="np-input" type="email" {...campo('email')} /></label>
-              <label className="np-campo"><span>Cidade</span><input className="np-input" {...campo('cidade')} maxLength={80} /></label>
-              <label className="np-campo"><span>Nome da criança</span><input className="np-input" {...campo('crianca_nome')} maxLength={120} /></label>
-              <label className="np-campo"><span>Nascimento {form.crianca_nascimento ? `(${idadeTexto(form.crianca_nascimento)})` : ''}</span><input className="np-input" type="date" {...campo('crianca_nascimento')} /></label>
-              <label className="np-campo"><span>Origem</span>
-                <select className="np-input" {...campo('origem_id')}>
+          <form className="cx-bloco" onSubmit={salvarDados}>
+            <div className="cx-bloco-cab"><h2>Dados</h2></div>
+            <div className="cx-form-grade">
+              <label className="cx-campo"><span>Nome</span><input className="cx-input" {...campo('nome')} maxLength={120} /></label>
+              <label className="cx-campo"><span>WhatsApp / telefone</span><input className="cx-input" {...campo('telefone')} inputMode="tel" /></label>
+              <label className="cx-campo"><span>E-mail</span><input className="cx-input" type="email" {...campo('email')} /></label>
+              <label className="cx-campo"><span>Cidade</span><input className="cx-input" {...campo('cidade')} maxLength={80} /></label>
+              <label className="cx-campo"><span>Nome da criança</span><input className="cx-input" {...campo('crianca_nome')} maxLength={120} /></label>
+              <label className="cx-campo"><span>Nascimento {form.crianca_nascimento ? `(${idadeTexto(form.crianca_nascimento)})` : ''}</span><input className="cx-input" type="date" {...campo('crianca_nascimento')} /></label>
+              <label className="cx-campo"><span>Origem</span>
+                <select className="cx-input" {...campo('origem_id')}>
                   <option value="">—</option>
                   {origens.filter((o) => o.ativo || o.id === form.origem_id).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
                 </select>
               </label>
               {(origemNome.toLowerCase().startsWith('indica') || form.indicado_por) && (
-                <label className="np-campo"><span>Indicado por</span><input className="np-input" {...campo('indicado_por')} maxLength={120} /></label>
+                <label className="cx-campo"><span>Indicado por</span><input className="cx-input" {...campo('indicado_por')} maxLength={120} /></label>
               )}
-              <label className="np-campo"><span>Valor previsto (R$)</span><input className="np-input" {...campo('valor_previsto')} inputMode="decimal" /></label>
-              <label className="np-campo"><span>Valor fechado (R$)</span><input className="np-input" {...campo('valor_fechado')} inputMode="decimal" /></label>
+              <label className="cx-campo"><span>Valor previsto (R$)</span><input className="cx-input" {...campo('valor_previsto')} inputMode="decimal" /></label>
+              <label className="cx-campo"><span>Valor fechado (R$)</span><input className="cx-input" {...campo('valor_fechado')} inputMode="decimal" /></label>
             </div>
-            <label className="np-campo"><span>Queixa / motivo do contato</span><textarea className="np-input np-textarea" {...campo('queixa')} rows={2} maxLength={2000} /></label>
+            <label className="cx-campo"><span>Queixa / motivo do contato</span><textarea className="cx-input cx-textarea" {...campo('queixa')} rows={2} maxLength={2000} /></label>
             {etapa?.tipo === 'perdido' && (
-              <label className="np-campo"><span>Por que não seguiu</span><input className="np-input" {...campo('motivo_perda')} maxLength={300} placeholder="Ex.: preço, distância, sem resposta" /></label>
+              <label className="cx-campo"><span>Por que não seguiu</span><input className="cx-input" {...campo('motivo_perda')} maxLength={300} placeholder="Ex.: preço, distância, sem resposta" /></label>
             )}
-            <label className="np-campo"><span>Observações</span><textarea className="np-input np-textarea" {...campo('observacoes')} rows={3} maxLength={4000} /></label>
+            <label className="cx-campo"><span>Observações</span><textarea className="cx-input cx-textarea" {...campo('observacoes')} rows={3} maxLength={4000} /></label>
             <div className="crm-form-acoes">
-              <button className="np-btn cheio" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar dados'}</button>
+              <button className="cx-btn cheio" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar dados'}</button>
             </div>
-            <p className="np-dica-esq">
+            <p className="cx-dica-esq">
               Criado em {dataHora(c.created_at)}{c.fechado_em ? ` · fechou em ${dataHora(c.fechado_em)}` : ''}
               {c.valor_fechado ? ` · ${dinheiro(c.valor_fechado)}` : ''}{c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ''}
             </p>
           </form>
 
           <div className="crm-perigo">
-            <button type="button" className="np-btn vazado" onClick={() => void arquivar()}>{c.arquivado_em ? 'Voltar ao funil' : 'Arquivar'}</button>
-            {ehAdmin && <button type="button" className="np-btn vazado crm-apagar" onClick={() => void apagar()}>Apagar de vez</button>}
+            <button type="button" className="cx-btn vazado" onClick={() => void arquivar()}>{c.arquivado_em ? 'Voltar ao funil' : 'Arquivar'}</button>
+            {ehAdmin && <button type="button" className="cx-btn vazado crm-apagar" onClick={() => void apagar()}>Apagar de vez</button>}
           </div>
         </div>
 
-        <aside className="np-ficha-lado crm-lado">
+        <aside className="cx-ficha-lado crm-lado">
           {leads.length > 0 && (
-            <section className="np-bloco">
-              <div className="np-bloco-cab"><h3>Formulário do anúncio</h3></div>
+            <section className="cx-bloco">
+              <div className="cx-bloco-cab"><h3>Formulário do anúncio</h3></div>
               {leads.map((l) => (
                 <div key={l.id} className="crm-lead-respostas">
-                  <p className="np-dica-esq">{dataHora(l.criado_em_meta ?? l.created_at)}{l.form_nome ? ` · ${l.form_nome}` : ''}{l.campanha_nome ? ` · ${l.campanha_nome}` : ''}</p>
+                  <p className="cx-dica-esq">{dataHora(l.criado_em_meta ?? l.created_at)}{l.form_nome ? ` · ${l.form_nome}` : ''}{l.campanha_nome ? ` · ${l.campanha_nome}` : ''}</p>
                   <dl>{l.respostas.map((r, i) => <div key={i}><dt>{r.campo}</dt><dd>{r.valor}</dd></div>)}</dl>
                 </div>
               ))}
             </section>
           )}
 
-          <section className="np-bloco">
-            <div className="np-bloco-cab"><h3>Tarefas</h3></div>
+          <section className="cx-bloco">
+            <div className="cx-bloco-cab"><h3>Tarefas</h3></div>
             <CrmNovaTarefa contatoId={c.id} pessoas={pessoas} aoCriar={(t) => setTarefas((l) => [t, ...l])} />
             <CrmListaTarefas tarefas={tarefas} pessoaNome={pessoaNome} aoMudar={setTarefas} semContato />
           </section>
 
-          <section className="np-bloco">
-            <div className="np-bloco-cab"><h3>Histórico</h3></div>
+          <section className="cx-bloco">
+            <div className="cx-bloco-cab"><h3>Histórico</h3></div>
             <form className="crm-registrar" onSubmit={registrar}>
-              <select className="np-input" value={nota.tipo} onChange={(e) => setNota((n) => ({ ...n, tipo: e.target.value as CrmTipoEvento }))} aria-label="Tipo">
+              <select className="cx-input" value={nota.tipo} onChange={(e) => setNota((n) => ({ ...n, tipo: e.target.value as CrmTipoEvento }))} aria-label="Tipo">
                 {EVENTOS_MANUAIS.map((t) => <option key={t} value={t}>{EVENTO_ROTULO[t]}</option>)}
               </select>
-              <textarea className="np-input np-textarea" rows={2} value={nota.texto} onChange={(e) => setNota((n) => ({ ...n, texto: e.target.value }))} placeholder="O que aconteceu?" maxLength={4000} aria-label="Texto" />
-              <button className="np-btn cheio" type="submit" disabled={!nota.texto.trim()}>Registrar</button>
+              <textarea className="cx-input cx-textarea" rows={2} value={nota.texto} onChange={(e) => setNota((n) => ({ ...n, texto: e.target.value }))} placeholder="O que aconteceu?" maxLength={4000} aria-label="Texto" />
+              <button className="cx-btn cheio" type="submit" disabled={!nota.texto.trim()}>Registrar</button>
             </form>
             <ol className="crm-linha">
               {eventos.map((ev) => (

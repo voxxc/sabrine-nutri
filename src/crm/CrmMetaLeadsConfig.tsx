@@ -81,41 +81,41 @@ export const CrmMetaLeadsConfig = () => {
   const nomePessoa = (id: string | null) => pessoas.find((p) => p.user_id === id)?.nome;
 
   return (
-    <section className="np-bloco crm-wa-config">
-      <div className="np-bloco-cab">
+    <section className="cx-bloco crm-wa-config">
+      <div className="cx-bloco-cab">
         <h2>Anúncios da Meta (Lead Ads)</h2>
-        <button type="button" className="np-btn cheio" onClick={() => setForm(novo())} disabled={ocupado}>Conectar Página</button>
+        <button type="button" className="cx-btn cheio" onClick={() => setForm(novo())} disabled={ocupado}>Conectar Página</button>
       </div>
-      <p className="np-dica-esq">Quem preenche o formulário de um anúncio no Facebook ou Instagram entra sozinho no funil, com as respostas na ficha e uma tarefa para responder.</p>
-      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+      <p className="cx-dica-esq">Quem preenche o formulário de um anúncio no Facebook ou Instagram entra sozinho no funil, com as respostas na ficha e uma tarefa para responder.</p>
+      {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       {form && (
-        <form className="np-card crm-wa-meta" onSubmit={salvar}>
+        <form className="cx-card crm-wa-meta" onSubmit={salvar}>
           <h3>{form.conexao_id ? 'Editar conexão' : 'Conectar Página de anúncios'}</h3>
           <p>No Gerenciador de Negócios da Sabrine: app (tipo Empresa) com o produto Webhooks; usuário do sistema com acesso ao app, à Página e à conta de anúncios; token permanente com <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code> e <code>ads_read</code>.</p>
-          <div className="np-form-grade">
-            <label className="np-campo"><span>Nome</span><input className="np-input" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} maxLength={60} /></label>
-            <label className="np-campo"><span>ID da Página</span><input className="np-input" value={form.page_id} onChange={(e) => setForm({ ...form, page_id: e.target.value })} inputMode="numeric" required /></label>
-            <label className="np-campo"><span>App ID</span><input className="np-input" value={form.app_id} onChange={(e) => setForm({ ...form, app_id: e.target.value })} inputMode="numeric" /></label>
-            <label className="np-campo"><span>App Secret {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="np-input" type="password" autoComplete="new-password" value={form.app_secret} onChange={(e) => setForm({ ...form, app_secret: e.target.value })} /></label>
-            <label className="np-campo"><span>Token de acesso {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="np-input" type="password" autoComplete="new-password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} /></label>
+          <div className="cx-form-grade">
+            <label className="cx-campo"><span>Nome</span><input className="cx-input" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} maxLength={60} /></label>
+            <label className="cx-campo"><span>ID da Página</span><input className="cx-input" value={form.page_id} onChange={(e) => setForm({ ...form, page_id: e.target.value })} inputMode="numeric" required /></label>
+            <label className="cx-campo"><span>App ID</span><input className="cx-input" value={form.app_id} onChange={(e) => setForm({ ...form, app_id: e.target.value })} inputMode="numeric" /></label>
+            <label className="cx-campo"><span>App Secret {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={form.app_secret} onChange={(e) => setForm({ ...form, app_secret: e.target.value })} /></label>
+            <label className="cx-campo"><span>Token de acesso {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} /></label>
           </div>
-          <fieldset className="np-fieldset">
+          <fieldset className="cx-fieldset">
             <legend>Para onde vai o lead</legend>
-            <div className="np-form-grade">
-              <label className="np-campo"><span>Funil</span>
-                <select className="np-input" value={form.funil_id} onChange={(e) => setForm({ ...form, funil_id: e.target.value, etapa_id: '' })}>
+            <div className="cx-form-grade">
+              <label className="cx-campo"><span>Funil</span>
+                <select className="cx-input" value={form.funil_id} onChange={(e) => setForm({ ...form, funil_id: e.target.value, etapa_id: '' })}>
                   {funis.filter((f) => !f.arquivado).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
                 </select>
               </label>
-              <label className="np-campo"><span>Etapa</span>
-                <select className="np-input" value={form.etapa_id} onChange={(e) => setForm({ ...form, etapa_id: e.target.value })}>
+              <label className="cx-campo"><span>Etapa</span>
+                <select className="cx-input" value={form.etapa_id} onChange={(e) => setForm({ ...form, etapa_id: e.target.value })}>
                   <option value="">Primeira etapa</option>
                   {etapasDoFunil.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
                 </select>
               </label>
-              <label className="np-campo"><span>Responsável</span>
-                <select className="np-input" value={form.responsavel_id} onChange={(e) => setForm({ ...form, responsavel_id: e.target.value })}>
+              <label className="cx-campo"><span>Responsável</span>
+                <select className="cx-input" value={form.responsavel_id} onChange={(e) => setForm({ ...form, responsavel_id: e.target.value })}>
                   <option value="">Ninguém</option>
                   {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
                 </select>
@@ -124,13 +124,13 @@ export const CrmMetaLeadsConfig = () => {
             <label className="crm-check"><input type="checkbox" checked={form.criar_tarefa} onChange={(e) => setForm({ ...form, criar_tarefa: e.target.checked })} /> Criar tarefa "responder o lead" (prazo de 1 hora)</label>
           </fieldset>
           <div className="crm-form-acoes">
-            <button type="button" className="np-btn vazado" onClick={() => setForm(null)}>Cancelar</button>
-            <button type="submit" className="np-btn cheio" disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Salvar e conferir'}</button>
+            <button type="button" className="cx-btn vazado" onClick={() => setForm(null)}>Cancelar</button>
+            <button type="submit" className="cx-btn cheio" disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Salvar e conferir'}</button>
           </div>
         </form>
       )}
 
-      {conexoes.length === 0 ? <p className="np-vazio">Nenhuma Página conectada ainda.</p> : (
+      {conexoes.length === 0 ? <p className="cx-vazio">Nenhuma Página conectada ainda.</p> : (
         <ul className="crm-wa-canais">
           {conexoes.map((c) => (
             <li key={c.id} className="crm-wa-canal">
@@ -141,19 +141,19 @@ export const CrmMetaLeadsConfig = () => {
                 </div>
                 <span className={`crm-wa-status ${c.status}`}>{STATUS[c.status]}</span>
               </div>
-              {c.ultimo_erro && <p className="np-erro">{c.ultimo_erro}</p>}
+              {c.ultimo_erro && <p className="cx-erro">{c.ultimo_erro}</p>}
               <div className="crm-wa-webhook">
-                <p className="np-dica-esq">No app da Meta › Webhooks › objeto <b>Page</b>: cole os dois valores e assine o campo <b>leadgen</b>.</p>
+                <p className="cx-dica-esq">No app da Meta › Webhooks › objeto <b>Page</b>: cole os dois valores e assine o campo <b>leadgen</b>.</p>
                 {webhook && <Copiar rot="URL de retorno" valor={webhook} />}
                 <Copiar rot="Verify token" valor={c.verify_token} />
               </div>
-              {c.ultima_sincronizacao && <p className="np-dica-esq">Última sincronização: {dataHora(c.ultima_sincronizacao)}</p>}
+              {c.ultima_sincronizacao && <p className="cx-dica-esq">Última sincronização: {dataHora(c.ultima_sincronizacao)}</p>}
               <div className="crm-wa-botoes">
-                <button type="button" className="np-btn cheio" disabled={ocupado} onClick={() => void acao({ action: 'sincronizar', conexao_id: c.id }, (d) => `${d.formularios} formulários, ${d.vistos} leads lidos, ${d.novos} novos.`)}>Sincronizar agora</button>
-                <button type="button" className="np-btn vazado" disabled={ocupado} onClick={() => void acao({ action: 'testar', conexao_id: c.id }, () => 'Conexão conferida.')}>Conferir</button>
-                <button type="button" className="np-btn vazado" disabled={ocupado} onClick={() => void acao({ action: 'lead_teste', conexao_id: c.id }, () => 'Lead de teste criado: veja no funil e em Leads (depois apague o contato).')}>Gerar lead de teste</button>
-                <button type="button" className="np-btn vazado" onClick={() => setForm(editar(c))}>Editar</button>
-                <button type="button" className="np-btn vazado crm-apagar" disabled={ocupado} onClick={() => { if (window.confirm(`Apagar a conexão "${c.nome}"? Os contatos e leads já recebidos continuam.`)) void acao({ action: 'apagar', conexao_id: c.id }, () => 'Conexão apagada.'); }}>Apagar</button>
+                <button type="button" className="cx-btn cheio" disabled={ocupado} onClick={() => void acao({ action: 'sincronizar', conexao_id: c.id }, (d) => `${d.formularios} formulários, ${d.vistos} leads lidos, ${d.novos} novos.`)}>Sincronizar agora</button>
+                <button type="button" className="cx-btn vazado" disabled={ocupado} onClick={() => void acao({ action: 'testar', conexao_id: c.id }, () => 'Conexão conferida.')}>Conferir</button>
+                <button type="button" className="cx-btn vazado" disabled={ocupado} onClick={() => void acao({ action: 'lead_teste', conexao_id: c.id }, () => 'Lead de teste criado: veja no funil e em Leads (depois apague o contato).')}>Gerar lead de teste</button>
+                <button type="button" className="cx-btn vazado" onClick={() => setForm(editar(c))}>Editar</button>
+                <button type="button" className="cx-btn vazado crm-apagar" disabled={ocupado} onClick={() => { if (window.confirm(`Apagar a conexão "${c.nome}"? Os contatos e leads já recebidos continuam.`)) void acao({ action: 'apagar', conexao_id: c.id }, () => 'Conexão apagada.'); }}>Apagar</button>
               </div>
             </li>
           ))}

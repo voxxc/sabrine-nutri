@@ -75,14 +75,14 @@ const CrmContatos = () => {
         titulo="Contatos" enfase="da clínica." atual="Contatos"
         acoes={(
           <>
-            <button type="button" className="np-btn vazado" onClick={exportar} disabled={!lista.length}>Exportar planilha</button>
-            <button type="button" className="np-btn cheio" onClick={() => setNovo(true)} disabled={!etapas.length}>Novo contato</button>
+            <button type="button" className="cx-btn vazado" onClick={exportar} disabled={!lista.length}>Exportar planilha</button>
+            <button type="button" className="cx-btn cheio" onClick={() => setNovo(true)} disabled={!etapas.length}>Novo contato</button>
           </>
         )}
       />
       <div className="crm-filtros">
-        <input className="np-input crm-busca" type="search" placeholder="Buscar por nome, criança, telefone, cidade…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
-        <select className="np-input" value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Etapa">
+        <input className="cx-input crm-busca" type="search" placeholder="Buscar por nome, criança, telefone, cidade…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+        <select className="cx-input" value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Etapa">
           <option value="">Todas as etapas</option>
           {funis.map((f) => (
             <optgroup key={f.id} label={f.nome}>
@@ -90,7 +90,7 @@ const CrmContatos = () => {
             </optgroup>
           ))}
         </select>
-        <select className="np-input" value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Origem">
+        <select className="cx-input" value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Origem">
           <option value="">Todas as origens</option>
           {origens.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
@@ -98,15 +98,15 @@ const CrmContatos = () => {
       </div>
 
       {contatos === null ? (
-        <p className="np-lead">Carregando…</p>
+        <p className="cx-lead">Carregando…</p>
       ) : lista.length === 0 ? (
-        <article className="np-card">
+        <article className="cx-card">
           <h3>{contatos.length ? 'Nenhum contato com esse filtro' : 'Nenhum contato ainda'}</h3>
           <p>{contatos.length ? 'Mude a busca ou os filtros.' : 'Cadastre o primeiro contato. Ele aparece no funil, na primeira etapa.'}</p>
         </article>
       ) : (
-        <div className="np-card crm-tabela-wrap">
-          <table className="np-tabela crm-tabela">
+        <div className="cx-card crm-tabela-wrap">
+          <table className="cx-tabela crm-tabela">
             <thead>
               <tr><th>Nome</th><th>Criança</th><th>Telefone</th><th>Etapa</th><th>Origem</th><th>Responsável</th><th>Desde</th></tr>
             </thead>
@@ -115,7 +115,7 @@ const CrmContatos = () => {
                 const e = etapaPor[c.etapa_id];
                 return (
                   <tr key={c.id}>
-                    <td className="nome"><Link to={`/app/crm/contatos/${c.id}`}>{c.nome}</Link></td>
+                    <td className="nome"><Link to={`/crm/contatos/${c.id}`}>{c.nome}</Link></td>
                     <td>{c.crianca_nome ?? '—'}{c.crianca_nascimento ? <small> · {idadeTexto(c.crianca_nascimento)}</small> : null}</td>
                     <td>{telefoneBonito(c.telefone) || '—'}</td>
                     <td>{e ? <span className="crm-etapa-atual"><CorEtapa cor={e.cor} />{e.nome}</span> : '—'}</td>
@@ -127,7 +127,7 @@ const CrmContatos = () => {
               })}
             </tbody>
           </table>
-          <p className="np-dica-esq">{lista.length} {lista.length === 1 ? 'contato' : 'contatos'}</p>
+          <p className="cx-dica-esq">{lista.length} {lista.length === 1 ? 'contato' : 'contatos'}</p>
         </div>
       )}
 

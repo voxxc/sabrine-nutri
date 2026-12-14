@@ -1,45 +1,48 @@
-// Peças comuns do CRM: abas, cabeçalho, janela de novo contato.
-import { useEffect, useState, type FormEvent } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { NpJanela, NpTrilha } from '@/terapia/NpUi';
+// Peças comuns do CRM: cabeçalho da página, janela e novo contato.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import {
   acharDuplicado, crm, numeroOuNulo, posicaoEntre,
   type CrmContato, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa,
 } from './crmClient';
-import './crm.css';
 
-export const CrmAbas = () => {
-  const { ehAdmin } = useNpAuth();
-  const abas = [
-    { para: '/app/crm', rot: 'Funil', fim: true },
-    { para: '/app/crm/conversas', rot: 'Conversas' },
-    { para: '/app/crm/leads', rot: 'Leads' },
-    { para: '/app/crm/contatos', rot: 'Contatos' },
-    { para: '/app/crm/tarefas', rot: 'Tarefas' },
-    ...(ehAdmin ? [{ para: '/app/crm/config', rot: 'Configurações' }] : []),
-  ];
+/** Cabeçalho da página (o caminho fica na barra de vidro do topo). */
+export const CrmCabecalho = ({ titulo, enfase, acoes, sub }: { titulo: string; enfase: string; atual?: string; acoes?: ReactNode; sub?: string }) => (
+  <div className="cx-titulo">
+    <div>
+      <h1>{`${titulo} ${enfase}`.trim().replace(/[.·\s]+$/, '')}</h1>
+      {sub && <p className="cx-sub">{sub}</p>}
+    </div>
+    {acoes && <div className="cx-titulo-acoes">{acoes}</div>}
+  </div>
+);
+
+/** Janela central (no celular sobe de baixo), fecha com Esc e clique fora. */
+export const CrmJanela = ({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    document.addEventListener('keydown', k);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    ref.current?.focus();
+    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = antes; };
+  }, [aoFechar]);
   return (
-    <nav className="crm-abas" aria-label="Seções do CRM">
-      {abas.map((a) => (
-        <NavLink key={a.para} to={a.para} end={a.fim} className={({ isActive }) => (isActive ? 'ativo' : '')}>{a.rot}</NavLink>
-      ))}
-    </nav>
+    <div className="cx-janela-fundo" onClick={aoFechar}>
+      <div className="cx-janela" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <div className="cx-janela-cab">
+          <h2>{titulo}</h2>
+          <button type="button" className="cx-janela-x" onClick={aoFechar} aria-label="Fechar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div className="cx-janela-corpo">{children}</div>
+      </div>
+    </div>
   );
 };
-
-export const CrmCabecalho = ({ titulo, enfase, atual, acoes }: { titulo: string; enfase: string; atual: string; acoes?: React.ReactNode }) => (
-  <>
-    <div className="np-titulo crm-titulo">
-      <div>
-        <NpTrilha itens={[{ rot: 'Início', para: '/app' }, { rot: 'CRM', para: '/app/crm' }, { rot: atual }]} />
-        <h1>{titulo} <em>{enfase}</em></h1>
-      </div>
-      {acoes && <div className="crm-titulo-acoes">{acoes}</div>}
-    </div>
-    <CrmAbas />
-  </>
-);
 
 export const CorEtapa = ({ cor }: { cor: string }) => <i className={`crm-cor ${cor}`} aria-hidden="true" />;
 
@@ -118,89 +121,89 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
   const origemEhIndicacao = origens.find((o) => o.id === f.origem_id)?.nome.toLowerCase().startsWith('indica');
 
   return (
-    <NpJanela titulo="Novo contato" aoFechar={aoFechar}>
-      <form className="np-form crm-form" onSubmit={salvar}>
-        <fieldset className="np-fieldset">
+    <CrmJanela titulo="Novo contato" aoFechar={aoFechar}>
+      <form className="cx-form crm-form" onSubmit={salvar}>
+        <fieldset className="cx-fieldset">
           <legend>Quem entrou em contato</legend>
-          <div className="np-form-grade">
-            <label className="np-campo"><span>Nome</span>
-              <input className="np-input" {...campo('nome')} maxLength={120} autoFocus autoComplete="off" placeholder="Ex.: Ana (mãe)" />
+          <div className="cx-form-grade">
+            <label className="cx-campo"><span>Nome</span>
+              <input className="cx-input" {...campo('nome')} maxLength={120} autoFocus autoComplete="off" placeholder="Ex.: Ana (mãe)" />
             </label>
-            <label className="np-campo"><span>WhatsApp / telefone</span>
-              <input className="np-input" {...campo('telefone')} inputMode="tel" autoComplete="off" placeholder="(45) 99999-9999" />
+            <label className="cx-campo"><span>WhatsApp / telefone</span>
+              <input className="cx-input" {...campo('telefone')} inputMode="tel" autoComplete="off" placeholder="(45) 99999-9999" />
             </label>
-            <label className="np-campo"><span>E-mail</span>
-              <input className="np-input" type="email" {...campo('email')} autoComplete="off" />
+            <label className="cx-campo"><span>E-mail</span>
+              <input className="cx-input" type="email" {...campo('email')} autoComplete="off" />
             </label>
-            <label className="np-campo"><span>Origem</span>
-              <select className="np-input" {...campo('origem_id')}>
+            <label className="cx-campo"><span>Origem</span>
+              <select className="cx-input" {...campo('origem_id')}>
                 <option value="">—</option>
                 {origens.filter((o) => o.ativo).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
               </select>
             </label>
             {origemEhIndicacao && (
-              <label className="np-campo"><span>Indicado por</span>
-                <input className="np-input" {...campo('indicado_por')} maxLength={120} />
+              <label className="cx-campo"><span>Indicado por</span>
+                <input className="cx-input" {...campo('indicado_por')} maxLength={120} />
               </label>
             )}
           </div>
           {duplicado && (
-            <p className="np-aviso crm-duplicado">
+            <p className="cx-aviso crm-duplicado">
               Já existe um contato com esse telefone ou e-mail: <b>{duplicado.nome}</b>
               {duplicado.crianca_nome ? ` (${duplicado.crianca_nome})` : ''}.{' '}
-              <button type="button" className="crm-link" onClick={() => nav(`/app/crm/contatos/${duplicado.id}`)}>Abrir</button>
+              <button type="button" className="crm-link" onClick={() => nav(`/crm/contatos/${duplicado.id}`)}>Abrir</button>
             </p>
           )}
         </fieldset>
 
-        <fieldset className="np-fieldset">
+        <fieldset className="cx-fieldset">
           <legend>A criança</legend>
-          <div className="np-form-grade">
-            <label className="np-campo"><span>Nome da criança</span>
-              <input className="np-input" {...campo('crianca_nome')} maxLength={120} autoComplete="off" />
+          <div className="cx-form-grade">
+            <label className="cx-campo"><span>Nome da criança</span>
+              <input className="cx-input" {...campo('crianca_nome')} maxLength={120} autoComplete="off" />
             </label>
-            <label className="np-campo"><span>Nascimento</span>
-              <input className="np-input" type="date" {...campo('crianca_nascimento')} />
+            <label className="cx-campo"><span>Nascimento</span>
+              <input className="cx-input" type="date" {...campo('crianca_nascimento')} />
             </label>
           </div>
-          <label className="np-campo"><span>Queixa / motivo do contato</span>
-            <textarea className="np-input np-textarea" {...campo('queixa')} rows={2} maxLength={2000} placeholder="Ex.: come só 5 alimentos, recusa verduras" />
+          <label className="cx-campo"><span>Queixa / motivo do contato</span>
+            <textarea className="cx-input cx-textarea" {...campo('queixa')} rows={2} maxLength={2000} placeholder="Ex.: come só 5 alimentos, recusa verduras" />
           </label>
         </fieldset>
 
-        <fieldset className="np-fieldset">
+        <fieldset className="cx-fieldset">
           <legend>No funil</legend>
-          <div className="np-form-grade">
+          <div className="cx-form-grade">
             {funis.filter((x) => !x.arquivado).length > 1 && (
-              <label className="np-campo"><span>Funil</span>
-                <select className="np-input" {...campo('funil_id')}>
+              <label className="cx-campo"><span>Funil</span>
+                <select className="cx-input" {...campo('funil_id')}>
                   {funis.filter((x) => !x.arquivado).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
                 </select>
               </label>
             )}
-            <label className="np-campo"><span>Etapa</span>
-              <select className="np-input" {...campo('etapa_id')}>
+            <label className="cx-campo"><span>Etapa</span>
+              <select className="cx-input" {...campo('etapa_id')}>
                 {etapasDoFunil.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
               </select>
             </label>
-            <label className="np-campo"><span>Responsável</span>
-              <select className="np-input" {...campo('responsavel_id')}>
+            <label className="cx-campo"><span>Responsável</span>
+              <select className="cx-input" {...campo('responsavel_id')}>
                 <option value="">Ninguém</option>
                 {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
               </select>
             </label>
-            <label className="np-campo"><span>Valor previsto (R$)</span>
-              <input className="np-input" {...campo('valor_previsto')} inputMode="decimal" placeholder="Opcional" />
+            <label className="cx-campo"><span>Valor previsto (R$)</span>
+              <input className="cx-input" {...campo('valor_previsto')} inputMode="decimal" placeholder="Opcional" />
             </label>
           </div>
         </fieldset>
 
-        {erro && <p className="np-erro" role="alert">{erro}</p>}
+        {erro && <p className="cx-erro" role="alert">{erro}</p>}
         <div className="crm-form-acoes">
-          <button type="button" className="np-btn vazado" onClick={aoFechar}>Cancelar</button>
-          <button type="submit" className="np-btn cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar contato'}</button>
+          <button type="button" className="cx-btn vazado" onClick={aoFechar}>Cancelar</button>
+          <button type="submit" className="cx-btn cheio" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar contato'}</button>
         </div>
       </form>
-    </NpJanela>
+    </CrmJanela>
   );
 };

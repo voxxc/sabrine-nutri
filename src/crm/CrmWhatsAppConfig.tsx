@@ -93,42 +93,42 @@ export const CrmWhatsAppConfig = () => {
   };
 
   return (
-    <section className="np-bloco crm-wa-config">
-      <div className="np-bloco-cab">
+    <section className="cx-bloco crm-wa-config">
+      <div className="cx-bloco-cab">
         <h2>WhatsApp</h2>
-        <div className="np-bloco-acoes">
-          <button type="button" className="np-btn cheio" onClick={() => void conectarQr()} disabled={!!ocupado || info?.evolution === 'nao_instalada'}>Conectar por QR code</button>
-          <button type="button" className="np-btn vazado" onClick={() => setMeta({ ...VAZIO })} disabled={!!ocupado}>Conectar API oficial (Meta)</button>
+        <div className="cx-bloco-acoes">
+          <button type="button" className="cx-btn cheio" onClick={() => void conectarQr()} disabled={!!ocupado || info?.evolution === 'nao_instalada'}>Conectar por QR code</button>
+          <button type="button" className="cx-btn vazado" onClick={() => setMeta({ ...VAZIO })} disabled={!!ocupado}>Conectar API oficial (Meta)</button>
         </div>
       </div>
-      <p className="np-dica-esq">
+      <p className="cx-dica-esq">
         QR code: usa o número que a clínica já tem, conectado como no WhatsApp Web (servidor próprio da Sabrine Nutri
         {info ? `, ${info.evolution === 'online' ? 'no ar' : info.evolution === 'fora_do_ar' ? 'FORA DO AR' : 'não instalado'}` : ''}).
         API oficial: número cadastrado na Meta, sem risco de bloqueio, mas fora de 24 h só com modelo aprovado.
       </p>
-      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       {meta && (
-        <form className="np-card crm-wa-meta" onSubmit={salvarMeta}>
+        <form className="cx-card crm-wa-meta" onSubmit={salvarMeta}>
           <h3>{meta.canal_id ? 'Editar API oficial' : 'Conectar API oficial (Meta)'}</h3>
           <p>No Gerenciador de Negócios da Sabrine: crie um app (tipo Empresa) com o produto WhatsApp, um usuário do sistema com acesso ao app e ao WhatsApp, e gere um token permanente com <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>.</p>
-          <div className="np-form-grade">
-            <label className="np-campo"><span>Nome</span><input className="np-input" value={meta.nome} onChange={(e) => setMeta({ ...meta, nome: e.target.value })} maxLength={60} /></label>
-            <label className="np-campo"><span>App ID</span><input className="np-input" value={meta.app_id} onChange={(e) => setMeta({ ...meta, app_id: e.target.value })} inputMode="numeric" /></label>
-            <label className="np-campo"><span>WhatsApp Business Account ID (WABA)</span><input className="np-input" value={meta.waba_id} onChange={(e) => setMeta({ ...meta, waba_id: e.target.value })} inputMode="numeric" /></label>
-            <label className="np-campo"><span>Phone Number ID</span><input className="np-input" value={meta.phone_number_id} onChange={(e) => setMeta({ ...meta, phone_number_id: e.target.value })} inputMode="numeric" required /></label>
-            <label className="np-campo"><span>App Secret {meta.canal_id ? '(vazio = mantém)' : ''}</span><input className="np-input" type="password" autoComplete="new-password" value={meta.app_secret} onChange={(e) => setMeta({ ...meta, app_secret: e.target.value })} /></label>
-            <label className="np-campo"><span>Token de acesso {meta.canal_id ? '(vazio = mantém)' : ''}</span><input className="np-input" type="password" autoComplete="new-password" value={meta.token} onChange={(e) => setMeta({ ...meta, token: e.target.value })} /></label>
+          <div className="cx-form-grade">
+            <label className="cx-campo"><span>Nome</span><input className="cx-input" value={meta.nome} onChange={(e) => setMeta({ ...meta, nome: e.target.value })} maxLength={60} /></label>
+            <label className="cx-campo"><span>App ID</span><input className="cx-input" value={meta.app_id} onChange={(e) => setMeta({ ...meta, app_id: e.target.value })} inputMode="numeric" /></label>
+            <label className="cx-campo"><span>WhatsApp Business Account ID (WABA)</span><input className="cx-input" value={meta.waba_id} onChange={(e) => setMeta({ ...meta, waba_id: e.target.value })} inputMode="numeric" /></label>
+            <label className="cx-campo"><span>Phone Number ID</span><input className="cx-input" value={meta.phone_number_id} onChange={(e) => setMeta({ ...meta, phone_number_id: e.target.value })} inputMode="numeric" required /></label>
+            <label className="cx-campo"><span>App Secret {meta.canal_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={meta.app_secret} onChange={(e) => setMeta({ ...meta, app_secret: e.target.value })} /></label>
+            <label className="cx-campo"><span>Token de acesso {meta.canal_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={meta.token} onChange={(e) => setMeta({ ...meta, token: e.target.value })} /></label>
           </div>
           <div className="crm-form-acoes">
-            <button type="button" className="np-btn vazado" onClick={() => setMeta(null)}>Cancelar</button>
-            <button type="submit" className="np-btn cheio" disabled={!!ocupado}>{ocupado ? 'Conferindo…' : 'Salvar e conferir'}</button>
+            <button type="button" className="cx-btn vazado" onClick={() => setMeta(null)}>Cancelar</button>
+            <button type="submit" className="cx-btn cheio" disabled={!!ocupado}>{ocupado ? 'Conferindo…' : 'Salvar e conferir'}</button>
           </div>
         </form>
       )}
 
       {canais.length === 0 ? (
-        <p className="np-vazio">Nenhum número conectado ainda.</p>
+        <p className="cx-vazio">Nenhum número conectado ainda.</p>
       ) : (
         <ul className="crm-wa-canais">
           {canais.map((c) => (
@@ -147,11 +147,11 @@ export const CrmWhatsAppConfig = () => {
                   <p>No celular: WhatsApp › <b>Aparelhos conectados</b> › <b>Conectar aparelho</b> e aponte para o código. Ele se renova sozinho; esta tela avisa quando conectar.</p>
                 </div>
               )}
-              {c.ultimo_erro && <p className="np-erro">{c.ultimo_erro}</p>}
+              {c.ultimo_erro && <p className="cx-erro">{c.ultimo_erro}</p>}
 
               {c.tipo === 'meta' && info && (
                 <div className="crm-wa-webhook">
-                  <p className="np-dica-esq">No app da Meta › WhatsApp › Configuração › Webhook: cole os dois valores e assine o campo <b>messages</b>.</p>
+                  <p className="cx-dica-esq">No app da Meta › WhatsApp › Configuração › Webhook: cole os dois valores e assine o campo <b>messages</b>.</p>
                   <Copiar rot="URL de retorno" valor={info.webhook_meta} />
                   <Copiar rot="Verify token" valor={c.meta_verify_token} />
                 </div>
@@ -164,16 +164,16 @@ export const CrmWhatsAppConfig = () => {
 
               <div className="crm-wa-botoes">
                 {c.tipo === 'evolution' && c.status !== 'conectado' && (
-                  <button type="button" className="np-btn cheio" disabled={!!ocupado} onClick={() => void acao('qr', c)}>{c.status === 'aguardando_qr' ? 'Novo QR code' : 'Conectar (QR code)'}</button>
+                  <button type="button" className="cx-btn cheio" disabled={!!ocupado} onClick={() => void acao('qr', c)}>{c.status === 'aguardando_qr' ? 'Novo QR code' : 'Conectar (QR code)'}</button>
                 )}
-                <button type="button" className="np-btn vazado" disabled={!!ocupado} onClick={() => void acao('atualizar', c, {}, 'Status atualizado.')}>Conferir status</button>
+                <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={() => void acao('atualizar', c, {}, 'Status atualizado.')}>Conferir status</button>
                 {c.tipo === 'meta' && (
-                  <button type="button" className="np-btn vazado" onClick={() => setMeta({ canal_id: c.id, nome: c.nome, app_id: c.meta_app_id ?? '', waba_id: c.meta_waba_id ?? '', phone_number_id: c.meta_phone_number_id ?? '', app_secret: '', token: '' })}>Editar dados</button>
+                  <button type="button" className="cx-btn vazado" onClick={() => setMeta({ canal_id: c.id, nome: c.nome, app_id: c.meta_app_id ?? '', waba_id: c.meta_waba_id ?? '', phone_number_id: c.meta_phone_number_id ?? '', app_secret: '', token: '' })}>Editar dados</button>
                 )}
                 {c.tipo === 'evolution' && c.status === 'conectado' && (
-                  <button type="button" className="np-btn vazado" disabled={!!ocupado} onClick={() => { if (window.confirm('Desconectar este WhatsApp do CRM?')) void acao('desconectar', c, {}, 'Desconectado.'); }}>Desconectar</button>
+                  <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={() => { if (window.confirm('Desconectar este WhatsApp do CRM?')) void acao('desconectar', c, {}, 'Desconectado.'); }}>Desconectar</button>
                 )}
-                <button type="button" className="np-btn vazado crm-apagar" disabled={!!ocupado} onClick={() => void apagar(c)}>Apagar</button>
+                <button type="button" className="cx-btn vazado crm-apagar" disabled={!!ocupado} onClick={() => void apagar(c)}>Apagar</button>
               </div>
             </li>
           ))}

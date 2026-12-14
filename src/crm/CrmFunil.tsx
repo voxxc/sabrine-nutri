@@ -126,7 +126,7 @@ const CrmFunil = () => {
     <>
       <CrmCabecalho
         titulo="Funil de" enfase="atendimento." atual="Funil"
-        acoes={<button type="button" className="np-btn cheio" onClick={() => setNovo({})} disabled={!colunas.length}>Novo contato</button>}
+        acoes={<button type="button" className="cx-btn cheio" onClick={() => setNovo({})} disabled={!colunas.length}>Novo contato</button>}
       />
 
       <div className="crm-resumo">
@@ -138,23 +138,23 @@ const CrmFunil = () => {
 
       <div className="crm-filtros">
         {funisAtivos.length > 1 && (
-          <select className="np-input" value={funilId} onChange={(e) => setFunilId(e.target.value)} aria-label="Funil">
+          <select className="cx-input" value={funilId} onChange={(e) => setFunilId(e.target.value)} aria-label="Funil">
             {funisAtivos.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
           </select>
         )}
-        <input className="np-input crm-busca" type="search" placeholder="Buscar por nome, criança, telefone…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+        <input className="cx-input crm-busca" type="search" placeholder="Buscar por nome, criança, telefone…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
         <div className="crm-segmento" role="group" aria-label="Mostrar">
           <button type="button" aria-pressed={so === 'todos'} onClick={() => setSo('todos')}>Todos</button>
           <button type="button" aria-pressed={so === 'meus'} onClick={() => setSo('meus')}>Meus</button>
         </div>
       </div>
 
-      {erro && <p className="np-erro" role="alert">{erro}</p>}
+      {erro && <p className="cx-erro" role="alert">{erro}</p>}
 
       {contatos === null ? (
-        <p className="np-lead">Carregando…</p>
+        <p className="cx-lead">Carregando…</p>
       ) : !colunas.length ? (
-        <article className="np-card"><h3>Este funil ainda não tem etapas</h3><p>Crie as etapas em <Link to="/app/crm/config">Configurações</Link>.</p></article>
+        <article className="cx-card"><h3>Este funil ainda não tem etapas</h3><p>Crie as etapas em <Link to="/crm/config">Configurações</Link>.</p></article>
       ) : (
         <div className="crm-quadro" style={{ ['--colunas' as string]: colunas.length }}>
           {colunas.map((col) => {
@@ -190,8 +190,8 @@ const CrmFunil = () => {
                           draggable
                           onDragStart={(e) => aoArrastar(e, c.id)}
                           onDragEnd={() => { setArrastando(null); setAlvo(null); }}
-                          onClick={() => nav(`/app/crm/contatos/${c.id}`)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') nav(`/app/crm/contatos/${c.id}`); }}
+                          onClick={() => nav(`/crm/contatos/${c.id}`)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') nav(`/crm/contatos/${c.id}`); }}
                           tabIndex={0}
                           role="link"
                           aria-label={`${c.nome}${c.crianca_nome ? `, ${c.crianca_nome}` : ''}`}
