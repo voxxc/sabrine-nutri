@@ -55,4 +55,4 @@ Atualização das telas por consulta a cada 4–8 s (o realtime do Supabase est�
 2. **Meta Lead Ads**: lead do anúncio cai sozinho no funil (webhook `leadgen` + sincronizar), aviso de lead novo.
 3. **Consultas/agenda**: agendar a partir do card (move para "Consulta agendada"), lembrete, no-show.
 4. **IA**: resumo da conversa / anamnese; depois atendimento automático.
-5. Relatórios do Meta Ads, Instagram (depende de App Review), WhatsApp oficial (Cloud API).
+5. Relatórios do Meta Ads e Instagram (depende de App Review).
