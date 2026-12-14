@@ -2,6 +2,12 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { NpAuthProvider } from '@/terapia/NpAuthContext';
 
+const IrParaSite = () => {
+  const { pathname, hash } = useLocation();
+  window.location.replace(`/nutrisabrine${pathname.replace(/^\/nutrisabrine/i, '') || '/'}${hash}`);
+  return null;
+};
+
 // Cada tela em um arquivo próprio, carregado só quando abre.
 const pagina = <T extends ComponentType<any>>(carregar: () => Promise<{ default: T }>) => lazy(carregar);
 const secao = (nome: 'NpEstrategias' | 'NpReceitas' | 'NpVideos' | 'NpMesa') =>
@@ -140,6 +146,8 @@ export default function App() {
               </Route>
             </Route>
             <Route path="/app/crm/*" element={<ParaCrmNovo />} />
+            {/* site da Nutri Sabrine (cópia estática em public/nutrisabrine): aceita /NutriSabrine também */}
+            <Route path="/NutriSabrine/*" element={<IrParaSite />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
