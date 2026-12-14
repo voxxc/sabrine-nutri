@@ -71,129 +71,129 @@ Pode dizer "não quero" sem consequência.', '"Você que sabe quanto cabe na sua
 "Tudo bem não querer hoje."', 'Elogiar ou criticar o quanto ela comeu.
 Trocar comida por tela, brinquedo ou doce.
 Comentar sobre o corpo ou o peso da criança.', null, true, true),
-('a7c00000-0000-4000-8000-000000000201', 'receita', 'Mingau de aveia com banana', 'Cremoso, levemente doce e fácil de ajustar a textura.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000201/capa.jpg', '87a04fd4-1d29-4258-aab3-c1755ec20fd3', 6, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000202', 'receita', 'Ovos mexidos cremosos com queijo', 'Proteína macia, pronta em 5 minutos.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000202/capa.jpg', '87a04fd4-1d29-4258-aab3-c1755ec20fd3', 6, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000203', 'receita', 'Chips de batata-doce assada', 'Crocante como a batata de pacote, feito no forno.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000203/capa.jpg', '2fb00922-eba1-4e6a-9d87-c12c38edcf95', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000204', 'receita', 'Arroz colorido com cenoura e ervilha', 'O arroz de sempre com pontinhos de cor.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000204/capa.jpg', 'b8330b70-10e7-43f0-a022-0ee30d279add', 8, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000205', 'receita', 'Tirinhas de frango empanadas no forno', 'Crocante por fora, macio por dentro, sem fritura.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000205/capa.jpg', 'b8330b70-10e7-43f0-a022-0ee30d279add', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000206', 'receita', 'Sopa creme de abóbora', 'Lisa, doce e de cor bonita.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000206/capa.jpg', '6f946c00-b193-4bd7-bd8e-7ece9ceeb8e4', 6, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000207', 'receita', 'Salada crocante de cenoura e maçã', 'Palitinhos coloridos que fazem crec.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000207/capa.jpg', '6f946c00-b193-4bd7-bd8e-7ece9ceeb8e4', 24, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000208', 'receita', 'Picolé de iogurte com frutas vermelhas', 'Gelado, cremoso e cor-de-rosa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000208/capa.jpg', 'c02feb13-929c-402a-adaf-9c940a386dc2', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000209', 'receita', 'Creme de abacate com cacau', 'Parece mousse de chocolate, com gordura boa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000209/capa.jpg', 'c02feb13-929c-402a-adaf-9c940a386dc2', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000210', 'receita', 'Muffin de banana e aveia', 'Fofinho, sem açúcar refinado, ótimo para lancheira.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000210/capa.jpg', '6b94d8d2-5970-4a28-87b9-654b51834688', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000211', 'receita', 'Bolo de cenoura de liquidificador', 'O clássico que costuma ser aceito, com legume na massa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000211/capa.jpg', '6b94d8d2-5970-4a28-87b9-654b51834688', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000212', 'receita', 'Panqueca de banana', 'Três ingredientes, frigideira e pronto.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000212/capa.jpg', 'aff3195a-7e89-42aa-9ff3-cfcd4a6fbb45', 8, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000213', 'receita', 'Panqueca verde de espinafre', 'A panqueca conhecida, agora verde.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000213/capa.jpg', 'aff3195a-7e89-42aa-9ff3-cfcd4a6fbb45', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000214', 'receita', 'Almôndegas assadas', 'Bolinhas macias que vão bem com arroz ou macarrão.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000214/capa.jpg', 'a76da0a9-85a4-47c5-ac30-c3f863eec403', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000215', 'receita', 'Carne em tirinhas macias com arroz', 'Proteína em tiras finas, fáceis de mastigar.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000215/capa.jpg', 'a76da0a9-85a4-47c5-ac30-c3f863eec403', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000216', 'receita', 'Palitos de abobrinha assados', 'Legume no formato de batata frita.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000216/capa.jpg', 'fd7ce58f-4d38-448f-98f8-2c65ef70d426', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000217', 'receita', 'Bolinhos de brócolis', 'Árvores verdes escondidas num bolinho dourado.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000217/capa.jpg', 'fd7ce58f-4d38-448f-98f8-2c65ef70d426', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000218', 'receita', 'Purê de batata enriquecido', 'Mais energia e proteína sem aumentar o volume.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000218/capa.jpg', '57ed3745-681c-4816-8a90-c35ccde30b7f', 8, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000219', 'receita', 'Vitamina de frutas com aveia e pasta de amendoim', 'Lanche denso em energia, num copo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000219/capa.jpg', '57ed3745-681c-4816-8a90-c35ccde30b7f', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000220', 'receita', 'Papinha de abóbora com frango (a partir de 6 meses)', 'Primeira papa salgada, amassada com garfo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000220/capa.jpg', 'd332df46-8892-46d6-8575-e1697fb62b1c', 6, 12, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000221', 'receita', 'Wrap de carne e alface (a partir de 4 anos)', 'Para crianças maiores montarem o próprio lanche.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000221/capa.jpg', 'd332df46-8892-46d6-8575-e1697fb62b1c', 48, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000222', 'receita', 'Bolo de chocolate sem leite e sem ovo', 'Para alergia à proteína do leite e ao ovo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000222/capa.jpg', 'f74e3ad2-5ab9-4865-b24b-34c5a2c29a75', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000223', 'receita', 'Pãozinho sem lactose', 'Macio, para o lanche de quem tem intolerância à lactose.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000223/capa.jpg', 'f74e3ad2-5ab9-4865-b24b-34c5a2c29a75', 12, 144, null, null, null, null, null, null, true, true),
-('a7c00000-0000-4000-8000-000000000301', 'video', 'Como aumentar a densidade energética das preparações', 'Mais energia na mesma colherada.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000301/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Mostra o prato de sempre da criança.
+('a7c00000-0000-4000-8000-000000000201', 'receita', 'Mingau de aveia com banana', 'Cremoso, levemente doce e fácil de ajustar a textura.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000201/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Café da manhã'), 6, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000202', 'receita', 'Ovos mexidos cremosos com queijo', 'Proteína macia, pronta em 5 minutos.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000202/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Café da manhã'), 6, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000203', 'receita', 'Chips de batata-doce assada', 'Crocante como a batata de pacote, feito no forno.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000203/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Lanches'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000204', 'receita', 'Arroz colorido com cenoura e ervilha', 'O arroz de sempre com pontinhos de cor.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000204/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Almoço'), 8, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000205', 'receita', 'Tirinhas de frango empanadas no forno', 'Crocante por fora, macio por dentro, sem fritura.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000205/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Almoço'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000206', 'receita', 'Sopa creme de abóbora', 'Lisa, doce e de cor bonita.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000206/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Jantar'), 6, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000207', 'receita', 'Salada crocante de cenoura e maçã', 'Palitinhos coloridos que fazem crec.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000207/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Jantar'), 24, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000208', 'receita', 'Picolé de iogurte com frutas vermelhas', 'Gelado, cremoso e cor-de-rosa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000208/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Sobremesas'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000209', 'receita', 'Creme de abacate com cacau', 'Parece mousse de chocolate, com gordura boa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000209/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Sobremesas'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000210', 'receita', 'Muffin de banana e aveia', 'Fofinho, sem açúcar refinado, ótimo para lancheira.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000210/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Bolos e muffins'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000211', 'receita', 'Bolo de cenoura de liquidificador', 'O clássico que costuma ser aceito, com legume na massa.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000211/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Bolos e muffins'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000212', 'receita', 'Panqueca de banana', 'Três ingredientes, frigideira e pronto.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000212/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Panquecas'), 8, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000213', 'receita', 'Panqueca verde de espinafre', 'A panqueca conhecida, agora verde.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000213/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Panquecas'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000214', 'receita', 'Almôndegas assadas', 'Bolinhas macias que vão bem com arroz ou macarrão.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000214/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Preparações proteicas'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000215', 'receita', 'Carne em tirinhas macias com arroz', 'Proteína em tiras finas, fáceis de mastigar.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000215/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Preparações proteicas'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000216', 'receita', 'Palitos de abobrinha assados', 'Legume no formato de batata frita.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000216/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Preparações com vegetais'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000217', 'receita', 'Bolinhos de brócolis', 'Árvores verdes escondidas num bolinho dourado.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000217/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Preparações com vegetais'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000218', 'receita', 'Purê de batata enriquecido', 'Mais energia e proteína sem aumentar o volume.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000218/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Enriquecidas nutricionalmente'), 8, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000219', 'receita', 'Vitamina de frutas com aveia e pasta de amendoim', 'Lanche denso em energia, num copo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000219/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Enriquecidas nutricionalmente'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000220', 'receita', 'Papinha de abóbora com frango (a partir de 6 meses)', 'Primeira papa salgada, amassada com garfo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000220/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Por faixa etária'), 6, 12, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000221', 'receita', 'Wrap de carne e alface (a partir de 4 anos)', 'Para crianças maiores montarem o próprio lanche.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000221/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Por faixa etária'), 48, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000222', 'receita', 'Bolo de chocolate sem leite e sem ovo', 'Para alergia à proteína do leite e ao ovo.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000222/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Alergias e intolerâncias'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000223', 'receita', 'Pãozinho sem lactose', 'Macio, para o lanche de quem tem intolerância à lactose.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000223/capa.jpg', (select id from public.np_categorias where tipo='receita' and nome='Alergias e intolerâncias'), 12, 144, null, null, null, null, null, null, true, true),
+('a7c00000-0000-4000-8000-000000000301', 'video', 'Como aumentar a densidade energética das preparações', 'Mais energia na mesma colherada.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000301/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Mostra o prato de sempre da criança.
 Acrescenta 1 colher de azeite, manteiga ou abacate.
 Compara: o volume não muda, a energia aumenta.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000302', 'video', 'Como enriquecer sopas, purês e caldos', 'Leite em pó, azeite, ovo e carne batidos junto.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000302/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Prepara uma sopa base.
+('a7c00000-0000-4000-8000-000000000302', 'video', 'Como enriquecer sopas, purês e caldos', 'Leite em pó, azeite, ovo e carne batidos junto.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000302/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Prepara uma sopa base.
 Mostra 3 formas de enriquecer: leite em pó, gema cozida, frango batido.
 Ajusta a textura no final.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000303', 'video', 'Como acrescentar fontes de proteínas', 'Ovo, carne, leguminosas e laticínios no dia a dia.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000303/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Apresenta as fontes de proteína em potinhos.
+('a7c00000-0000-4000-8000-000000000303', 'video', 'Como acrescentar fontes de proteínas', 'Ovo, carne, leguminosas e laticínios no dia a dia.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000303/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Apresenta as fontes de proteína em potinhos.
 Mostra como incluir ovo na massa e queijo no purê.
 Sugere porções por idade.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000304', 'video', 'Como incluir fibras nas preparações', 'Aveia, chia e legumes sem mudar a cara do prato.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000304/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Mostra aveia e chia.
+('a7c00000-0000-4000-8000-000000000304', 'video', 'Como incluir fibras nas preparações', 'Aveia, chia e legumes sem mudar a cara do prato.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000304/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Mostra aveia e chia.
 Acrescenta em bolo, panqueca e vitamina.
 Lembra de oferecer água junto.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000305', 'video', 'Como enriquecer bolos, panquecas e lanches', 'Trocas simples na receita de sempre.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000305/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Prepara a massa padrão.
+('a7c00000-0000-4000-8000-000000000305', 'video', 'Como enriquecer bolos, panquecas e lanches', 'Trocas simples na receita de sempre.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000305/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Prepara a massa padrão.
 Troca parte da farinha por aveia e junta fruta.
 Mostra o resultado lado a lado.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000306', 'video', 'Como melhorar o aporte nutricional sem aumentar o volume', 'Para crianças que comem pouca quantidade.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000306/capa.jpg', '3e3fe579-5bac-48d0-9ee9-803aba4d73d8', 24, 144, null, 'Explica por que o volume importa para a criança seletiva.
+('a7c00000-0000-4000-8000-000000000306', 'video', 'Como melhorar o aporte nutricional sem aumentar o volume', 'Para crianças que comem pouca quantidade.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000306/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Fortificação alimentar'), 24, 144, null, 'Explica por que o volume importa para a criança seletiva.
 Mostra 4 fortificações que cabem numa colher.
 Monta um prato pequeno e completo.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000307', 'video', 'Como organizar o prato', 'Onde fica cada alimento e por quê.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000307/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Mostra o prato com os alimentos seguros.
+('a7c00000-0000-4000-8000-000000000307', 'video', 'Como organizar o prato', 'Onde fica cada alimento e por quê.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000307/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Mostra o prato com os alimentos seguros.
 Posiciona o alimento novo num canto, pequeno.
 Explica a regra "um novo por vez".', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000308', 'video', 'Como apresentar pequenas quantidades de alimentos novos', 'Uma colher de chá já é um começo.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000308/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Compara uma porção grande e uma pequena.
+('a7c00000-0000-4000-8000-000000000308', 'video', 'Como apresentar pequenas quantidades de alimentos novos', 'Uma colher de chá já é um começo.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000308/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Compara uma porção grande e uma pequena.
 Mostra o pratinho de "visita".
 Retira sem comentar ao final.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000309', 'video', 'Como utilizar divisórias no prato', 'Para quem não gosta que um alimento encoste no outro.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000309/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Apresenta pratos com divisórias.
+('a7c00000-0000-4000-8000-000000000309', 'video', 'Como utilizar divisórias no prato', 'Para quem não gosta que um alimento encoste no outro.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000309/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Apresenta pratos com divisórias.
 Distribui seguro, novo e ponte.
 Mostra quando tirar as divisórias.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000310', 'video', 'Como organizar alimentos separados ou misturados', 'Do separado para o misturado, aos poucos.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000310/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Mostra o mesmo prato separado e misturado.
+('a7c00000-0000-4000-8000-000000000310', 'video', 'Como organizar alimentos separados ou misturados', 'Do separado para o misturado, aos poucos.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000310/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Mostra o mesmo prato separado e misturado.
 Sugere a transição: lado a lado, encostando, misturando.
 Lembra de respeitar o tempo.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000311', 'video', 'Como trabalhar a apresentação visual', 'Formatos e cores que convidam.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000311/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Corta frutas em formatos.
+('a7c00000-0000-4000-8000-000000000311', 'video', 'Como trabalhar a apresentação visual', 'Formatos e cores que convidam.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000311/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Corta frutas em formatos.
 Monta um prato colorido simples.
 Mostra que não precisa ser elaborado todo dia.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000312', 'video', 'Como utilizar utensílios adequados', 'Talheres, copos e pratos do tamanho da criança.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000312/capa.jpg', 'cd70af43-c28a-4561-adcb-2c4487e4120e', 24, 144, null, 'Apresenta talheres infantis.
+('a7c00000-0000-4000-8000-000000000312', 'video', 'Como utilizar utensílios adequados', 'Talheres, copos e pratos do tamanho da criança.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000312/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de apresentação'), 24, 144, null, 'Apresenta talheres infantis.
 Mostra copo aberto, com alça e canudo.
 Explica a escolha por idade.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000313', 'video', 'Como realizar atividades com frutas e vegetais', 'Espetinhos, carimbos e montagens.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000313/capa.jpg', '308eebd3-8488-4c3f-bed4-28ad1b3f3179', 24, 144, null, 'Separa frutas lavadas.
+('a7c00000-0000-4000-8000-000000000313', 'video', 'Como realizar atividades com frutas e vegetais', 'Espetinhos, carimbos e montagens.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000313/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de interação'), 24, 144, null, 'Separa frutas lavadas.
 Monta espetinhos com a criança.
 Deixa ela escolher a ordem das cores.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000314', 'video', 'Como trabalhar a manipulação dos alimentos', 'Amassar, apertar, rasgar e sovar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000314/capa.jpg', '308eebd3-8488-4c3f-bed4-28ad1b3f3179', 24, 144, null, 'Mostra massas e frutas macias.
+('a7c00000-0000-4000-8000-000000000314', 'video', 'Como trabalhar a manipulação dos alimentos', 'Amassar, apertar, rasgar e sovar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000314/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de interação'), 24, 144, null, 'Mostra massas e frutas macias.
 Propõe amassar e apertar com as mãos.
 Explica como isso conta como degrau.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000315', 'video', 'Como estimular a participação da criança no preparo', 'Tarefas seguras por idade.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000315/capa.jpg', '308eebd3-8488-4c3f-bed4-28ad1b3f3179', 24, 144, null, 'Lista tarefas por idade.
+('a7c00000-0000-4000-8000-000000000315', 'video', 'Como estimular a participação da criança no preparo', 'Tarefas seguras por idade.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000315/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de interação'), 24, 144, null, 'Lista tarefas por idade.
 Prepara uma receita simples junto.
 Mostra como servir sem cobrar.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000316', 'video', 'Como explorar diferentes texturas', 'Caixa de texturas com alimentos.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000316/capa.jpg', '308eebd3-8488-4c3f-bed4-28ad1b3f3179', 24, 144, null, 'Monta uma bandeja com 4 texturas.
+('a7c00000-0000-4000-8000-000000000316', 'video', 'Como explorar diferentes texturas', 'Caixa de texturas com alimentos.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000316/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de interação'), 24, 144, null, 'Monta uma bandeja com 4 texturas.
 Propõe tocar de olhos fechados.
 Nomeia as sensações com a criança.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000317', 'video', 'Como organizar experiências sensoriais', 'Olhar, tocar, cheirar, ouvir e provar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000317/capa.jpg', '308eebd3-8488-4c3f-bed4-28ad1b3f3179', 24, 144, null, 'Planeja a atividade fora da refeição.
+('a7c00000-0000-4000-8000-000000000317', 'video', 'Como organizar experiências sensoriais', 'Olhar, tocar, cheirar, ouvir e provar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000317/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Estratégias de interação'), 24, 144, null, 'Planeja a atividade fora da refeição.
 Passa pelos sentidos um de cada vez.
 Encerra antes de cansar.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000318', 'video', 'Como organizar o ambiente', 'Mesa limpa, luz boa e sem tela.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000318/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Mostra a mesa antes e depois.
+('a7c00000-0000-4000-8000-000000000318', 'video', 'Como organizar o ambiente', 'Mesa limpa, luz boa e sem tela.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000318/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Mostra a mesa antes e depois.
 Tira estímulos visuais e sonoros.
 Explica o efeito na atenção da criança.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000319', 'video', 'Como posicionar a criança à mesa', 'Quadril, joelhos e pés a 90 graus.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000319/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Mostra a postura correta.
+('a7c00000-0000-4000-8000-000000000319', 'video', 'Como posicionar a criança à mesa', 'Quadril, joelhos e pés a 90 graus.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000319/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Mostra a postura correta.
 Ajusta com almofada e apoio.
 Explica por que o corpo estável ajuda a comer.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000320', 'video', 'Como utilizar cadeiras e apoios adequados', 'Cadeira alta, assento elevatório e apoio para os pés.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000320/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Compara os tipos de cadeira.
+('a7c00000-0000-4000-8000-000000000320', 'video', 'Como utilizar cadeiras e apoios adequados', 'Cadeira alta, assento elevatório e apoio para os pés.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000320/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Compara os tipos de cadeira.
 Mostra como improvisar um apoio para os pés.
 Ajusta a altura da mesa.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000321', 'video', 'Como organizar os utensílios', 'Tudo ao alcance antes de começar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000321/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Põe a mesa com a criança.
+('a7c00000-0000-4000-8000-000000000321', 'video', 'Como organizar os utensílios', 'Tudo ao alcance antes de começar.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000321/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Põe a mesa com a criança.
 Deixa os utensílios dela no mesmo lugar sempre.
 Mostra o kit da refeição.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000322', 'video', 'Como estabelecer uma rotina alimentar previsível', 'Horários e quadro visual.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000322/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Monta um quadro de rotina.
+('a7c00000-0000-4000-8000-000000000322', 'video', 'Como estabelecer uma rotina alimentar previsível', 'Horários e quadro visual.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000322/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Monta um quadro de rotina.
 Mostra intervalos entre refeições.
 Explica o ritual de início e fim.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000323', 'video', 'Como favorecer um ambiente tranquilo durante as refeições', 'Conversa leve, tempo definido, sem pressão.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000323/capa.jpg', '0c6f1847-d848-4385-94c7-f0cb70cf4feb', 24, 144, null, 'Mostra uma refeição com conversa leve.
+('a7c00000-0000-4000-8000-000000000323', 'video', 'Como favorecer um ambiente tranquilo durante as refeições', 'Conversa leve, tempo definido, sem pressão.', 'Vídeo curto em gravação pela equipe do NeuroPaladar. Enquanto isso, o passo a passo abaixo mostra o que ele vai ensinar.', 'biblioteca/a7c00000-0000-4000-8000-000000000323/capa.jpg', (select id from public.np_categorias where tipo='video' and nome='Rotinas'), 24, 144, null, 'Mostra uma refeição com conversa leve.
 Define 20 a 30 minutos.
 Encerra sem sermão.', null, null, null, 90, true, true),
-('a7c00000-0000-4000-8000-000000000401', 'mesa', 'Posicionamento adequado da criança', 'Corpo firme ajuda a boca a trabalhar.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000401/capa.jpg', '70fe1555-7002-4bc2-b02e-b887e54aef7e', 24, 144, null, 'Quadril encostado no fundo da cadeira.
+('a7c00000-0000-4000-8000-000000000401', 'mesa', 'Posicionamento adequado da criança', 'Corpo firme ajuda a boca a trabalhar.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000401/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Posicionamento da criança'), 24, 144, null, 'Quadril encostado no fundo da cadeira.
 Joelhos e pés em ângulo de 90 graus.
 Mesa na altura do umbigo.
 Tronco reto, sem precisar se segurar.', null, null, 'Pés balançando no ar.
 Comer deitado ou andando.', null, true, true),
-('a7c00000-0000-4000-8000-000000000402', 'mesa', 'Altura da cadeira e apoio dos pés', 'Pés apoiados dão estabilidade.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000402/capa.jpg', 'ad4f2327-24c8-47c3-9ce3-2d5eadc9f250', 24, 144, null, 'Use assento elevatório se a mesa for alta.
+('a7c00000-0000-4000-8000-000000000402', 'mesa', 'Altura da cadeira e apoio dos pés', 'Pés apoiados dão estabilidade.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000402/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Cadeira e apoio dos pés'), 24, 144, null, 'Use assento elevatório se a mesa for alta.
 Improvise apoio para os pés com caixa firme ou livros grossos.
 Confira se os cotovelos ficam na altura da mesa.', null, null, 'Cadeira de adulto sem adaptação para criança pequena.', null, true, true),
-('a7c00000-0000-4000-8000-000000000403', 'mesa', 'Organização dos pratos e talheres', 'Utensílios do tamanho da mão da criança.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000403/capa.jpg', '759876fe-083a-47ed-a82a-fa7f19403459', 24, 144, null, 'Prato raso de borda alta ou com divisórias.
+('a7c00000-0000-4000-8000-000000000403', 'mesa', 'Organização dos pratos e talheres', 'Utensílios do tamanho da mão da criança.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000403/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Pratos e talheres'), 24, 144, null, 'Prato raso de borda alta ou com divisórias.
 Talheres infantis com cabo grosso.
 Copo aberto pequeno para treinar.
 Mesmo lugar e mesma posição a cada refeição.', null, null, 'Prato muito grande, que faz a porção parecer pequena demais.', null, true, true),
-('a7c00000-0000-4000-8000-000000000404', 'mesa', 'Apresentação dos alimentos', 'Cores, formatos e organização convidam.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000404/capa.jpg', 'b887ef0e-0a61-4336-8044-6e358e6ce8e6', 24, 144, null, 'Alimentos seguros sempre presentes.
+('a7c00000-0000-4000-8000-000000000404', 'mesa', 'Apresentação dos alimentos', 'Cores, formatos e organização convidam.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000404/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Apresentação e quantidade'), 24, 144, null, 'Alimentos seguros sempre presentes.
 Novidade em pequena quantidade, num canto.
 Formatos reconhecíveis (palito, rodela, cubinho).', null, null, 'Montagens complexas todos os dias: cansa o adulto.', null, true, true),
-('a7c00000-0000-4000-8000-000000000405', 'mesa', 'Quantidade de alimentos disponibilizada', 'Pouco no prato, mais se ela pedir.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000405/capa.jpg', 'b887ef0e-0a61-4336-8044-6e358e6ce8e6', 24, 144, null, 'Comece com 1 colher de cada alimento.
+('a7c00000-0000-4000-8000-000000000405', 'mesa', 'Quantidade de alimentos disponibilizada', 'Pouco no prato, mais se ela pedir.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000405/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Apresentação e quantidade'), 24, 144, null, 'Comece com 1 colher de cada alimento.
 Ofereça repetir em vez de servir muito.
 A novidade vem em porção mínima.', null, null, 'Prato cheio que assusta.
 Cobrar que limpe o prato.', null, true, true),
-('a7c00000-0000-4000-8000-000000000406', 'mesa', 'Separação dos alimentos quando necessário', 'Para quem não tolera alimentos encostados.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000406/capa.jpg', 'b887ef0e-0a61-4336-8044-6e358e6ce8e6', 24, 144, null, 'Use prato com divisórias ou pratinhos separados.
+('a7c00000-0000-4000-8000-000000000406', 'mesa', 'Separação dos alimentos quando necessário', 'Para quem não tolera alimentos encostados.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000406/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Apresentação e quantidade'), 24, 144, null, 'Use prato com divisórias ou pratinhos separados.
 Molho sempre à parte.
 Avance para "encostado" quando separado estiver tranquilo.', null, null, 'Misturar tudo para "ela nem perceber".', null, true, true),
-('a7c00000-0000-4000-8000-000000000407', 'mesa', 'Organização visual do prato', 'Um prato que a criança consegue "ler".', null, 'biblioteca/a7c00000-0000-4000-8000-000000000407/capa.jpg', 'b887ef0e-0a61-4336-8044-6e358e6ce8e6', 24, 144, null, 'Agrupe por cor ou por tipo.
+('a7c00000-0000-4000-8000-000000000407', 'mesa', 'Organização visual do prato', 'Um prato que a criança consegue "ler".', null, 'biblioteca/a7c00000-0000-4000-8000-000000000407/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Apresentação e quantidade'), 24, 144, null, 'Agrupe por cor ou por tipo.
 Deixe espaço entre os alimentos.
 Repita o mesmo desenho do prato por alguns dias.', null, null, 'Excesso de enfeites e personagens em toda refeição.', null, true, true),
-('a7c00000-0000-4000-8000-000000000408', 'mesa', 'Ambiente com poucos estímulos distratores', 'Menos estímulo, mais atenção na comida.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000408/capa.jpg', '048a7d20-b98b-406f-9bbd-1775f9969827', 24, 144, null, 'Tela desligada e fora de vista.
+('a7c00000-0000-4000-8000-000000000408', 'mesa', 'Ambiente com poucos estímulos distratores', 'Menos estímulo, mais atenção na comida.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000408/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Ambiente e distrações'), 24, 144, null, 'Tela desligada e fora de vista.
 Brinquedos guardados.
 Som baixo; conversa calma.
 Luz natural ou clara.', null, null, 'Comer assistindo vídeo.
 TV ligada "só de fundo".', null, true, true),
-('a7c00000-0000-4000-8000-000000000409', 'mesa', 'Rotina e previsibilidade das refeições', 'Saber o que vem depois acalma.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000409/capa.jpg', '418401ce-0a27-48e8-8e06-3db89ef8401b', 24, 144, null, 'Horários parecidos todos os dias.
+('a7c00000-0000-4000-8000-000000000409', 'mesa', 'Rotina e previsibilidade das refeições', 'Saber o que vem depois acalma.', null, 'biblioteca/a7c00000-0000-4000-8000-000000000409/capa.jpg', (select id from public.np_categorias where tipo='mesa' and nome='Rotina e previsibilidade'), 24, 144, null, 'Horários parecidos todos os dias.
 Avisar 5 minutos antes da refeição.
 Mesmo ritual de início e fim.
 Quadro visual para quem precisa.', null, null, 'Refeições em horários imprevisíveis.
@@ -226,89 +226,89 @@ insert into public.np_receitas (conteudo_id, ingredientes, preparo, rendimento, 
 on conflict (conteudo_id) do update set ingredientes = excluded.ingredientes, preparo = excluded.preparo, rendimento = excluded.rendimento, porcao = excluded.porcao, substituicoes = excluded.substituicoes, como_apresentar = excluded.como_apresentar, adaptacoes_textura = excluded.adaptacoes_textura, alergenos = excluded.alergenos, idade_minima_meses = excluded.idade_minima_meses, cuidados = excluded.cuidados;
 delete from public.np_conteudo_objetivos where conteudo_id in ('a7c00000-0000-4000-8000-000000000101', 'a7c00000-0000-4000-8000-000000000102', 'a7c00000-0000-4000-8000-000000000103', 'a7c00000-0000-4000-8000-000000000104', 'a7c00000-0000-4000-8000-000000000105', 'a7c00000-0000-4000-8000-000000000106', 'a7c00000-0000-4000-8000-000000000107', 'a7c00000-0000-4000-8000-000000000108', 'a7c00000-0000-4000-8000-000000000109', 'a7c00000-0000-4000-8000-000000000110', 'a7c00000-0000-4000-8000-000000000201', 'a7c00000-0000-4000-8000-000000000202', 'a7c00000-0000-4000-8000-000000000203', 'a7c00000-0000-4000-8000-000000000204', 'a7c00000-0000-4000-8000-000000000205', 'a7c00000-0000-4000-8000-000000000206', 'a7c00000-0000-4000-8000-000000000207', 'a7c00000-0000-4000-8000-000000000208', 'a7c00000-0000-4000-8000-000000000209', 'a7c00000-0000-4000-8000-000000000210', 'a7c00000-0000-4000-8000-000000000211', 'a7c00000-0000-4000-8000-000000000212', 'a7c00000-0000-4000-8000-000000000213', 'a7c00000-0000-4000-8000-000000000214', 'a7c00000-0000-4000-8000-000000000215', 'a7c00000-0000-4000-8000-000000000216', 'a7c00000-0000-4000-8000-000000000217', 'a7c00000-0000-4000-8000-000000000218', 'a7c00000-0000-4000-8000-000000000219', 'a7c00000-0000-4000-8000-000000000220', 'a7c00000-0000-4000-8000-000000000221', 'a7c00000-0000-4000-8000-000000000222', 'a7c00000-0000-4000-8000-000000000223', 'a7c00000-0000-4000-8000-000000000301', 'a7c00000-0000-4000-8000-000000000302', 'a7c00000-0000-4000-8000-000000000303', 'a7c00000-0000-4000-8000-000000000304', 'a7c00000-0000-4000-8000-000000000305', 'a7c00000-0000-4000-8000-000000000306', 'a7c00000-0000-4000-8000-000000000307', 'a7c00000-0000-4000-8000-000000000308', 'a7c00000-0000-4000-8000-000000000309', 'a7c00000-0000-4000-8000-000000000310', 'a7c00000-0000-4000-8000-000000000311', 'a7c00000-0000-4000-8000-000000000312', 'a7c00000-0000-4000-8000-000000000313', 'a7c00000-0000-4000-8000-000000000314', 'a7c00000-0000-4000-8000-000000000315', 'a7c00000-0000-4000-8000-000000000316', 'a7c00000-0000-4000-8000-000000000317', 'a7c00000-0000-4000-8000-000000000318', 'a7c00000-0000-4000-8000-000000000319', 'a7c00000-0000-4000-8000-000000000320', 'a7c00000-0000-4000-8000-000000000321', 'a7c00000-0000-4000-8000-000000000322', 'a7c00000-0000-4000-8000-000000000323', 'a7c00000-0000-4000-8000-000000000401', 'a7c00000-0000-4000-8000-000000000402', 'a7c00000-0000-4000-8000-000000000403', 'a7c00000-0000-4000-8000-000000000404', 'a7c00000-0000-4000-8000-000000000405', 'a7c00000-0000-4000-8000-000000000406', 'a7c00000-0000-4000-8000-000000000407', 'a7c00000-0000-4000-8000-000000000408', 'a7c00000-0000-4000-8000-000000000409');
 insert into public.np_conteudo_objetivos (conteudo_id, objetivo_id) values
-('a7c00000-0000-4000-8000-000000000101', '9beee0e5-5614-4c43-b6b5-772d96f9bfd3'),
-('a7c00000-0000-4000-8000-000000000101', '5eb7b9cf-7c48-4dfe-88bd-4a9e23ac59cb'),
-('a7c00000-0000-4000-8000-000000000102', '5eb7b9cf-7c48-4dfe-88bd-4a9e23ac59cb'),
-('a7c00000-0000-4000-8000-000000000102', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000103', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000103', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000104', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000104', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000105', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000105', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000106', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000106', '9beee0e5-5614-4c43-b6b5-772d96f9bfd3'),
-('a7c00000-0000-4000-8000-000000000107', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000107', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000108', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000108', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000109', '23e2eacb-5448-4a47-9aa0-6e896197c30c'),
-('a7c00000-0000-4000-8000-000000000110', '82b221ea-5d04-49dc-95ac-5edb4c4b68bd'),
-('a7c00000-0000-4000-8000-000000000110', '23e2eacb-5448-4a47-9aa0-6e896197c30c'),
-('a7c00000-0000-4000-8000-000000000201', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000201', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000202', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000203', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000203', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000204', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000204', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000205', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000206', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000207', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000207', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000208', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000208', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000209', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000210', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000210', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000211', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000212', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000213', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000213', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000214', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000215', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000216', 'bdbbe46e-518d-4e98-bc1b-49c81b150720'),
-('a7c00000-0000-4000-8000-000000000216', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000217', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000218', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000219', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000220', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000221', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000221', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000222', '2f8af712-4bc2-4af4-95f6-f3931ef33152'),
-('a7c00000-0000-4000-8000-000000000223', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000301', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000302', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000303', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000304', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000305', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000306', 'a25b2094-882a-46fa-ab06-21c7d9d79a15'),
-('a7c00000-0000-4000-8000-000000000307', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000308', '9beee0e5-5614-4c43-b6b5-772d96f9bfd3'),
-('a7c00000-0000-4000-8000-000000000309', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000310', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000311', '9beee0e5-5614-4c43-b6b5-772d96f9bfd3'),
-('a7c00000-0000-4000-8000-000000000312', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000313', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000314', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000315', 'fca35929-6852-403b-8173-5c67d42ea403'),
-('a7c00000-0000-4000-8000-000000000316', '1bd205a8-2a3e-4dc7-8ce2-2da59f6e8af8'),
-('a7c00000-0000-4000-8000-000000000317', '75be5123-06e8-4a9b-bb52-010470f3146a'),
-('a7c00000-0000-4000-8000-000000000318', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000319', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000320', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000321', '23e2eacb-5448-4a47-9aa0-6e896197c30c'),
-('a7c00000-0000-4000-8000-000000000322', '23e2eacb-5448-4a47-9aa0-6e896197c30c'),
-('a7c00000-0000-4000-8000-000000000323', '82b221ea-5d04-49dc-95ac-5edb4c4b68bd'),
-('a7c00000-0000-4000-8000-000000000401', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000402', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000403', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000404', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000405', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000406', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000407', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000408', '62a65aff-390a-4633-8707-0dbd06daf0d1'),
-('a7c00000-0000-4000-8000-000000000409', '62a65aff-390a-4633-8707-0dbd06daf0d1') on conflict do nothing;
+('a7c00000-0000-4000-8000-000000000101', (select id from public.np_objetivos where nome='Apresentar alimentos novos')),
+('a7c00000-0000-4000-8000-000000000101', (select id from public.np_objetivos where nome='Aproximação gradual')),
+('a7c00000-0000-4000-8000-000000000102', (select id from public.np_objetivos where nome='Aproximação gradual')),
+('a7c00000-0000-4000-8000-000000000102', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000103', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000103', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000104', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000104', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000105', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000105', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000106', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000106', (select id from public.np_objetivos where nome='Apresentar alimentos novos')),
+('a7c00000-0000-4000-8000-000000000107', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000107', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000108', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000108', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000109', (select id from public.np_objetivos where nome='Rotina alimentar')),
+('a7c00000-0000-4000-8000-000000000110', (select id from public.np_objetivos where nome='Refeição sem pressão')),
+('a7c00000-0000-4000-8000-000000000110', (select id from public.np_objetivos where nome='Rotina alimentar')),
+('a7c00000-0000-4000-8000-000000000201', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000201', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000202', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000203', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000203', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000204', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000204', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000205', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000206', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000207', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000207', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000208', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000208', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000209', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000210', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000210', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000211', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000212', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000213', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000213', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000214', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000215', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000216', (select id from public.np_objetivos where nome='Alimento ponte')),
+('a7c00000-0000-4000-8000-000000000216', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000217', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000218', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000219', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000220', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000221', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000221', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000222', (select id from public.np_objetivos where nome='Ampliar o repertório')),
+('a7c00000-0000-4000-8000-000000000223', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000301', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000302', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000303', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000304', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000305', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000306', (select id from public.np_objetivos where nome='Fortificação alimentar')),
+('a7c00000-0000-4000-8000-000000000307', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000308', (select id from public.np_objetivos where nome='Apresentar alimentos novos')),
+('a7c00000-0000-4000-8000-000000000309', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000310', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000311', (select id from public.np_objetivos where nome='Apresentar alimentos novos')),
+('a7c00000-0000-4000-8000-000000000312', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000313', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000314', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000315', (select id from public.np_objetivos where nome='Brincadeiras e culinária')),
+('a7c00000-0000-4000-8000-000000000316', (select id from public.np_objetivos where nome='Tolerância a texturas')),
+('a7c00000-0000-4000-8000-000000000317', (select id from public.np_objetivos where nome='Exploração sensorial')),
+('a7c00000-0000-4000-8000-000000000318', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000319', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000320', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000321', (select id from public.np_objetivos where nome='Rotina alimentar')),
+('a7c00000-0000-4000-8000-000000000322', (select id from public.np_objetivos where nome='Rotina alimentar')),
+('a7c00000-0000-4000-8000-000000000323', (select id from public.np_objetivos where nome='Refeição sem pressão')),
+('a7c00000-0000-4000-8000-000000000401', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000402', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000403', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000404', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000405', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000406', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000407', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000408', (select id from public.np_objetivos where nome='Organização à mesa')),
+('a7c00000-0000-4000-8000-000000000409', (select id from public.np_objetivos where nome='Organização à mesa')) on conflict do nothing;
 -- os 8 exemplos anteriores também ficam publicados para a visualização
 update public.np_conteudos set publicado = true where exemplo and id::text like 'a7c00000-0000-4000-8000-00000000000%';
 commit;

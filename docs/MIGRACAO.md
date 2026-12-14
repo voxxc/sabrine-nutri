@@ -1,6 +1,6 @@
 # Separar o NeuroPaladar do Vouti
 
-Situação em 12/12/2026. O NeuroPaladar ainda roda **dentro do Vouti**, em 3 lugares:
+Situação em 12/12/2026 (antes da separação). O NeuroPaladar rodava **dentro do Vouti**, em 3 lugares:
 
 | Parte | Onde está hoje | Para onde vai |
 |---|---|---|
@@ -47,25 +47,48 @@ O push sai do PC com uma deploy key só deste repositório. O lado privado fica 
 Em outro PC: copiar a chave para `~/.ssh/` e rodar:
 `git config core.sshCommand "ssh -F /dev/null -i ~/.ssh/sabrine_nutri_deploy -o IdentitiesOnly=yes"`
 
-## Etapa 2: o site passa a sair deste repositório (VPS, baixo risco)
+## Etapas 2 e 4: site e banco próprios (FEITAS em 14/12, juntas)
 
-Só o front muda. O banco continua o mesmo, então ninguém perde login nem dado.
+Desde 14/12/2026 o NeuroPaladar **não conversa mais com o Vouti**:
 
-1. Na VPS: `mkdir -p /var/www/neuropaladar`.
-2. No PC: `bash scripts/deploy.sh`, que faz o build aqui e manda o `dist/` para `/var/www/neuropaladar`.
-3. Em `/etc/nginx/sites-available/neuropaladar`, trocar `root /var/www/vouti;` por
-   `root /var/www/neuropaladar;`, depois rodar `nginx -t && systemctl reload nginx`.
-4. Testar:
-   - `/`, `/entrar` e `/privacidade`;
-   - login da conta teste;
-   - `/app/hoje` e `/app/plano`;
-   - um registro com foto.
+| Parte | Onde está |
+|---|---|
+| Site | `/var/www/neuropaladar`, publicado do PC com `bash scripts/deploy.sh` |
+| nginx | `/etc/nginx/sites-available/neuropaladar` = cópia de `infra/nginx/neuropaladar.conf` (site + proxy da API) |
+| Banco, contas, arquivos, funções | Supabase próprio em `/root/supabase-sabrine`, gateway só em `127.0.0.1:8003`, API em `https://neuropaladar.vouti.com.br/{auth,rest,storage,functions}/v1` |
 
-**Volta atrás:** devolver o `root` para `/var/www/vouti` e recarregar o nginx (1 linha).
+**Como a stack foi montada** (`infra/supabase/`):
+- `montar-stack.sh` copia o `docker-compose.yml` oficial que já roda a stack da Val (mesmas imagens),
+  troca o nome dos containers para `-sabrine`, gera `.env` com segredos novos (`gerar-env.mjs`) e sobe
+  só `db auth rest storage imgproxy functions api-gw`, com tetos de memória (`docker-compose.limits.yml`).
+  Realtime, Studio, meta e pooler ficam desligados. Usa ~370 MB.
+- `migrar-dados.sh` aplica `supabase/migrations/` (controle em `public._migracoes_aplicadas`), exporta
+  do Vouti (só leitura) as tabelas `np_*`, as 3 contas e o bucket `np-midia`, importa e compara as
+  contagens. Cópia do exportado em `/root/sabrine-migracao/` (tem hash de senha; só root).
+- **Para subir/reiniciar:** `cd /root/supabase-sabrine && docker compose up -d db auth rest storage imgproxy functions api-gw`
+  (nunca `up -d` sem a lista: subiria realtime/studio/pooler à toa).
+- Backup: entra no backup diário da VPS (`/usr/local/sbin/vouti-backup-diario`, dumps `sabrine*.dump`
+  + `storage-sabrine-*.tgz` + config).
+
+**Conferido na troca:** contagens iguais nos dois bancos (3 contas, 16 tabelas, 71 arquivos), mesmas
+17 funções, 41 policies e 6 triggers; login, RLS (conta admin vê os 73 conteúdos e o paciente), URL
+assinada de foto, função `np-contas` e CORS respondendo pelo domínio.
+
+**Volta atrás:** o nginx antigo está em `/root/sabrine-migracao/nginx-neuropaladar.antes-*`. Copiar de
+volta e `nginx -t && systemctl reload nginx` (o site volta a sair do Vouti, com o banco do Vouti, que
+continua intacto). O que for gravado no banco novo depois da troca não volta junto.
+
+**Efeitos para quem usa:**
+- Todo mundo entra de novo uma vez (segredo dos logins é outro). As senhas são as mesmas.
+- `contato@vouti.com.br` e `sabrine@vouti.com.br` viraram contas separadas das do Vouti: trocar a senha
+  numa não troca na outra.
+- E-mail do Auth ainda é falso (como na Val): "esqueci minha senha" não envia. Hoje o NeuroPaladar não
+  usa esse fluxo (senhas são definidas pela profissional na função `np-contas`). Quando precisar: SMTP do
+  Resend no `.env` da stack.
 
 ## Etapa 3: tirar o NeuroPaladar do `vouti-front`
 
-Só depois de a etapa 2 ficar uns dias no ar sem problema:
+Só depois de o sistema novo ficar uns dias no ar sem problema:
 - apagar `src/neuropaladar/`;
 - apagar o bloco `isNeuroDomain` e os imports `Np*` do `src/App.tsx`;
 - apagar `supabase/functions/np-contas`.
@@ -73,38 +96,10 @@ Só depois de a etapa 2 ficar uns dias no ar sem problema:
 As migrations `*_neuropaladar_*` continuam no `vouti-front`: elas já foram aplicadas no banco do Vouti
 e fazem parte do histórico dele até a etapa 4 terminar.
 
-## Etapa 4: banco próprio (decidir antes de começar)
-
-**Recomendação:** não subir um 5º Supabase na VPS atual. Ela já está no limite de RAM, com 4 stacks e
-usando swap. Enquanto não houver CRM nem gestão, o NeuroPaladar pode continuar no banco do Vouti, onde
-já está isolado por RLS e pelo prefixo `np_`. Quando o CRM e a gestão de nutricionistas começarem, há
-2 caminhos:
-- **Supabase Cloud**, sem custo de RAM na VPS e com backup gerenciado;
-- **uma VPS pequena só do NeuroPaladar**, com o Supabase self-hosted.
-
-Passo a passo, qualquer que seja o destino:
-1. Criar o Supabase novo e aplicar `supabase/migrations/` em ordem.
-2. Publicar a função `np-contas`, com `NP_SITE_URL` configurada. `SUPABASE_URL` e
-   `SUPABASE_SERVICE_ROLE_KEY` o Supabase já fornece.
-3. Configurar o Auth:
-   - `SITE_URL` e as URLs de redirecionamento com o domínio do NeuroPaladar;
-   - o e-mail de "esqueci minha senha", via Resend, como no Vouti.
-4. Congelar escrita no NeuroPaladar, ou fazer de madrugada. Depois rodar
-   `bash scripts/exportar-dados-vps.sh` no PC.
-5. Importar no banco novo com `scripts/importar-dados.sql`. As instruções estão no topo do arquivo.
-   Depois extrair o `np-midia.tar.gz` no armazenamento de arquivos do Supabase novo.
-6. Trocar o `.env` (URL e chave anon do banco novo), rodar `bash scripts/deploy.sh` e testar tudo da
-   etapa 2.
-7. Deixar as tabelas `np_*` no banco do Vouti por 30 dias, como garantia. Depois disso:
-   - fazer um backup;
-   - apagar as tabelas, as funções `np_*`, a função `np-contas` e o bucket `np-midia`;
-   - criar uma migration de limpeza no `vouti-front`.
-
-**Efeitos para quem usa:**
-- Todo mundo precisa entrar de novo uma vez, porque o segredo dos logins é outro.
-- As senhas continuam as mesmas, porque o hash é copiado.
-- `contato@vouti.com.br` e `sabrine@vouti.com.br` também são contas do Vouti. A partir daí, a conta do
-  NeuroPaladar e a do Vouti viram 2 contas separadas: trocar a senha numa não troca na outra.
+Limpeza do banco do Vouti, **a partir de 14/01/2027** (30 dias de garantia):
+- fazer um backup;
+- apagar as tabelas e funções `np_*`, a função `np-contas` e o bucket `np-midia` do Supabase do Vouti;
+- criar uma migration de limpeza no `vouti-front`.
 
 ## Etapa 5: domínio próprio (quando houver)
 

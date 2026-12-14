@@ -1,0 +1,5 @@
+# Ajustes da stack da Sabrine Nutri sobre o docker-compose.yml oficial do Supabase.
+services:
+  functions:
+    environment:
+      NP_SITE_URL: ${NP_SITE_URL}

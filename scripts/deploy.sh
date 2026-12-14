@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica o NeuroPaladar. O BUILD RODA NO PC (regra fixa: nunca buildar na VPS); a VPS só recebe o dist/.
 # Uso no Git Bash:  bash scripts/deploy.sh
-# Enquanto o nginx de neuropaladar.vouti.com.br ainda aponta para /var/www/vouti (o site do Vouti),
-# este script NÃO deve ser usado — ver docs/MIGRACAO.md, etapa 3.
+# O nginx (infra/nginx/neuropaladar.conf) serve /var/www/neuropaladar e manda a API para o
+# Supabase da Sabrine (127.0.0.1:8003). O .env do PC precisa apontar para https://neuropaladar.vouti.com.br.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS=${VPS:-root@195.182.200.205}
@@ -16,7 +16,7 @@ npm run build
 
 tar -C dist -czf - . | ssh -F /dev/null -i "$CHAVE" -o BatchMode=yes "$VPS" "
   set -e
-  [ -d '$DESTINO' ] || { echo 'Pasta $DESTINO não existe na VPS (etapa 3 do docs/MIGRACAO.md).'; exit 1; }
+  [ -d '$DESTINO' ] || { echo 'Pasta $DESTINO não existe na VPS (crie com mkdir na VPS).'; exit 1; }
   novo=\$(mktemp -d '$DESTINO.novo.XXXX')
   tar --no-same-owner -xzf - -C \"\$novo\"
   # assets/ novos entram sem apagar os antigos (abas abertas não quebram); index.html por último

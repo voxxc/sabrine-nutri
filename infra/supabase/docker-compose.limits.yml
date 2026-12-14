@@ -1,0 +1,15 @@
+# Tetos de memória (mesmo padrão das outras stacks da VPS).
+# Teto não impede invasão, mas impede que um container derrube a VPS inteira.
+services:
+  db:        { mem_limit: 512m }
+  auth:      { mem_limit: 192m }
+  rest:      { mem_limit: 128m }
+  storage:   { mem_limit: 256m }
+  imgproxy:  { mem_limit: 128m }
+  functions: { mem_limit: 320m }
+  api-gw:    { mem_limit: 128m }
+  # sem uso hoje (não sobem): realtime, studio, meta, supavisor
+  realtime:  { mem_limit: 256m }
+  studio:    { mem_limit: 256m }
+  meta:      { mem_limit: 128m }
+  supavisor: { mem_limit: 320m }
