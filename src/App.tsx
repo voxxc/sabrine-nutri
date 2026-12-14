@@ -25,6 +25,11 @@ const NpMesa = secao('NpMesa');
 const NpEnvio = pagina(() => import('@/terapia/NpEnvio'));
 const NpHoje = pagina(() => import('@/terapia/NpHoje'));
 const NpPlano = pagina(() => import('@/terapia/NpPlano'));
+const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
+const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
+const CrmContato = pagina(() => import('@/crm/CrmContato'));
+const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
+const CrmConfig = pagina(() => import('@/crm/CrmConfig'));
 
 export default function App() {
   return (
@@ -53,6 +58,11 @@ export default function App() {
               <Route path="videos/:cat" element={<NpVideos />} />
               <Route path="mesa" element={<NpMesa />} />
               <Route path="mesa/:cat" element={<NpMesa />} />
+              <Route path="crm" element={<CrmFunil />} />
+              <Route path="crm/contatos" element={<CrmContatos />} />
+              <Route path="crm/contatos/:id" element={<CrmContato />} />
+              <Route path="crm/tarefas" element={<CrmTarefas />} />
+              <Route path="crm/config" element={<CrmConfig />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

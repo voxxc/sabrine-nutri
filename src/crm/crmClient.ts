@@ -1,0 +1,192 @@
+// CRM da Sabrine Nutri · acesso a dados e utilidades.
+// Tabelas crm_* (supabase/migrations/20261214120000_crm_nucleo.sql). Sem tipos gerados: cliente sem tipagem.
+import { np } from '@/terapia/npClient';
+
+export const crm = np;
+
+export type CrmTipoEtapa = 'aberta' | 'ganho' | 'perdido';
+export type CrmFunil = { id: string; nome: string; ordem: number; padrao: boolean; arquivado: boolean };
+export type CrmEtapa = { id: string; funil_id: string; nome: string; cor: string; ordem: number; tipo: CrmTipoEtapa };
+export type CrmOrigem = { id: string; nome: string; ordem: number; ativo: boolean };
+
+export type CrmContato = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  telefone_digitos: string | null;
+  email: string | null;
+  cidade: string | null;
+  crianca_nome: string | null;
+  crianca_nascimento: string | null;
+  queixa: string | null;
+  origem_id: string | null;
+  indicado_por: string | null;
+  funil_id: string;
+  etapa_id: string;
+  posicao: number;
+  etapa_desde: string;
+  responsavel_id: string | null;
+  valor_previsto: number | null;
+  valor_fechado: number | null;
+  fechado_em: string | null;
+  motivo_perda: string | null;
+  observacoes: string | null;
+  paciente_id: string | null;
+  arquivado_em: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CrmTipoEvento = 'criado' | 'etapa' | 'responsavel' | 'nota' | 'ligacao' | 'whatsapp' | 'email' | 'consulta' | 'paciente' | 'tarefa';
+export type CrmEvento = { id: string; contato_id: string; tipo: CrmTipoEvento; texto: string | null; autor_id: string | null; created_at: string };
+
+export type CrmTarefa = {
+  id: string;
+  titulo: string;
+  descricao: string | null;
+  contato_id: string | null;
+  responsavel_id: string | null;
+  prazo: string | null;
+  concluida_em: string | null;
+  criado_por: string | null;
+  created_at: string;
+  contato?: { id: string; nome: string; crianca_nome: string | null } | null;
+};
+
+export type CrmPessoa = { user_id: string; nome: string; papel: string };
+
+// ------------------------------------------------------------------ rótulos
+export const EVENTO_ROTULO: Record<CrmTipoEvento, string> = {
+  criado: 'Criado',
+  etapa: 'Etapa',
+  responsavel: 'Responsável',
+  nota: 'Nota',
+  ligacao: 'Ligação',
+  whatsapp: 'WhatsApp',
+  email: 'E-mail',
+  consulta: 'Consulta',
+  paciente: 'Paciente',
+  tarefa: 'Tarefa',
+};
+export const EVENTOS_MANUAIS: CrmTipoEvento[] = ['nota', 'ligacao', 'whatsapp', 'email', 'consulta'];
+
+export const CORES_ETAPA: { id: string; rot: string }[] = [
+  { id: 'areia', rot: 'Areia' },
+  { id: 'salvia', rot: 'Sálvia' },
+  { id: 'ceu', rot: 'Céu' },
+  { id: 'caramelo', rot: 'Caramelo' },
+  { id: 'oliva', rot: 'Oliva' },
+  { id: 'damasco', rot: 'Damasco' },
+  { id: 'lavanda', rot: 'Lavanda' },
+];
+export const TIPO_ETAPA_ROTULO: Record<CrmTipoEtapa, string> = { aberta: 'Em andamento', ganho: 'Fechou', perdido: 'Não seguiu' };
+
+// ------------------------------------------------------------------ telefone (Brasil)
+/** Só dígitos, com 55 na frente quando é número brasileiro sem DDI. */
+export const telefoneCanonico = (t: string | null | undefined) => {
+  const d = (t ?? '').replace(/\D/g, '');
+  if (!d) return '';
+  if ((d.length === 10 || d.length === 11) && !d.startsWith('55')) return `55${d}`;
+  return d;
+};
+/** (45) 99999-9999 para exibir. */
+export const telefoneBonito = (t: string | null | undefined) => {
+  let d = (t ?? '').replace(/\D/g, '');
+  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) d = d.slice(2);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return t ?? '';
+};
+/** Os 8 últimos dígitos: o mesmo número com ou sem o 9 extra e com ou sem DDI. */
+export const chaveTelefone = (t: string | null | undefined) => (t ?? '').replace(/\D/g, '').slice(-8);
+export const linkWhatsApp = (t: string | null | undefined) => {
+  const c = telefoneCanonico(t);
+  return c ? `https://wa.me/${c}` : null;
+};
+
+// ------------------------------------------------------------------ datas e valores
+export const idadeTexto = (nasc: string | null | undefined) => {
+  if (!nasc) return '';
+  const n = new Date(`${nasc}T12:00:00`);
+  const h = new Date();
+  let meses = (h.getFullYear() - n.getFullYear()) * 12 + (h.getMonth() - n.getMonth());
+  if (h.getDate() < n.getDate()) meses -= 1;
+  if (meses < 0) return '';
+  if (meses < 24) return `${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+  const anos = Math.floor(meses / 12);
+  return `${anos} anos`;
+};
+export const diasDesde = (iso: string | null | undefined) =>
+  iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null;
+export const dinheiro = (v: number | null | undefined) =>
+  v == null ? '' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+export const dataHora = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const dataCurta = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+/** valor de <input type="datetime-local"> a partir de ISO (hora local). */
+export const paraInputDataHora = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+export const numeroOuNulo = (s: string) => {
+  const t = s.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+};
+
+// ------------------------------------------------------------------ cargas
+export const carregarConfig = async () => {
+  const [f, e, o] = await Promise.all([
+    crm.from('crm_funis').select('*').order('ordem'),
+    crm.from('crm_etapas').select('*').order('ordem'),
+    crm.from('crm_origens').select('*').order('ordem'),
+  ]);
+  return {
+    funis: (f.data ?? []) as CrmFunil[],
+    etapas: (e.data ?? []) as CrmEtapa[],
+    origens: (o.data ?? []) as CrmOrigem[],
+  };
+};
+
+export const carregarPessoas = async (): Promise<CrmPessoa[]> => {
+  const { data } = await crm.from('np_perfis').select('user_id, nome, papel')
+    .in('papel', ['admin', 'profissional']).eq('status', 'ativo').order('nome');
+  return (data ?? []) as CrmPessoa[];
+};
+
+export const carregarContatos = async (filtro: { funil?: string; incluirArquivados?: boolean } = {}) => {
+  let q = crm.from('crm_contatos').select('*');
+  if (filtro.funil) q = q.eq('funil_id', filtro.funil);
+  if (!filtro.incluirArquivados) q = q.is('arquivado_em', null);
+  const { data } = await q.order('posicao').order('created_at');
+  return (data ?? []) as CrmContato[];
+};
+
+/** Busca contato já existente pelo telefone (com ou sem 9/DDI) ou e-mail. */
+export const acharDuplicado = async (telefone: string, email: string) => {
+  const chave = chaveTelefone(telefone);
+  const em = email.trim().toLowerCase();
+  if (chave.length < 8 && !em) return null;
+  const filtros: string[] = [];
+  if (chave.length >= 8) filtros.push(`telefone_digitos.like.%${chave}`);
+  if (em) filtros.push(`email.ilike.${em}`);
+  const { data } = await crm.from('crm_contatos').select('id, nome, crianca_nome').or(filtros.join(',')).limit(1);
+  return ((data ?? [])[0] ?? null) as { id: string; nome: string; crianca_nome: string | null } | null;
+};
+
+export const contarTarefasAtrasadas = async (uid: string) => {
+  const { count } = await crm.from('crm_tarefas').select('id', { count: 'exact', head: true })
+    .is('concluida_em', null).eq('responsavel_id', uid).lt('prazo', new Date().toISOString());
+  return count ?? 0;
+};
+
+/** Posição para soltar um card entre dois vizinhos (ordem fracionária, sem renumerar a coluna). */
+export const posicaoEntre = (antes: number | null, depois: number | null) => {
+  if (antes == null && depois == null) return 1000;
+  if (antes == null) return (depois as number) - 1000;
+  if (depois == null) return antes + 1000;
+  return (antes + depois) / 2;
+};

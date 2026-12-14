@@ -1,0 +1,304 @@
+// CRM · ficha do contato: dados, etapa, histórico e tarefas.
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useNpAuth } from '@/terapia/NpAuthContext';
+import { CorEtapa, CrmCabecalho } from './CrmUi';
+import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
+import {
+  carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
+  numeroOuNulo, telefoneBonito, telefoneCanonico,
+  type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento,
+} from './crmClient';
+
+type Form = Record<'nome' | 'telefone' | 'email' | 'cidade' | 'crianca_nome' | 'crianca_nascimento' | 'queixa' | 'origem_id'
+  | 'indicado_por' | 'valor_previsto' | 'valor_fechado' | 'motivo_perda' | 'observacoes', string>;
+
+const paraForm = (c: Contato): Form => ({
+  nome: c.nome, telefone: c.telefone ?? '', email: c.email ?? '', cidade: c.cidade ?? '',
+  crianca_nome: c.crianca_nome ?? '', crianca_nascimento: c.crianca_nascimento ?? '', queixa: c.queixa ?? '',
+  origem_id: c.origem_id ?? '', indicado_por: c.indicado_por ?? '',
+  valor_previsto: c.valor_previsto == null ? '' : String(c.valor_previsto).replace('.', ','),
+  valor_fechado: c.valor_fechado == null ? '' : String(c.valor_fechado).replace('.', ','),
+  motivo_perda: c.motivo_perda ?? '', observacoes: c.observacoes ?? '',
+});
+
+const CrmContato = () => {
+  const { id } = useParams();
+  const { ehProfissional, ehAdmin, user } = useNpAuth();
+  const nav = useNavigate();
+  const [c, setC] = useState<Contato | null | undefined>(undefined);
+  const [funis, setFunis] = useState<CrmFunil[]>([]);
+  const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
+  const [origens, setOrigens] = useState<CrmOrigem[]>([]);
+  const [pessoas, setPessoas] = useState<CrmPessoa[]>([]);
+  const [eventos, setEventos] = useState<CrmEvento[]>([]);
+  const [tarefas, setTarefas] = useState<CrmTarefa[]>([]);
+  const [form, setForm] = useState<Form | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
+  const [nota, setNota] = useState<{ tipo: CrmTipoEvento; texto: string }>({ tipo: 'nota', texto: '' });
+
+  const recarregarEventos = async () => {
+    const { data } = await crm.from('crm_eventos').select('*').eq('contato_id', id).order('created_at', { ascending: false }).limit(200);
+    setEventos((data ?? []) as CrmEvento[]);
+  };
+  const recarregarTarefas = async () => {
+    const { data } = await crm.from('crm_tarefas').select('*').eq('contato_id', id).order('concluida_em', { nullsFirst: true }).order('prazo', { nullsFirst: false });
+    setTarefas((data ?? []) as CrmTarefa[]);
+  };
+
+  useEffect(() => {
+    if (!id) return;
+    void Promise.all([
+      crm.from('crm_contatos').select('*').eq('id', id).maybeSingle(),
+      carregarConfig(),
+      carregarPessoas(),
+    ]).then(([r, cfg, p]: [{ data: Contato | null }, Awaited<ReturnType<typeof carregarConfig>>, CrmPessoa[]]) => {
+      setC(r.data ?? null);
+      if (r.data) setForm(paraForm(r.data));
+      setFunis(cfg.funis); setEtapas(cfg.etapas); setOrigens(cfg.origens); setPessoas(p);
+    });
+    void recarregarEventos();
+    void recarregarTarefas();
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
+
+  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (c === undefined) return <p className="np-lead">Carregando…</p>;
+  if (c === null || !form) {
+    return (
+      <>
+        <CrmCabecalho titulo="Contato" enfase="não encontrado." atual="Contato" />
+        <article className="np-card"><p>Este contato não existe mais. <Link to="/app/crm">Voltar ao funil</Link></p></article>
+      </>
+    );
+  }
+
+  const etapa = etapas.find((e) => e.id === c.etapa_id);
+  const etapasDoFunil = etapas.filter((e) => e.funil_id === c.funil_id).sort((a, b) => a.ordem - b.ordem);
+  const wa = linkWhatsApp(c.telefone);
+  const campo = (k: keyof Form) => ({
+    value: form[k],
+    onChange: (e: { target: { value: string } }) => setForm((f) => (f ? { ...f, [k]: e.target.value } : f)),
+  });
+
+  // muda algo na hora (otimista) e grava; se falhar, volta
+  const mudar = async (patch: Partial<Contato>, ok?: string) => {
+    const antes = c;
+    setC({ ...c, ...patch });
+    setMsg(null);
+    const { data, error } = await crm.from('crm_contatos').update(patch).eq('id', c.id).select('*').single();
+    if (error || !data) { setC(antes); setMsg({ tipo: 'erro', texto: 'Não foi possível salvar. Tente de novo.' }); return false; }
+    setC(data as Contato);
+    void recarregarEventos();
+    if (ok) setMsg({ tipo: 'ok', texto: ok });
+    return true;
+  };
+
+  const salvarDados = async (e: FormEvent) => {
+    e.preventDefault();
+    if (form.nome.trim().length < 2) { setMsg({ tipo: 'erro', texto: 'O nome é obrigatório.' }); return; }
+    setSalvando(true);
+    await mudar({
+      nome: form.nome.trim(),
+      telefone: form.telefone.trim() || null,
+      email: form.email.trim().toLowerCase() || null,
+      cidade: form.cidade.trim() || null,
+      crianca_nome: form.crianca_nome.trim() || null,
+      crianca_nascimento: form.crianca_nascimento || null,
+      queixa: form.queixa.trim() || null,
+      origem_id: form.origem_id || null,
+      indicado_por: form.indicado_por.trim() || null,
+      valor_previsto: numeroOuNulo(form.valor_previsto),
+      valor_fechado: numeroOuNulo(form.valor_fechado),
+      motivo_perda: form.motivo_perda.trim() || null,
+      observacoes: form.observacoes.trim() || null,
+    }, 'Dados salvos.');
+    setSalvando(false);
+  };
+
+  const mudarEtapa = async (etapaId: string) => {
+    // coloca no fim da nova coluna
+    const { data } = await crm.from('crm_contatos').select('posicao').eq('etapa_id', etapaId).order('posicao', { ascending: false }).limit(1);
+    const ult = ((data ?? [])[0] as { posicao: number } | undefined)?.posicao;
+    await mudar({ etapa_id: etapaId, posicao: (ult ?? 0) + 1000 }, 'Etapa alterada.');
+  };
+
+  const registrar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!nota.texto.trim()) return;
+    const provisorio: CrmEvento = { id: `tmp-${Date.now()}`, contato_id: c.id, tipo: nota.tipo, texto: nota.texto.trim(), autor_id: user?.id ?? null, created_at: new Date().toISOString() };
+    setEventos((l) => [provisorio, ...l]);
+    setNota((n) => ({ ...n, texto: '' }));
+    const { error } = await crm.from('crm_eventos').insert({ contato_id: c.id, tipo: provisorio.tipo, texto: provisorio.texto, autor_id: user?.id });
+    if (error) { setEventos((l) => l.filter((x) => x.id !== provisorio.id)); setMsg({ tipo: 'erro', texto: 'Não foi possível registrar. Tente de novo.' }); return; }
+    void recarregarEventos();
+  };
+
+  const apagarEvento = async (ev: CrmEvento) => {
+    if (!window.confirm('Apagar este registro do histórico?')) return;
+    setEventos((l) => l.filter((x) => x.id !== ev.id));
+    const { error } = await crm.from('crm_eventos').delete().eq('id', ev.id);
+    if (error) void recarregarEventos();
+  };
+
+  const virarPaciente = async () => {
+    if (!c.crianca_nome?.trim()) { setMsg({ tipo: 'erro', texto: 'Preencha e salve o nome da criança antes.' }); return; }
+    if (!window.confirm(`Cadastrar ${c.crianca_nome} como paciente no NeuroPaladar?`)) return;
+    const { data, error } = await crm.rpc('crm_virar_paciente', { _contato: c.id });
+    if (error || !data) { setMsg({ tipo: 'erro', texto: 'Não foi possível cadastrar a criança. Tente de novo.' }); return; }
+    setC({ ...c, paciente_id: data as string });
+    void recarregarEventos();
+    setMsg({ tipo: 'ok', texto: 'Criança cadastrada no NeuroPaladar.' });
+  };
+
+  const arquivar = async () => {
+    const arq = !c.arquivado_em;
+    if (arq && !window.confirm('Arquivar este contato? Ele sai do funil, mas continua na lista de contatos.')) return;
+    await mudar({ arquivado_em: arq ? new Date().toISOString() : null }, arq ? 'Contato arquivado.' : 'Contato de volta ao funil.');
+  };
+
+  const apagar = async () => {
+    if (!window.confirm(`Apagar ${c.nome} de vez? O histórico e as tarefas também somem. Não dá para desfazer.`)) return;
+    const { error } = await crm.from('crm_contatos').delete().eq('id', c.id);
+    if (error) { setMsg({ tipo: 'erro', texto: 'Não foi possível apagar.' }); return; }
+    nav('/app/crm/contatos', { replace: true });
+  };
+
+  const origemNome = origens.find((o) => o.id === form.origem_id)?.nome ?? '';
+
+  return (
+    <>
+      <CrmCabecalho
+        titulo={c.nome} enfase={c.crianca_nome ? `· ${c.crianca_nome}` : ''} atual={c.nome}
+        acoes={(
+          <>
+            {wa && <a className="np-btn cheio" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>}
+            {c.telefone && <a className="np-btn vazado" href={`tel:+${telefoneCanonico(c.telefone)}`}>Ligar</a>}
+          </>
+        )}
+      />
+
+      {c.arquivado_em && <p className="np-aviso">Este contato está <b>arquivado</b> e não aparece no funil.</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'np-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
+
+      <div className="np-ficha crm-ficha">
+        <div className="np-ficha-principal">
+          <section className="np-bloco">
+            <div className="np-bloco-cab">
+              <h2>Etapa</h2>
+              {etapa && <span className="crm-etapa-atual"><CorEtapa cor={etapa.cor} />{etapa.nome}</span>}
+            </div>
+            <div className="crm-etapas-trilho" role="group" aria-label="Mudar etapa">
+              {etapasDoFunil.map((e) => (
+                <button key={e.id} type="button" className={`crm-etapa-btn ${e.tipo}`} aria-pressed={e.id === c.etapa_id} onClick={() => e.id !== c.etapa_id && void mudarEtapa(e.id)}>
+                  <CorEtapa cor={e.cor} />{e.nome}
+                </button>
+              ))}
+            </div>
+            <div className="np-form-grade">
+              <label className="np-campo"><span>Responsável</span>
+                <select className="np-input" value={c.responsavel_id ?? ''} onChange={(e) => void mudar({ responsavel_id: e.target.value || null }, 'Responsável alterado.')}>
+                  <option value="">Ninguém</option>
+                  {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
+                </select>
+              </label>
+              {funis.filter((f) => !f.arquivado).length > 1 && (
+                <label className="np-campo"><span>Funil</span>
+                  <select className="np-input" value={c.funil_id} onChange={(e) => {
+                    const prim = etapas.filter((x) => x.funil_id === e.target.value).sort((a, b) => a.ordem - b.ordem)[0];
+                    if (prim) void mudar({ funil_id: e.target.value, etapa_id: prim.id }, 'Funil alterado.');
+                  }}>
+                    {funis.filter((f) => !f.arquivado).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            {c.paciente_id ? (
+              <Link className="np-aviso np-aviso-link" to={`/app/pacientes/${c.paciente_id}`}><b>Paciente no NeuroPaladar.</b> Abrir a ficha da criança →</Link>
+            ) : (
+              <button type="button" className="np-btn caramelo crm-virar" onClick={() => void virarPaciente()}>Virar paciente no NeuroPaladar</button>
+            )}
+          </section>
+
+          <form className="np-bloco" onSubmit={salvarDados}>
+            <div className="np-bloco-cab"><h2>Dados</h2></div>
+            <div className="np-form-grade">
+              <label className="np-campo"><span>Nome</span><input className="np-input" {...campo('nome')} maxLength={120} /></label>
+              <label className="np-campo"><span>WhatsApp / telefone</span><input className="np-input" {...campo('telefone')} inputMode="tel" /></label>
+              <label className="np-campo"><span>E-mail</span><input className="np-input" type="email" {...campo('email')} /></label>
+              <label className="np-campo"><span>Cidade</span><input className="np-input" {...campo('cidade')} maxLength={80} /></label>
+              <label className="np-campo"><span>Nome da criança</span><input className="np-input" {...campo('crianca_nome')} maxLength={120} /></label>
+              <label className="np-campo"><span>Nascimento {form.crianca_nascimento ? `(${idadeTexto(form.crianca_nascimento)})` : ''}</span><input className="np-input" type="date" {...campo('crianca_nascimento')} /></label>
+              <label className="np-campo"><span>Origem</span>
+                <select className="np-input" {...campo('origem_id')}>
+                  <option value="">—</option>
+                  {origens.filter((o) => o.ativo || o.id === form.origem_id).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                </select>
+              </label>
+              {(origemNome.toLowerCase().startsWith('indica') || form.indicado_por) && (
+                <label className="np-campo"><span>Indicado por</span><input className="np-input" {...campo('indicado_por')} maxLength={120} /></label>
+              )}
+              <label className="np-campo"><span>Valor previsto (R$)</span><input className="np-input" {...campo('valor_previsto')} inputMode="decimal" /></label>
+              <label className="np-campo"><span>Valor fechado (R$)</span><input className="np-input" {...campo('valor_fechado')} inputMode="decimal" /></label>
+            </div>
+            <label className="np-campo"><span>Queixa / motivo do contato</span><textarea className="np-input np-textarea" {...campo('queixa')} rows={2} maxLength={2000} /></label>
+            {etapa?.tipo === 'perdido' && (
+              <label className="np-campo"><span>Por que não seguiu</span><input className="np-input" {...campo('motivo_perda')} maxLength={300} placeholder="Ex.: preço, distância, sem resposta" /></label>
+            )}
+            <label className="np-campo"><span>Observações</span><textarea className="np-input np-textarea" {...campo('observacoes')} rows={3} maxLength={4000} /></label>
+            <div className="crm-form-acoes">
+              <button className="np-btn cheio" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar dados'}</button>
+            </div>
+            <p className="np-dica-esq">
+              Criado em {dataHora(c.created_at)}{c.fechado_em ? ` · fechou em ${dataHora(c.fechado_em)}` : ''}
+              {c.valor_fechado ? ` · ${dinheiro(c.valor_fechado)}` : ''}{c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ''}
+            </p>
+          </form>
+
+          <div className="crm-perigo">
+            <button type="button" className="np-btn vazado" onClick={() => void arquivar()}>{c.arquivado_em ? 'Voltar ao funil' : 'Arquivar'}</button>
+            {ehAdmin && <button type="button" className="np-btn vazado crm-apagar" onClick={() => void apagar()}>Apagar de vez</button>}
+          </div>
+        </div>
+
+        <aside className="np-ficha-lado crm-lado">
+          <section className="np-bloco">
+            <div className="np-bloco-cab"><h3>Tarefas</h3></div>
+            <CrmNovaTarefa contatoId={c.id} pessoas={pessoas} aoCriar={(t) => setTarefas((l) => [t, ...l])} />
+            <CrmListaTarefas tarefas={tarefas} pessoaNome={pessoaNome} aoMudar={setTarefas} semContato />
+          </section>
+
+          <section className="np-bloco">
+            <div className="np-bloco-cab"><h3>Histórico</h3></div>
+            <form className="crm-registrar" onSubmit={registrar}>
+              <select className="np-input" value={nota.tipo} onChange={(e) => setNota((n) => ({ ...n, tipo: e.target.value as CrmTipoEvento }))} aria-label="Tipo">
+                {EVENTOS_MANUAIS.map((t) => <option key={t} value={t}>{EVENTO_ROTULO[t]}</option>)}
+              </select>
+              <textarea className="np-input np-textarea" rows={2} value={nota.texto} onChange={(e) => setNota((n) => ({ ...n, texto: e.target.value }))} placeholder="O que aconteceu?" maxLength={4000} aria-label="Texto" />
+              <button className="np-btn cheio" type="submit" disabled={!nota.texto.trim()}>Registrar</button>
+            </form>
+            <ol className="crm-linha">
+              {eventos.map((ev) => (
+                <li key={ev.id} className={`crm-ev ${ev.tipo}`}>
+                  <div className="crm-ev-cab">
+                    <span className="crm-ev-tipo">{EVENTO_ROTULO[ev.tipo]}</span>
+                    <time dateTime={ev.created_at}>{dataHora(ev.created_at)}</time>
+                    {ev.autor_id && <span className="crm-ev-autor">{pessoaNome[ev.autor_id] ?? ''}</span>}
+                    {EVENTOS_MANUAIS.includes(ev.tipo) && (ev.autor_id === user?.id || ehAdmin) && !ev.id.startsWith('tmp-') && (
+                      <button type="button" className="crm-ev-x" onClick={() => void apagarEvento(ev)} aria-label="Apagar registro">×</button>
+                    )}
+                  </div>
+                  {ev.texto && <p>{ev.texto}</p>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+};
+
+export default CrmContato;
