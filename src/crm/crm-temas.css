@@ -572,3 +572,28 @@
   --sidebar-primary: #B9C4A4;
   --chat-out: #3F4A35; --chat-out-foreground: #F2EEDF;
 }
+
+/* NeuroPaladar + Vidro: o vidro ganha o verde da Sabrine (menu verde translúcido com blur, luz verde-clara no fundo).
+   Especificidade acima do bloco geral do vidro (:root:root[data-sidebar-tone="vidro"]). */
+:root:root[data-theme="neuropaladar"][data-sidebar-tone="vidro"] {
+  --sidebar: color-mix(in oklch, #3A4431 88%, transparent);
+  --sidebar-foreground: #F2EEDF;
+  --sidebar-accent: rgb(242 238 223 / 0.12);
+  --sidebar-accent-foreground: #FFFDF7;
+  --sidebar-border: rgb(242 238 223 / 0.14);
+  --sidebar-primary: #C9D3B4;
+  --vidro-borda: rgb(255 255 255 / 0.22);
+  --vidro-sombra: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 18px 40px -18px rgb(58 68 49 / 0.45), 0 2px 10px -4px rgb(43 41 35 / 0.12);
+  --luz-1: rgb(140 151 124 / 0.34);
+  --luz-2: rgb(201 211 180 / 0.30);
+}
+:root:root.dark[data-theme="neuropaladar"][data-sidebar-tone="vidro"] {
+  --sidebar: color-mix(in oklch, #2B3324 78%, transparent);
+  --luz-1: rgb(140 151 124 / 0.16);
+  --luz-2: rgb(140 151 124 / 0.08);
+}
+/* a barra do topo continua de vidro claro (o caminho é texto escuro sobre o conteúdo) */
+:root[data-theme="neuropaladar"][data-sidebar-tone="vidro"] .cx-topo { background: color-mix(in oklch, var(--card) 62%, transparent); }
+@media (min-width: 901px) {
+  :root:root[data-theme="neuropaladar"][data-sidebar-tone="vidro"] .cx-lateral-pe { background: rgb(242 238 223 / 0.08); border-color: rgb(242 238 223 / 0.14); }
+}

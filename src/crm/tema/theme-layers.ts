@@ -27,7 +27,7 @@ export type Layers = {
 export const DEFAULT_LAYERS: Layers = { sidebar: "tema", fundo: "auto" };
 /** Aparência inicial de quem ainda não escolheu nada (padrão da casa desde 2026-11-25).
  *  DEFAULT_LAYERS continua sendo o "neutro" das rotas públicas e do Solvenza clássico. */
-export const INITIAL_LAYERS: Layers = { sidebar: "tema", fundo: "creme" }; // Sabrine Nutri: sidebar verde do tema NeuroPaladar
+export const INITIAL_LAYERS: Layers = { sidebar: "vidro", fundo: "creme" }; // Sabrine Nutri: vidro verde do tema NeuroPaladar
 export const LAYERS_STORAGE_KEY = "crm-layers";
 
 export const SIDEBAR_TONES: { id: Exclude<SidebarTone, "custom">; name: string; swatch: string; light: boolean }[] = [
@@ -65,7 +65,9 @@ export type Preset = {
 };
 
 export const PRESETS: Preset[] = [
-  { id: "neuropaladar", name: "NeuroPaladar", desc: "Sidebar verde-escura + conteúdo creme (identidade da Sabrine).", layers: { sidebar: "tema", fundo: "creme" }, theme: "neuropaladar", mode: "light",
+  { id: "neuropaladar-vidro", name: "NeuroPaladar vidro", desc: "Menu de vidro verde flutuante sobre creme (padrão da Sabrine).", layers: { sidebar: "vidro", fundo: "creme" }, theme: "neuropaladar", mode: "light",
+    preview: ["#4C5940", "#F3F0E2", "#FFFDF7", "#B9C4A4"] },
+  { id: "neuropaladar", name: "NeuroPaladar", desc: "Sidebar verde-escura lisa + conteúdo creme.", layers: { sidebar: "tema", fundo: "creme" }, theme: "neuropaladar", mode: "light",
     preview: ["#3A4431", "#FAF7EE", "#FFFDF7", "#B9C4A4"] },
   { id: "classico", name: "Solvenza clássico", desc: "Sidebar marinho + conteúdo creme (o original).", layers: DEFAULT_LAYERS, theme: "solvenza", mode: "light",
     preview: ["oklch(0.26 0.06 260)", "oklch(0.98 0.008 80)", "oklch(1 0 0)", "oklch(0.62 0.13 40)"] },

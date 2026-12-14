@@ -385,5 +385,5 @@ select.cx-input { padding-right: 28px; }
 
 /* logo da Sabrine (arte enviada pelo Daniel, public/marca) */
 .cx-logo { display: flex; justify-content: center; padding: 20px 22px 12px; }
-.cx-logo img { width: 100%; max-width: 168px; height: auto; display: block; }
+.cx-logo img { width: 100%; max-width: 163px; height: auto; display: block; }
 .cx-login-logo { width: 190px; height: auto; justify-self: center; margin-bottom: 4px; }
