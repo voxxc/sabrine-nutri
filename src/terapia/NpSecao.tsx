@@ -5,7 +5,7 @@ import { CONTEUDO_CAMPOS, carregarPontos, np, primeiroNome, type NpCategoria, ty
 import { NpConteudoCartao, NpIcone, NpPontosCartao, NpTrilha, type NpIconeNome } from './NpUi';
 import { alertasDoPainel, carregarPainel } from './NpPacientes';
 import { useNpAuth } from './NpAuthContext';
-import { contarTarefasAtrasadas } from '@/crm/crmClient';
+import { contarNaoLidas, contarTarefasAtrasadas } from '@/crm/crmClient';
 
 export type NpSecaoId = 'estrategias' | 'receitas' | 'videos' | 'mesa';
 
@@ -78,10 +78,12 @@ export const NpHub = () => {
   const [missao, setMissao] = useState<string | null>(null);
   const [pontos, setPontos] = useState<{ nome: string; p: NpPontos }[]>([]);
   const [atrasadas, setAtrasadas] = useState(0);
+  const [naoLidas, setNaoLidas] = useState(0);
 
   useEffect(() => {
     if (ehProfissional) void carregarPainel().then((l) => setAvisos(alertasDoPainel(l).length));
     if (ehProfissional && user) void contarTarefasAtrasadas(user.id).then(setAtrasadas);
+    if (ehProfissional) void contarNaoLidas().then(setNaoLidas);
     if (ehEquipe) {
       void np.from('np_conteudos').select('id', { count: 'exact', head: true }).eq('publicado', false)
         .then(({ count }: { count: number | null }) => setRevisar(count ?? 0));
@@ -135,6 +137,10 @@ export const NpHub = () => {
 
   const crmBotoes: Botao[] = ehProfissional ? [
     { para: '/app/crm', icone: 'funil', titulo: 'Funil de atendimento', cor: 'c5', desc: 'Quem entrou em contato e em que etapa está, do primeiro oi ao acompanhamento.' },
+    {
+      para: '/app/crm/conversas', icone: 'conversa', titulo: 'Conversas', cor: 'c5', desc: 'WhatsApp da clínica dentro do CRM, ligado à ficha de cada família.',
+      selo: naoLidas ? `${naoLidas} ${naoLidas === 1 ? 'nova' : 'novas'}` : undefined,
+    },
     { para: '/app/crm/contatos', icone: 'pessoas', titulo: 'Contatos', cor: 'c5', desc: 'Todas as famílias que procuraram a clínica, com busca e planilha.' },
     {
       para: '/app/crm/tarefas', icone: 'tarefas', titulo: 'Tarefas', cor: 'c5', desc: 'Retornos, confirmações e o que ficou combinado com cada família.',

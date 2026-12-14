@@ -1,0 +1,27 @@
+# Evolution API — WhatsApp por QR code, PRÓPRIA da Sabrine Nutri (nada compartilhado com Vouti/Val/CRM).
+# Imagem v2.3.7 pinada pela digest (recriar = mesma versão), sem porta pública: só a rede interna da stack
+# supabase-sabrine enxerga (as funções wa-* falam com ela por http://evolution-api-sabrine:8080).
+# Banco: database "evolution" dentro do supabase-db-sabrine. Sessões do WhatsApp: volume abaixo.
+services:
+  evolution-api-sabrine:
+    image: evoapicloud/evolution-api@sha256:966625532d9076a2381e973a271307d107e6f070450de3abeeea8bd18be07252  # v2.3.7
+    container_name: evolution-api-sabrine
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file:
+      - .env
+    expose:
+      - "8080"
+    volumes:
+      - instances:/evolution/instances
+    networks:
+      - sabrine
+
+volumes:
+  instances:
+    name: evolution-sabrine_instances
+
+networks:
+  sabrine:
+    external: true
+    name: supabase-sabrine_default

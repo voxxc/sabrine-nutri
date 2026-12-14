@@ -3,3 +3,6 @@ services:
   functions:
     environment:
       NP_SITE_URL: ${NP_SITE_URL}
+      # WhatsApp por QR code (infra/evolution). Sem isso, o canal "evolution" avisa que falta configurar.
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}

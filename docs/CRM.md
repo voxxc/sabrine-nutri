@@ -29,8 +29,29 @@ No PC: mandar o repositório para a VPS e rodar
 `ssh ... 'cd /root/sabrine-nutri && bash infra/supabase/aplicar-migracoes.sh'`
 (aplica só as que faltam, cada uma numa transação, e recarrega o PostgREST).
 
+## WhatsApp (pronto para configurar; nenhum número ligado ainda)
+Dois jeitos, lado a lado, escolhidos em **CRM › Configurações › WhatsApp** (só admin):
+- **QR code**: servidor Evolution PRÓPRIO da Sabrine (`/root/evolution-sabrine`, container `evolution-api-sabrine`,
+  sem porta pública; banco `evolution` dentro do `supabase-db-sabrine`). Botão "Conectar por QR code" → ler no
+  celular (Aparelhos conectados). Montagem: `infra/evolution/montar-evolution.sh`.
+- **API oficial (Meta Cloud API)**: colar App ID, WABA ID, Phone Number ID, App Secret e token do usuário do
+  sistema → "Salvar e conferir" (testa na Graph API e assina o app no WABA). A tela mostra a URL do webhook
+  (`https://neuropaladar.vouti.com.br/functions/v1/wa-webhook-meta`) e o Verify Token para colar no app da Meta
+  (campo `messages`). Segredos ficam em `wa_segredos` e nunca voltam ao navegador.
+
+Tela **Conversas** (`/app/crm/conversas`): caixa única dos dois tipos, busca, não lidas, arquivar, mídia
+(foto/áudio/vídeo/documento em bucket privado `wa-midia`), criar contato a partir da conversa, "Conversar" na ficha.
+Número novo que escreve vira contato na 1ª etapa do funil padrão (origem WhatsApp; desligável por canal).
+A 1ª mensagem do dia de cada lado entra no histórico do contato.
+
+Funções (`supabase/functions/`): `wa-canais` (configurar), `wa-enviar` (texto), `wa-webhook-evolution`
+(só aceita `?k=` secreto, chamada pela rede interna), `wa-webhook-meta` (confere `X-Hub-Signature-256` com o
+App Secret). Publicar: `bash infra/supabase/publicar-funcoes.sh` na VPS.
+Ainda não tem: modelos (templates) da Meta para escrever fora das 24 h, envio de mídia, follow-up agendado.
+Atualização das telas por consulta a cada 4–8 s (o realtime do Supabase está desligado para economizar memória).
+
 ## Próximos módulos (ordem do inventário)
-1. **WhatsApp (Evolution)**: número da Sabrine, caixa de conversas, conversa ligada ao contato, follow-up agendado.
+1. **WhatsApp — complementos**: modelos da Meta, envio de foto/áudio, follow-up agendado.
 2. **Meta Lead Ads**: lead do anúncio cai sozinho no funil (webhook `leadgen` + sincronizar), aviso de lead novo.
 3. **Consultas/agenda**: agendar a partir do card (move para "Consulta agendada"), lembrete, no-show.
 4. **IA**: resumo da conversa / anamnese; depois atendimento automático.

@@ -190,3 +190,70 @@ export const posicaoEntre = (antes: number | null, depois: number | null) => {
   if (depois == null) return antes + 1000;
   return (antes + depois) / 2;
 };
+
+// ------------------------------------------------------------------ WhatsApp
+export type WaCanal = {
+  id: string;
+  tipo: 'evolution' | 'meta';
+  nome: string;
+  status: 'desconectado' | 'aguardando_qr' | 'conectado' | 'erro';
+  telefone: string | null;
+  instancia: string | null;
+  qrcode: string | null;
+  meta_app_id: string | null;
+  meta_waba_id: string | null;
+  meta_phone_number_id: string | null;
+  meta_verify_token: string;
+  criar_contato: boolean;
+  padrao: boolean;
+  ultimo_erro: string | null;
+  verificado_em: string | null;
+};
+export type WaConversa = {
+  id: string;
+  canal_id: string;
+  telefone: string;
+  nome: string | null;
+  contato_id: string | null;
+  ultima_mensagem: string | null;
+  ultima_em: string | null;
+  ultima_entrada_em: string | null;
+  nao_lidas: number;
+  arquivada: boolean;
+  contato?: { id: string; nome: string; crianca_nome: string | null } | null;
+};
+export type WaMensagem = {
+  id: string;
+  conversa_id: string;
+  direcao: 'entrada' | 'saida';
+  tipo: string;
+  texto: string | null;
+  midia_path: string | null;
+  midia_mime: string | null;
+  midia_nome: string | null;
+  status: string;
+  erro: string | null;
+  enviado_por: string | null;
+  criado_em_whatsapp: string | null;
+  created_at: string;
+};
+export const STATUS_CANAL: Record<WaCanal['status'], string> = {
+  desconectado: 'Desconectado', aguardando_qr: 'Aguardando leitura do QR', conectado: 'Conectado', erro: 'Com erro',
+};
+
+/** Chama uma função do servidor e devolve { data } ou { error } já com a mensagem legível. */
+export const chamarFuncao = async <T = any>(nome: string, body: Record<string, unknown>): Promise<{ data?: T; error?: string }> => {
+  const { data, error } = await crm.functions.invoke(nome, { body });
+  if (error) {
+    let msg = 'Não foi possível completar. Tente de novo.';
+    try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch { /* resposta sem json */ }
+    return { error: msg };
+  }
+  if (data?.error) return { error: data.error };
+  return { data: data as T };
+};
+
+export const contarNaoLidas = async () => {
+  const { data } = await crm.from('wa_conversas').select('nao_lidas').gt('nao_lidas', 0).eq('arquivada', false);
+  return ((data ?? []) as { nao_lidas: number }[]).reduce((s, c) => s + c.nao_lidas, 0);
+};

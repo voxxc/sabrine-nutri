@@ -174,7 +174,8 @@ const CrmContato = () => {
         titulo={c.nome} enfase={c.crianca_nome ? `· ${c.crianca_nome}` : ''} atual={c.nome}
         acoes={(
           <>
-            {wa && <a className="np-btn cheio" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>}
+            {c.telefone && <Link className="np-btn cheio" to={`/app/crm/conversas?contato=${c.id}`}>Conversar</Link>}
+            {wa && <a className="np-btn vazado" href={wa} target="_blank" rel="noreferrer" title="Abre no WhatsApp deste computador/celular">WhatsApp Web</a>}
             {c.telefone && <a className="np-btn vazado" href={`tel:+${telefoneCanonico(c.telefone)}`}>Ligar</a>}
           </>
         )}

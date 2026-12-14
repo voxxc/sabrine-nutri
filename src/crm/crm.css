@@ -149,3 +149,88 @@
   .crm-tarefa-form-linha { grid-template-columns: minmax(0, 1fr); }
   .crm-filtros .np-input { min-width: 0; flex: 1 1 100%; }
 }
+
+/* conversas (WhatsApp) */
+.crm-chat { display: grid; grid-template-columns: 340px minmax(0, 1fr); height: calc(100dvh - 260px); min-height: 520px; border: 1px solid var(--linha); border-radius: 20px; overflow: hidden; background: var(--papel); }
+.crm-chat-lista { border-right: 1px solid var(--linha); display: flex; flex-direction: column; min-height: 0; }
+.crm-chat-filtros { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--linha); }
+.crm-chat-filtros .crm-segmento { justify-self: start; }
+.crm-chat-lista ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.crm-chat-vazio { padding: 18px; }
+.crm-chat-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--linha); background: transparent; padding: 12px 14px; display: grid; gap: 3px; cursor: pointer; font: inherit; color: inherit; }
+.crm-chat-item:hover { background: var(--creme); }
+.crm-chat-item.ativo { background: var(--areia); }
+.crm-chat-item-topo { display: flex; align-items: baseline; gap: 8px; }
+.crm-chat-item-topo b { flex: 1; font-size: 14.5px; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-chat-item-topo time { font-size: 11.5px; color: var(--suave); }
+.crm-chat-item-pe { display: flex; align-items: center; gap: 8px; }
+.crm-chat-previa { flex: 1; font-size: 13px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-chat-badge { background: var(--damasco); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
+.crm-chat-item-meta { display: flex; gap: 8px; font-size: 11.5px; color: var(--caramelo-txt); font-weight: 600; }
+.crm-chat-painel { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--creme); }
+.crm-chat-nada { flex: 1; display: grid; place-items: center; color: var(--suave); }
+.crm-chat-cab { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--papel); border-bottom: 1px solid var(--linha); }
+.crm-chat-voltar { display: none; border: 0; background: var(--areia); border-radius: 50%; width: 36px; height: 36px; font-size: 18px; cursor: pointer; }
+.crm-chat-quem { flex: 1; min-width: 0; display: grid; }
+.crm-chat-quem b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-chat-quem small { font-size: 12.5px; color: var(--suave); }
+.crm-chat-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.crm-chat-acoes .np-btn { padding-block: 8px; font-size: 13.5px; }
+.crm-chat-msgs { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; }
+.crm-msg { max-width: min(72%, 560px); padding: 8px 12px 6px; border-radius: 14px; background: var(--papel); border: 1px solid var(--linha); align-self: flex-start; display: grid; gap: 4px; }
+.crm-msg.saida { align-self: flex-end; background: #E7EDDF; border-color: #D3DEC6; }
+.crm-msg.falhou { border-color: #F0CDBF; background: #FBEDE8; }
+.crm-msg.reacao { background: transparent; border: 0; padding: 0 4px; }
+.crm-msg p { font-size: 14.5px; color: var(--tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.crm-msg-pe { display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--suave); }
+.crm-msg-st.lida { color: #2F7BB5; }
+.crm-msg-st.erro { color: var(--erro); font-weight: 700; }
+.crm-msg-erro { font-size: 12px; color: var(--erro); }
+.crm-msg-img { display: block; max-width: 100%; max-height: 320px; border-radius: 10px; }
+.crm-msg-audio { width: 260px; max-width: 100%; }
+.crm-msg-doc { font-size: 14px; color: var(--caramelo-txt); }
+.crm-msg-tipo { font-size: 13px; color: var(--suave); }
+.crm-chat-aviso { margin: 0 16px 10px; font-size: 13px; color: var(--suave); background: #FBF1E3; border: 1px solid #EFD9B8; border-radius: 12px; padding: 9px 12px; }
+.crm-chat-erro { margin: 0 16px 10px; }
+.crm-chat-compor { display: flex; gap: 8px; padding: 12px 16px; background: var(--papel); border-top: 1px solid var(--linha); align-items: end; }
+.crm-chat-compor textarea { flex: 1; min-height: 46px; max-height: 160px; resize: vertical; padding-block: 11px; line-height: 1.45; }
+
+/* configurações do WhatsApp */
+.crm-wa-config { margin-top: 20px; }
+.crm-wa-meta { gap: 14px; }
+.crm-wa-meta code, .crm-copiar code { font-size: 12.5px; background: var(--areia); border-radius: 6px; padding: 1px 6px; }
+.crm-wa-canais { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.crm-wa-canal { border: 1px solid var(--linha); border-radius: 18px; padding: 16px; display: grid; gap: 12px; background: var(--creme); }
+.crm-wa-canal-cab { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.crm-wa-canal-cab div { display: grid; }
+.crm-wa-canal-cab b { font-size: 16px; }
+.crm-wa-canal-cab small { font-size: 13px; color: var(--suave); }
+.crm-wa-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: var(--areia); color: var(--suave); white-space: nowrap; }
+.crm-wa-status.conectado { background: #E7EDDF; color: #3E5233; }
+.crm-wa-status.aguardando_qr { background: #FBF1E3; color: var(--caramelo-txt); }
+.crm-wa-status.erro { background: #FBEDE8; color: var(--erro); }
+.crm-wa-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.crm-wa-qr img { width: 240px; height: 240px; background: #fff; border-radius: 12px; padding: 8px; border: 1px solid var(--linha); }
+.crm-wa-qr p { flex: 1 1 220px; font-size: 14px; color: var(--suave); }
+.crm-wa-webhook { display: grid; gap: 6px; }
+.crm-copiar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.crm-copiar span { color: var(--suave); min-width: 110px; }
+.crm-copiar code { overflow-wrap: anywhere; }
+.crm-wa-opcoes, .crm-wa-botoes { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.crm-wa-botoes { gap: 8px; }
+
+@media (max-width: 1000px) {
+  .crm-chat { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - 220px); }
+  .crm-chat.com-conversa .crm-chat-lista { display: none; }
+  .crm-chat:not(.com-conversa) .crm-chat-painel { display: none; }
+  .crm-chat-voltar { display: grid; place-items: center; }
+  .crm-msg { max-width: 86%; }
+}
+@media (max-width: 680px) {
+  .crm-chat { height: calc(100dvh - 90px); min-height: 460px; border-radius: 16px; }
+  .crm-chat-cab { flex-wrap: wrap; padding: 10px 12px; }
+  .crm-chat-quem b { white-space: normal; }
+  .crm-chat-acoes { width: 100%; }
+  .crm-chat-acoes .np-btn { flex: 1; }
+  .crm-chat-compor { padding: 10px; }
+}

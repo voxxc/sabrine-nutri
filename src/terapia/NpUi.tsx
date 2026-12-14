@@ -60,7 +60,7 @@ export const NpLista = ({ itens, numerada = false }: { itens: string[]; numerada
   );
 
 // ------------------------------------------------------------------ ícones de traço (botões da tela inicial)
-export type NpIconeNome = 'livro' | 'receita' | 'video' | 'mesa' | 'planejamento' | 'envio' | 'gerenciar' | 'pessoas' | 'missao' | 'plano' | 'camera' | 'filmar' | 'galeria' | 'lixo' | 'fechar' | 'estrela' | 'funil' | 'tarefas';
+export type NpIconeNome = 'livro' | 'receita' | 'video' | 'mesa' | 'planejamento' | 'envio' | 'gerenciar' | 'pessoas' | 'missao' | 'plano' | 'camera' | 'filmar' | 'galeria' | 'lixo' | 'fechar' | 'estrela' | 'funil' | 'tarefas' | 'conversa';
 const TRACOS: Record<NpIconeNome, JSX.Element> = {
   livro: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5V5.5" /><path d="M8.5 7.5h7M8.5 11h5" /></>,
   receita: <><path d="M3 11.5h18a9 9 0 0 1-18 0z" /><path d="M8 8c0-1.6 1.2-2 1.2-3.6M12 8c0-1.6 1.2-2 1.2-3.6M16 8c0-1.6 1.2-2 1.2-3.6" /></>,
@@ -77,6 +77,7 @@ const TRACOS: Record<NpIconeNome, JSX.Element> = {
   galeria: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="9.5" r="1.8" /><path d="M20.5 15.5l-5-5-8.5 9" /></>,
   lixo: <><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" /><path d="M10 11v5.5M14 11v5.5" /></>,
   fechar: <><path d="M6 6l12 12M18 6L6 18" /></>,
+  conversa: <><path d="M4 19.5l1.4-4.1A8 8 0 1 1 8.6 18.6z" /><path d="M8.5 11h7M8.5 14h4.5" /></>,
   funil: <><path d="M3.5 4.5h17l-6.5 8v6l-4 2v-8z" /></>,
   tarefas: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" /></>,
   estrela: <><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" /></>,

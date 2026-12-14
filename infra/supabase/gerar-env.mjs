@@ -1,6 +1,6 @@
 // Gera o .env da stack Supabase da Sabrine Nutri com segredos NOVOS.
-// Usa o .env de outra stack (padrão: Val) só como MOLDE de nomes/valores não secretos.
-// Uso (na VPS): node gerar-env.mjs /root/supabase-val/.env /root/supabase-sabrine/.env
+// Usa infra/supabase/base/env.modelo como MOLDE de nomes/valores não secretos.
+// Uso (na VPS): node gerar-env.mjs infra/supabase/base/env.modelo /root/supabase-sabrine/.env
 // Não imprime segredos. Recusa sobrescrever um .env existente.
 import fs from 'node:fs';
 import { createHmac, randomBytes } from 'node:crypto';

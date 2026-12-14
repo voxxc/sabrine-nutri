@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho } from './CrmUi';
+import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
 import { carregarConfig, CORES_ETAPA, crm, TIPO_ETAPA_ROTULO, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmTipoEtapa } from './crmClient';
 
 const CrmConfig = () => {
@@ -188,6 +189,7 @@ const CrmConfig = () => {
           <p className="np-dica-esq">Desmarcar "Em uso" esconde a origem dos cadastros novos sem mexer nos contatos antigos.</p>
         </section>
       </div>
+      <CrmWhatsAppConfig />
     </>
   );
 };
