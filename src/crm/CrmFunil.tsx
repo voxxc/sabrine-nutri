@@ -154,7 +154,7 @@ const CrmFunil = () => {
       {contatos === null ? (
         <p className="cx-lead">Carregando…</p>
       ) : !colunas.length ? (
-        <article className="cx-card"><h3>Este funil ainda não tem etapas</h3><p>Crie as etapas em <Link to="/crm/config">Configurações</Link>.</p></article>
+        <article className="cx-card"><h3>Este funil ainda não tem etapas</h3><p>Crie as etapas em <Link to="/crm/config/kanban">Configurações</Link>.</p></article>
       ) : (
         <div className="crm-quadro" style={{ ['--colunas' as string]: colunas.length }}>
           {colunas.map((col) => {

@@ -45,7 +45,7 @@ const CrmShell = () => {
     if (!document.getElementById('cx-fonte')) {
       const l = document.createElement('link');
       l.id = 'cx-fonte'; l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+      l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap';
       document.head.appendChild(l);
     }
     document.documentElement.classList.add('cx-html');

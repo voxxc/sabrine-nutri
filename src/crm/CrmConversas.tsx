@@ -193,7 +193,7 @@ const CrmConversas = () => {
         <CrmCabecalho titulo="Conversas" enfase="do WhatsApp." atual="Conversas" />
         <article className="cx-card">
           <h3>Nenhum WhatsApp conectado ainda</h3>
-          <p>A administração conecta o número em <Link to="/crm/config">CRM › Configurações › WhatsApp</Link>: por QR code (o número que a clínica já usa) ou pela API oficial da Meta.</p>
+          <p>A administração conecta o número em <Link to="/crm/config/integracoes">Configurações › Integrações</Link>: por QR code (o número que a clínica já usa) ou pela API oficial da Meta.</p>
         </article>
       </>
     );

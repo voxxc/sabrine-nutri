@@ -31,7 +31,16 @@ const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
-const CrmConfig = pagina(() => import('@/crm/CrmConfig'));
+const CrmConfigLayout = pagina(() => import('@/crm/CrmConfigLayout'));
+const CrmConfigKanban = pagina(() => import('@/crm/CrmConfigKanban'));
+const aba = (nome: 'CrmConfigIA' | 'CrmConfigUso' | 'CrmConfigIntegracoes' | 'CrmConfigEquipe' | 'CrmConfigEmail' | 'CrmConfigSeguranca') =>
+  pagina(() => import('@/crm/CrmConfigAbas').then((m) => ({ default: m[nome] })));
+const CrmConfigIA = aba('CrmConfigIA');
+const CrmConfigUso = aba('CrmConfigUso');
+const CrmConfigIntegracoes = aba('CrmConfigIntegracoes');
+const CrmConfigEquipe = aba('CrmConfigEquipe');
+const CrmConfigEmail = aba('CrmConfigEmail');
+const CrmConfigSeguranca = aba('CrmConfigSeguranca');
 const CrmConversas = pagina(() => import('@/crm/CrmConversas'));
 const CrmLeads = pagina(() => import('@/crm/CrmLeads'));
 
@@ -78,7 +87,16 @@ export default function App() {
               <Route path="contatos" element={<CrmContatos />} />
               <Route path="contatos/:id" element={<CrmContato />} />
               <Route path="tarefas" element={<CrmTarefas />} />
-              <Route path="config" element={<CrmConfig />} />
+              <Route path="config" element={<CrmConfigLayout />}>
+                <Route index element={<Navigate to="ia" replace />} />
+                <Route path="ia" element={<CrmConfigIA />} />
+                <Route path="uso-da-api" element={<CrmConfigUso />} />
+                <Route path="kanban" element={<CrmConfigKanban />} />
+                <Route path="integracoes" element={<CrmConfigIntegracoes />} />
+                <Route path="equipe" element={<CrmConfigEquipe />} />
+                <Route path="email" element={<CrmConfigEmail />} />
+                <Route path="seguranca" element={<CrmConfigSeguranca />} />
+              </Route>
             </Route>
             <Route path="/app/crm/*" element={<ParaCrmNovo />} />
             <Route path="*" element={<Navigate to="/" replace />} />

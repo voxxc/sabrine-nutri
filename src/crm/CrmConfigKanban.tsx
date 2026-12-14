@@ -2,12 +2,11 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
-import { CorEtapa, CrmCabecalho } from './CrmUi';
-import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
-import { CrmMetaLeadsConfig } from './CrmMetaLeadsConfig';
+import { CorEtapa } from './CrmUi';
+import { CrmSecao } from './CrmConfigLayout';
 import { carregarConfig, CORES_ETAPA, crm, TIPO_ETAPA_ROTULO, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmTipoEtapa } from './crmClient';
 
-const CrmConfig = () => {
+const CrmConfigKanban = () => {
   const { ehAdmin } = useNpAuth();
   const [funis, setFunis] = useState<CrmFunil[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
@@ -123,7 +122,7 @@ const CrmConfig = () => {
 
   return (
     <>
-      <CrmCabecalho titulo="Configurações" enfase="do CRM." atual="Configurações" />
+      <CrmSecao titulo="Kanban" sub="Os funis do atendimento, as etapas (colunas) de cada um e de onde vêm os contatos." />
       {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       <div className="crm-config">
@@ -190,10 +189,8 @@ const CrmConfig = () => {
           <p className="cx-dica-esq">Desmarcar "Em uso" esconde a origem dos cadastros novos sem mexer nos contatos antigos.</p>
         </section>
       </div>
-      <CrmWhatsAppConfig />
-      <CrmMetaLeadsConfig />
     </>
   );
 };
 
-export default CrmConfig;
+export default CrmConfigKanban;

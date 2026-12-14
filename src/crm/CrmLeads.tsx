@@ -56,7 +56,7 @@ const CrmLeads = () => {
       {conexoes.length === 0 && (
         <article className="cx-card">
           <h3>Nenhuma Página de anúncios conectada</h3>
-          <p>A administração conecta em <Link to="/crm/config">CRM › Configurações › Anúncios da Meta</Link>. Depois disso, cada formulário preenchido vira contato no funil.</p>
+          <p>A administração conecta em <Link to="/crm/config/integracoes">Configurações › Integrações</Link>. Depois disso, cada formulário preenchido vira contato no funil.</p>
         </article>
       )}
 
