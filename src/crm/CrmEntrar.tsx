@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
+import './crm-temas.css';
 import './crm-tema.css';
 import './crm.css';
 

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { contarNaoLidas } from './crmClient';
+import { AparenciaProvider, useAparencia } from './tema/aparencia';
+import './crm-temas.css';
 import './crm-tema.css';
 import './crm.css';
 
@@ -30,7 +32,7 @@ const ROTULOS: [RegExp, string][] = [
   [/^\/crm\/?$/, 'Dashboard'], [/^\/crm\/pipelines/, 'Pipelines'], [/^\/crm\/contatos\/./, 'Ficha do contato'],
   [/^\/crm\/contatos/, 'Contatos'], [/^\/crm\/conversas/, 'Conversas'], [/^\/crm\/whatsapp-meta/, 'WhatsApp Meta'],
   [/^\/crm\/instagram/, 'Instagram Chat'], [/^\/crm\/meta-ads/, 'Meta Ads'], [/^\/crm\/google-ads/, 'Google Ads'],
-  [/^\/crm\/tarefas/, 'Tarefas'], [/^\/crm\/config/, 'Configurações'],
+  [/^\/crm\/tarefas/, 'Tarefas'], [/^\/crm\/config/, 'Configurações'], [/^\/crm\/perfil/, 'Meu perfil'],
 ];
 
 const iniciais = (nome: string) =>
@@ -80,6 +82,11 @@ const Grupo = ({ rotulo, itens }: { rotulo: string; itens: Item[] }) => (
   </>
 );
 
+const Avatar = ({ nome }: { nome: string }) => {
+  const { prefs } = useAparencia();
+  return <span className="cx-avatar" aria-hidden="true">{prefs.avatar_url ? <img src={prefs.avatar_url} alt="" /> : iniciais(nome)}</span>;
+};
+
 const CrmShell = () => {
   const { user, perfil, loading, ehProfissional, ehAdmin, signOut } = useNpAuth();
   const loc = useLocation();
@@ -92,7 +99,7 @@ const CrmShell = () => {
     if (!document.getElementById('cx-fonte')) {
       const l = document.createElement('link');
       l.id = 'cx-fonte'; l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap';
+      l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Cormorant+Garamond:wght@500;600;700&display=swap';
       document.head.appendChild(l);
     }
   }, []);
@@ -150,10 +157,11 @@ const CrmShell = () => {
   const sair = async () => { await signOut(); nav('/crm/entrar', { replace: true }); };
 
   return (
+    <AparenciaProvider userId={user.id}>
     <div className={`crmx cx-shell ${aberto ? 'menu-aberto' : ''}`}>
       <div className="cx-fundo-menu" onClick={() => setAberto(false)} aria-hidden="true" />
       <aside className="cx-lateral" aria-label="Menu do CRM">
-        <div className="cx-lateral-vidro">
+        <div className="cx-lateral-vidro" data-sidebar="sidebar">
           <Link to="/crm" className="cx-marca"><span className="cx-marca-pto" />Sabrine Nutri <b>CRM</b></Link>
           <nav className="cx-nav">
             <Grupo rotulo="Geral" itens={geral} />
@@ -162,8 +170,10 @@ const CrmShell = () => {
             <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>
           </nav>
           <div className="cx-lateral-pe">
-            <span className="cx-avatar" aria-hidden="true">{iniciais(perfil.nome)}</span>
-            <span className="cx-eu"><b>{perfil.nome}</b><small>{perfil.papel === 'admin' ? 'Administração' : 'Nutricionista'}</small></span>
+            <NavLink to="/crm/perfil" className={({ isActive }) => `cx-eu-link ${isActive ? 'ativo' : ''}`} title="Meu perfil">
+              <Avatar nome={perfil.nome} />
+              <span className="cx-eu"><b>{perfil.nome}</b><small>{perfil.papel === 'admin' ? 'Administração' : 'Nutricionista'}</small></span>
+            </NavLink>
             <button type="button" className="cx-icone-btn" onClick={() => void sair()} aria-label="Sair" title="Sair"><LogOut className="cx-ico" /></button>
           </div>
         </div>
@@ -180,6 +190,7 @@ const CrmShell = () => {
         </main>
       </div>
     </div>
+    </AparenciaProvider>
   );
 };
 

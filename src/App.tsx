@@ -29,6 +29,7 @@ const CrmShell = pagina(() => import('@/crm/CrmShell'));
 const CrmEntrar = pagina(() => import('@/crm/CrmEntrar'));
 const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
 const CrmDashboard = pagina(() => import('@/crm/CrmDashboard'));
+const CrmPerfil = pagina(() => import('@/crm/CrmPerfil'));
 const canal = (nome: 'CrmWhatsMetaDisparos' | 'CrmWhatsMetaConfig' | 'CrmInstagramNotificacoes' | 'CrmInstagramPainel' | 'CrmInstagramConfig' | 'CrmInstagramInfo') =>
   pagina(() => import('@/crm/CrmCanais').then((m) => ({ default: m[nome] })));
 const WaMetaDisparos = canal('CrmWhatsMetaDisparos');
@@ -110,6 +111,7 @@ export default function App() {
                 <Route path="leads" element={<CrmLeads embutido />} />
               </Route>
               <Route path="google-ads" element={<GoogleAds />} />
+              <Route path="perfil" element={<CrmPerfil />} />
               <Route path="leads" element={<Navigate to="/crm/meta-ads/leads" replace />} />
               <Route path="contatos" element={<CrmContatos />} />
               <Route path="contatos/:id" element={<CrmContato />} />
