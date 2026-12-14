@@ -82,6 +82,39 @@ const Grupo = ({ rotulo, itens }: { rotulo: string; itens: Item[] }) => (
   </>
 );
 
+// Luminosidade (0–1) de uma cor CSS computada (mesma lógica das logos do CRM Solvenza).
+const luz = (cor: string): number | null => {
+  const c = cor.trim();
+  const ok = c.match(/^oklch\(\s*([\d.]+)(%?)/i);
+  if (ok) return ok[2] ? Number(ok[1]) / 100 : Number(ok[1]);
+  const srgb = c.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
+  const rgb = c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  const v = srgb ? srgb.slice(1, 4).map(Number) : rgb ? rgb.slice(1, 4).map((x) => Number(x) / 255) : null;
+  return v ? 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] : null;
+};
+/** Logo da Sabrine no topo do menu: bege (original) na sidebar escura, verde-oliva na clara. */
+const LogoMarca = () => {
+  const [clara, setClara] = useState(false);
+  useEffect(() => {
+    const ver = () => {
+      const el = document.querySelector<HTMLElement>('[data-sidebar="sidebar"]');
+      const bg = el ? getComputedStyle(el).backgroundColor : '';
+      const L = luz(bg && !/^rgba\(0, 0, 0, 0\)|transparent/.test(bg) ? bg : getComputedStyle(document.documentElement).getPropertyValue('--sidebar'));
+      if (L != null) setClara(L > 0.6);
+    };
+    ver();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const mo = new MutationObserver(() => { requestAnimationFrame(ver); clearTimeout(t); t = setTimeout(ver, 400); });
+    mo.observe(document.documentElement, { attributes: true });
+    return () => { mo.disconnect(); clearTimeout(t); };
+  }, []);
+  return (
+    <Link to="/crm" className="cx-logo" title="Ir para o Dashboard" aria-label="Sabrine Zambiazi Nutricionista — ir para o início">
+      <img src={clara ? '/marca/sabrine-logo-oliva.png' : '/marca/sabrine-logo-bege.png'} alt="Sabrine Zambiazi Nutricionista" />
+    </Link>
+  );
+};
+
 const Avatar = ({ nome }: { nome: string }) => {
   const { prefs } = useAparencia();
   return <span className="cx-avatar" aria-hidden="true">{prefs.avatar_url ? <img src={prefs.avatar_url} alt="" /> : iniciais(nome)}</span>;
@@ -162,7 +195,7 @@ const CrmShell = () => {
       <div className="cx-fundo-menu" onClick={() => setAberto(false)} aria-hidden="true" />
       <aside className="cx-lateral" aria-label="Menu do CRM">
         <div className="cx-lateral-vidro" data-sidebar="sidebar">
-          <Link to="/crm" className="cx-marca"><span className="cx-marca-pto" />Sabrine Nutri <b>CRM</b></Link>
+          <LogoMarca />
           <nav className="cx-nav">
             <Grupo rotulo="Geral" itens={geral} />
             {ehAdmin && <Grupo rotulo="Admin" itens={adminItens} />}

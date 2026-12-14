@@ -1,7 +1,7 @@
 // Temas de cor da interface. O padrão é "solvenza" (sem data-theme no <html>).
 // Copiado do CRM Solvenza. Valores só para PREVIEW; as cores reais vivem em crm-temas.css.
 export type ThemeId =
-  | "solvenza" | "floresta" | "oceano" | "vinho"
+  | "neuropaladar" | "solvenza" | "floresta" | "oceano" | "vinho"
   | "ametista" | "grafite" | "esmeralda" | "pordosol"
   | "onix" | "carbono" | "meianoite" | "preto" | "firecrawl" | "shadcn" | "cohere";
 
@@ -13,7 +13,8 @@ export type ThemeDef = {
 };
 
 export const THEMES: ThemeDef[] = [
-  { id: "solvenza", name: "Solvenza (padrão)", swatch: ["oklch(0.26 0.06 260)", "oklch(0.62 0.13 40)"] },
+  { id: "neuropaladar", name: "NeuroPaladar (padrão)", swatch: ["#3A4431", "#B9C4A4"] },
+  { id: "solvenza", name: "Solvenza", swatch: ["oklch(0.26 0.06 260)", "oklch(0.62 0.13 40)"] },
   { id: "floresta", name: "Floresta", swatch: ["oklch(0.30 0.06 150)", "oklch(0.62 0.14 150)"] },
   { id: "oceano", name: "Oceano", swatch: ["oklch(0.30 0.07 240)", "oklch(0.62 0.13 230)"] },
   { id: "vinho", name: "Vinho", swatch: ["oklch(0.30 0.09 18)", "oklch(0.60 0.16 12)"] },
@@ -31,7 +32,7 @@ export const THEMES: ThemeDef[] = [
 ];
 
 export const THEME_IDS = THEMES.map((t) => t.id);
-export const DEFAULT_THEME: ThemeId = "solvenza";
+export const DEFAULT_THEME: ThemeId = "neuropaladar";
 export const THEME_STORAGE_KEY = "crm-theme";
 
 /** Aplica o tema no <html> (data-theme). "solvenza" remove o atributo. */

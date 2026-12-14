@@ -552,3 +552,23 @@
 :root[data-style="cohere"] .cx-conteudo > * { animation: cx-cohere .38s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 @keyframes cx-cohere { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { :root[data-style="cohere"] .cx-conteudo > * { animation: none; } }
+
+/* ---------------------------------------------------------------- Tema NeuroPaladar (identidade da Sabrine Nutri)
+   Sidebar verde-escura (oliva), destaques em verde-claro (sálvia), conteúdo creme, damasco nos alertas. */
+:root[data-theme="neuropaladar"] {
+  --primary: #46523B; --primary-foreground: #F2EEDF;
+  --accent: #8C977C; --accent-foreground: #FFFDF7;
+  --ring: #46523B;
+  --sidebar: #3A4431; --sidebar-foreground: #F2EEDF;
+  --sidebar-primary: #C9D3B4; --sidebar-primary-foreground: #2B2923;
+  --sidebar-accent: #4C5940; --sidebar-accent-foreground: #FFFDF7;
+  --sidebar-border: #4C5940; --sidebar-ring: #C9D3B4;
+  --progress-fill: #8C977C; --progress-glow: rgb(140 151 124 / 0.55);
+  --chat-out: #E3EAD6; --chat-out-foreground: #2B2923;
+}
+:root[data-theme="neuropaladar"] .crmx { --caramelo: #8C977C; --damasco: #D9774B; }
+:root.dark[data-theme="neuropaladar"] {
+  --accent: #A7B394; --accent-foreground: #1F241A;
+  --sidebar-primary: #B9C4A4;
+  --chat-out: #3F4A35; --chat-out-foreground: #F2EEDF;
+}

@@ -27,7 +27,7 @@ export const useAparencia = () => {
   return c;
 };
 
-const LS = 'crm-aparencia';
+const LS = 'crm-aparencia-v2'; // v2: padrão passou a ser o tema NeuroPaladar
 type Salvo = { tema: ThemeId; destaque: AccentId; camadas: Layers; estilo: StyleId; modo: UiMode };
 const lerLocal = (): Salvo => {
   try {

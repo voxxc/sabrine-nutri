@@ -41,7 +41,7 @@ const CrmEntrar = () => {
   return (
     <div className="crmx cx-tela-login">
       <form className="cx-card cx-login-card" onSubmit={entrar}>
-        <span className="cx-marca"><span className="cx-marca-pto" />Sabrine Nutri <b>CRM</b></span>
+        <img className="cx-login-logo" src="/marca/sabrine-logo-oliva.png" alt="Sabrine Zambiazi Nutricionista" />
         <div>
           <h1>Entrar</h1>
           <p className="cx-sub">Acesso da equipe da clínica.</p>
