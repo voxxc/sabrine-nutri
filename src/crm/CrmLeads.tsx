@@ -5,7 +5,7 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm, dataHora, telefoneBonito, type MetaConexao, type MetaLead } from './crmClient';
 
-const CrmLeads = () => {
+const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
   const { ehProfissional } = useNpAuth();
   const [leads, setLeads] = useState<MetaLead[] | null>(null);
   const [conexoes, setConexoes] = useState<MetaConexao[]>([]);
@@ -47,10 +47,9 @@ const CrmLeads = () => {
 
   return (
     <>
-      <CrmCabecalho
-        titulo="Leads" enfase="dos anúncios." atual="Leads"
-        acoes={conexoes.length ? <button type="button" className="cx-btn cheio" onClick={() => void sincronizar()} disabled={sincronizando}>{sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button> : undefined}
-      />
+      {embutido ? (conexoes.length > 0 && <div className="crm-filtros">{conexoes.length ? <button type="button" className="cx-btn cheio" onClick={() => void sincronizar()} disabled={sincronizando}>{sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button> : undefined}</div>) : (
+        <CrmCabecalho titulo="Leads" enfase="dos anúncios." atual="Leads" acoes={conexoes.length ? <button type="button" className="cx-btn cheio" onClick={() => void sincronizar()} disabled={sincronizando}>{sincronizando ? 'Sincronizando…' : 'Sincronizar'}</button> : undefined} />
+      )}
       {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
       {conexoes.length === 0 && (

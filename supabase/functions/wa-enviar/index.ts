@@ -56,6 +56,21 @@ serve(async (req) => {
         body: JSON.stringify({ number: conversa.telefone, text: texto }),
       })
       externo = r?.key?.id ?? null
+    } else if (canal.tipo === 'instagram') {
+      // Instagram: resposta livre até 24 h da última mensagem; depois, até 7 dias com a marca HUMAN_AGENT
+      const ultima = conversa.ultima_entrada_em ? new Date(conversa.ultima_entrada_em).getTime() : 0
+      const idade = Date.now() - ultima
+      if (idade > 7 * JANELA_MS) return json({ error: 'No Instagram só dá para responder até 7 dias depois da última mensagem da pessoa.', codigo: 'fora_janela' }, 400)
+      const { data: seg } = await db.from('wa_segredos').select('meta_token').eq('canal_id', canal.id).maybeSingle()
+      if (!seg?.meta_token) return json({ error: 'Falta o token neste canal do Instagram.' }, 400)
+      const corpo: Record<string, unknown> = { recipient: { id: conversa.telefone }, message: { text: texto } }
+      if (idade > JANELA_MS) { corpo.messaging_type = 'MESSAGE_TAG'; corpo.tag = 'HUMAN_AGENT' }
+      const r = await fetch(`${GRAPH}/me/messages?access_token=${encodeURIComponent(seg.meta_token)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) return json({ error: `O Instagram recusou o envio (código ${r.status}).` }, 400)
+      externo = d?.message_id ?? null
     } else {
       const ultima = conversa.ultima_entrada_em ? new Date(conversa.ultima_entrada_em).getTime() : 0
       if (Date.now() - ultima > JANELA_MS) {
@@ -69,7 +84,7 @@ serve(async (req) => {
         body: JSON.stringify({ messaging_product: 'whatsapp', to: conversa.telefone, type: 'text', text: { body: texto, preview_url: true } }),
       })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok) return json({ error: `A Meta recusou: ${d?.error?.message ?? r.status}` }, 400)
+      if (!r.ok) return json({ error: `A Meta recusou o envio (código ${r.status}). Confira se o número está ativo e se a conversa está dentro de 24 h.` }, 400)
       externo = d?.messages?.[0]?.id ?? null
     }
 

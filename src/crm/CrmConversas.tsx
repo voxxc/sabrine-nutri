@@ -30,7 +30,16 @@ const Midia = ({ m, url }: { m: WaMensagem; url?: string }) => {
   return <a className="crm-msg-doc" href={url} target="_blank" rel="noreferrer">{m.midia_nome ?? 'Abrir documento'}</a>;
 };
 
-const CrmConversas = () => {
+type Filtro = 'whatsapp' | 'meta' | 'instagram';
+const TIPOS: Record<Filtro, string[]> = { whatsapp: ['evolution', 'meta'], meta: ['meta'], instagram: ['instagram'] };
+const TITULOS: Record<Filtro, [string, string]> = { whatsapp: ['Conversas', 'do WhatsApp'], meta: ['WhatsApp Meta', '· conversas'], instagram: ['Instagram Chat', '· conversas'] };
+const LINK_CONFIG: Record<Filtro, [string, string]> = {
+  whatsapp: ['/crm/config/integracoes', 'Configurações › Integrações'],
+  meta: ['/crm/whatsapp-meta/config', 'WhatsApp Meta › Configurações'],
+  instagram: ['/crm/instagram/config', 'Instagram Chat › Configurações'],
+};
+
+const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) => {
   const { ehProfissional, user } = useNpAuth();
   const [params, setParams] = useSearchParams();
   const abertaId = params.get('c');
@@ -50,11 +59,12 @@ const CrmConversas = () => {
 
   // ---------------------------------------------------------------- cargas
   const carregarLista = useCallback(async () => {
-    const { data } = await crm.from('wa_conversas').select(SELECT_CONV).order('ultima_em', { ascending: false, nullsFirst: false }).limit(300);
+    const { data } = await crm.from('wa_conversas').select(`${SELECT_CONV}, canal:wa_canais!inner(tipo)`).in('canal.tipo', TIPOS[tipoCanal])
+      .order('ultima_em', { ascending: false, nullsFirst: false }).limit(300);
     setConversas((data ?? []) as WaConversa[]);
-  }, []);
+  }, [tipoCanal]);
   useEffect(() => {
-    void crm.from('wa_canais').select('*').order('created_at').then(({ data }: { data: WaCanal[] | null }) => setCanais(data ?? []));
+    void crm.from('wa_canais').select('*').in('tipo', TIPOS[tipoCanal]).order('created_at').then(({ data }: { data: WaCanal[] | null }) => setCanais(data ?? []));
     void carregarLista();
     const t = setInterval(() => { if (!document.hidden) void carregarLista(); }, 8000);
     return () => clearInterval(t);
@@ -190,10 +200,10 @@ const CrmConversas = () => {
   if (canais && canais.length === 0) {
     return (
       <>
-        <CrmCabecalho titulo="Conversas" enfase="do WhatsApp." atual="Conversas" />
+        <CrmCabecalho titulo={TITULOS[tipoCanal][0]} enfase={TITULOS[tipoCanal][1]} />
         <article className="cx-card">
-          <h3>Nenhum WhatsApp conectado ainda</h3>
-          <p>A administração conecta o número em <Link to="/crm/config/integracoes">Configurações › Integrações</Link>: por QR code (o número que a clínica já usa) ou pela API oficial da Meta.</p>
+          <h3>{tipoCanal === 'instagram' ? 'Nenhuma conta do Instagram conectada ainda' : tipoCanal === 'meta' ? 'Nenhum número da API oficial conectado ainda' : 'Nenhum WhatsApp conectado ainda'}</h3>
+          <p>A administração conecta em <Link to={LINK_CONFIG[tipoCanal][0]}>{LINK_CONFIG[tipoCanal][1]}</Link>. Depois disso, as conversas aparecem aqui.</p>
         </article>
       </>
     );
@@ -204,7 +214,7 @@ const CrmConversas = () => {
 
   return (
     <>
-      <CrmCabecalho titulo="Conversas" enfase="do WhatsApp." atual="Conversas" />
+      <CrmCabecalho titulo={TITULOS[tipoCanal][0]} enfase={TITULOS[tipoCanal][1]} />
       <div className={`crm-chat ${mostrarPainel ? 'com-conversa' : ''}`}>
         <aside className="crm-chat-lista">
           <div className="crm-chat-filtros">
@@ -223,7 +233,7 @@ const CrmConversas = () => {
                 <li key={c.id}>
                   <button type="button" className={`crm-chat-item ${c.id === abertaId ? 'ativo' : ''}`} onClick={() => { setNovoContato(null); setParams({ c: c.id }); }}>
                     <span className="crm-chat-item-topo">
-                      <b>{c.contato?.nome ?? c.nome ?? telefoneBonito(c.telefone)}</b>
+                      <b>{c.contato?.nome ?? c.nome ?? (c.usuario ? `@${c.usuario}` : telefoneBonito(c.telefone))}</b>
                       <time>{hora(c.ultima_em)}</time>
                     </span>
                     <span className="crm-chat-item-pe">
@@ -253,7 +263,7 @@ const CrmConversas = () => {
                 <div className="crm-chat-quem">
                   <b>{titulo}</b>
                   <small>
-                    {telefoneBonito(aberta?.telefone ?? novoContato?.telefone)}
+                    {aberta?.usuario ? `@${aberta.usuario}` : telefoneBonito(aberta?.telefone ?? novoContato?.telefone)}
                     {canalAberta && canais && canais.length > 1 ? ` · ${canalAberta.nome}` : ''}
                     {aberta?.contato?.crianca_nome ? ` · ${aberta.contato.crianca_nome}` : ''}
                   </small>

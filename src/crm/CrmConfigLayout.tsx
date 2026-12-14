@@ -1,7 +1,7 @@
 // CRM · Configurações: abas sublinhadas na horizontal (mesmo modelo do CRM Solvenza).
 import { Navigate, NavLink, Outlet } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
-import { ICONES } from './CrmShell';
+import { Settings } from 'lucide-react';
 
 const ABAS = [
   { para: 'ia', rot: 'IA & Transcrição' },
@@ -29,7 +29,7 @@ const CrmConfigLayout = () => {
   if (!ehAdmin) return <Navigate to="/crm" replace />;
   return (
     <div className="cx-config">
-      <h1 className="cx-config-titulo">{ICONES.config} Configurações</h1>
+      <h1 className="cx-config-titulo"><Settings className="cx-ico" /> Configurações</h1>
       <nav className="cx-abas" aria-label="Seções das configurações">
         {ABAS.map((a) => (
           <NavLink key={a.para} to={`/crm/config/${a.para}`} className={({ isActive }) => (isActive ? 'ativo' : '')}>{a.rot}</NavLink>

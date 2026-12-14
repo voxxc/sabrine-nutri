@@ -262,3 +262,17 @@ select.cx-input { padding-right: 28px; }
 .cx-acoes-linha { display: flex; gap: 14px; justify-content: flex-end; white-space: nowrap; }
 .crm-form-equipe { max-width: 820px; }
 @media (max-width: 600px) { .cx-secao h2 { font-size: 28px; } .cx-abas { column-gap: 18px; overflow-x: auto; flex-wrap: nowrap; } }
+
+/* ---------------------------------------------------------------- menu com submenus (igual ao Solvenza) */
+.cx-ico { width: 16px; height: 16px; stroke-width: 2; }
+.cx-nav-item { width: 100%; border: 0; background: transparent; font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.cx-nav-item.ativo-pai { color: var(--foreground); }
+.cx-nav-item.ativo-pai > .cx-ico:first-child { color: var(--accent); }
+.cx-seta { margin-left: auto; width: 15px; height: 15px; transition: transform .2s; color: var(--muted-foreground); }
+.cx-nav-grupo.aberto .cx-seta { transform: rotate(90deg); }
+.cx-nav-sub { margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px solid color-mix(in oklch, var(--foreground) 9%, transparent); display: grid; gap: 1px; }
+.cx-nav-subitem { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; color: color-mix(in oklch, var(--foreground) 75%, var(--background)); }
+.cx-nav-subitem:hover { background: color-mix(in oklch, var(--card) 80%, transparent); color: var(--foreground); }
+.cx-nav-subitem.ativo { background: color-mix(in oklch, var(--card) 94%, transparent); color: var(--foreground); font-weight: 500; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent); }
+.cx-nav-subitem.ativo .cx-ico { color: var(--accent); }
+.cx-nav-subitem .cx-ico { width: 15px; height: 15px; }

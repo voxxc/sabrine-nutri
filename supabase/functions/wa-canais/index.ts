@@ -30,7 +30,32 @@ serve(async (req) => {
       if (EVO_URL && EVO_KEY) {
         try { await evo('/'); evolution = 'online' } catch { evolution = 'fora_do_ar' }
       }
-      return json({ evolution, webhook_meta: `${URL_PUBLICA}/functions/v1/wa-webhook-meta` })
+      return json({ evolution, webhook_meta: `${URL_PUBLICA}/functions/v1/wa-webhook-meta`, webhook_instagram: `${URL_PUBLICA}/functions/v1/wa-webhook-instagram` })
+    }
+
+    // ---------------------------------------------------------------- leituras (equipe)
+    if (acao === 'modelos') {
+      const { data: c } = await db.from('wa_canais').select('*').eq('id', String(body.canal_id ?? '')).maybeSingle()
+      if (!c || c.tipo !== 'meta') return json({ error: 'Escolha um número da API oficial.' }, 400)
+      const { data: seg } = await db.from('wa_segredos').select('meta_token').eq('canal_id', c.id).maybeSingle()
+      if (!seg?.meta_token || !c.meta_waba_id) return json({ error: 'Falta o token ou o WABA ID neste número.' }, 400)
+      const r = await fetch(`${GRAPH}/${c.meta_waba_id}/message_templates?fields=name,status,category,language,components&limit=100`, { headers: { Authorization: `Bearer ${seg.meta_token}` } })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) return json({ error: `A Meta recusou (código ${r.status}). Confira o token e as permissões.` }, 400)
+      return json({ modelos: d.data ?? [] })
+    }
+    if (acao === 'instagram_painel') {
+      const { data: c } = await db.from('wa_canais').select('*').eq('id', String(body.canal_id ?? '')).maybeSingle()
+      if (!c || c.tipo !== 'instagram' || !c.ig_user_id) return json({ error: 'Conecte o Instagram primeiro.' }, 400)
+      const { data: seg } = await db.from('wa_segredos').select('meta_token').eq('canal_id', c.id).maybeSingle()
+      if (!seg?.meta_token) return json({ error: 'Falta o token neste canal.' }, 400)
+      const t = encodeURIComponent(seg.meta_token)
+      const [perfil, midias] = await Promise.all([
+        fetch(`${GRAPH}/${c.ig_user_id}?fields=username,name,followers_count,follows_count,media_count,profile_picture_url&access_token=${t}`).then((r) => r.json()),
+        fetch(`${GRAPH}/${c.ig_user_id}/media?fields=caption,media_type,like_count,comments_count,timestamp,permalink,thumbnail_url,media_url&limit=12&access_token=${t}`).then((r) => r.json()),
+      ])
+      if (perfil?.error) return json({ error: 'A Meta recusou a leitura do perfil. Confira o token e as permissões.' }, 400)
+      return json({ perfil, midias: midias?.data ?? [] })
     }
 
     if (!eu.admin) return json({ error: 'Só a administração configura o WhatsApp.' }, 403)
@@ -89,6 +114,7 @@ serve(async (req) => {
     if (acao === 'atualizar') {
       const c = await canalPorId()
       if (c.tipo === 'meta') return json({ canal: await testarMeta(c) })
+      if (c.tipo === 'instagram') return json({ canal: await testarInstagram(c) })
       const r = await evo(`/instance/connectionState/${c.instancia}`)
       const estado = r?.instance?.state ?? r?.state
       const patch: Record<string, unknown> = { verificado_em: new Date().toISOString() }
@@ -156,6 +182,29 @@ serve(async (req) => {
       return json({ canal: await testarMeta(canal) })
     }
 
+    // ---------------------------------------------------------------- Instagram (mensagens diretas)
+    if (acao === 'salvar_instagram') {
+      const nome = String(body.nome ?? '').trim().slice(0, 60) || 'Instagram'
+      const campos = { meta_app_id: String(body.app_id ?? '').trim() || null, meta_page_id: String(body.page_id ?? '').trim() || null }
+      if (!campos.meta_page_id) return json({ error: 'Informe o ID da Página do Facebook ligada ao Instagram.' }, 400)
+      let canal
+      if (body.canal_id) {
+        const c = await canalPorId()
+        const { data, error } = await db.from('wa_canais').update({ nome, ...campos }).eq('id', c.id).select('*').single()
+        if (error) throw new Error(error.message)
+        canal = data
+      } else {
+        const { data, error } = await db.from('wa_canais').insert({ tipo: 'instagram', nome, ...campos }).select('*').single()
+        if (error) throw new Error(error.message)
+        canal = data
+      }
+      const segredos: Record<string, string> = {}
+      if (String(body.app_secret ?? '').trim()) segredos.meta_app_secret = String(body.app_secret).trim()
+      if (String(body.token ?? '').trim()) segredos.meta_token = String(body.token).trim()
+      if (Object.keys(segredos).length) await db.from('wa_segredos').upsert({ canal_id: canal.id, ...segredos, updated_at: new Date().toISOString() })
+      return json({ canal: await testarInstagram(canal) })
+    }
+
     if (acao === 'testar_meta') {
       const c = await canalPorId()
       return json({ canal: await testarMeta(c) })
@@ -165,6 +214,35 @@ serve(async (req) => {
   } catch (e) {
     console.error('wa-canais', e)
     return json({ error: (e as Error).message ?? 'Erro inesperado.' }, 400)
+  }
+
+  // Instagram: token do usuário do sistema → token da Página → conta profissional do Instagram ligada a ela.
+  // Guarda o token DA PÁGINA (é ele que lê e responde as mensagens) e assina a Página nos eventos de mensagem.
+  async function testarInstagram(c: any) {
+    const { data: seg } = await db.from('wa_segredos').select('meta_token, meta_app_secret').eq('canal_id', c.id).maybeSingle()
+    const patch: Record<string, unknown> = { verificado_em: new Date().toISOString() }
+    try {
+      if (!seg?.meta_token) throw new Error('Falta o token de acesso.')
+      if (!seg?.meta_app_secret) throw new Error('Falta o App Secret.')
+      const r = await fetch(`${GRAPH}/${c.meta_page_id}?fields=access_token,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(seg.meta_token)}`)
+      const d = await r.json()
+      if (!r.ok) throw new Error('a Meta recusou o token ou a Página (confira as permissões).')
+      const ig = d.instagram_business_account
+      if (!ig?.id) throw new Error('esta Página não tem uma conta profissional do Instagram ligada.')
+      if (d.access_token && d.access_token !== seg.meta_token) {
+        await db.from('wa_segredos').update({ meta_token: d.access_token, updated_at: new Date().toISOString() }).eq('canal_id', c.id)
+      }
+      const tk = d.access_token ?? seg.meta_token
+      const s2 = await fetch(`${GRAPH}/${c.meta_page_id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_reactions&access_token=${encodeURIComponent(tk)}`, { method: 'POST' })
+      patch.ig_user_id = ig.id; patch.ig_username = ig.username ?? null; patch.telefone = null
+      patch.status = 'conectado'
+      patch.ultimo_erro = s2.ok ? null : 'Conta ok, mas não consegui assinar a Página nos avisos de mensagem (pages_manage_metadata).'
+    } catch (e) {
+      patch.status = 'erro'; patch.ultimo_erro = `Instagram: ${(e as Error).message}`
+    }
+    const { data, error } = await db.from('wa_canais').update(patch).eq('id', c.id).select('*').single()
+    if (error) throw new Error(error.code === '23505' ? 'Essa conta do Instagram já está em outro canal.' : error.message)
+    return data
   }
 
   // confere o token e o número na Graph API; assina o app no WABA para receber mensagens
@@ -181,7 +259,7 @@ serve(async (req) => {
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
-        patch.status = 'erro'; patch.ultimo_erro = `Meta recusou: ${d?.error?.message ?? r.status}`
+        patch.status = 'erro'; patch.ultimo_erro = `A Meta recusou o token ou o número (código ${r.status}). Confira os dados e as permissões.`
       } else {
         patch.status = 'conectado'; patch.ultimo_erro = null
         patch.telefone = telefoneCanonico(String(d.display_phone_number ?? ''))
@@ -189,7 +267,7 @@ serve(async (req) => {
           const s = await fetch(`${GRAPH}/${c.meta_waba_id}/subscribed_apps`, { method: 'POST', headers: { Authorization: `Bearer ${seg.meta_token}` } })
           if (!s.ok) {
             const e = await s.json().catch(() => ({}))
-            patch.ultimo_erro = `Número ok, mas não consegui assinar o app no WABA: ${e?.error?.message ?? s.status}`
+            patch.ultimo_erro = `Número ok, mas não consegui assinar o app no WABA (código ${s.status}).`
           }
         }
       }

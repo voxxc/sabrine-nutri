@@ -8,7 +8,16 @@ export async function graph(caminho: string, token: string, init: RequestInit = 
   const sep = caminho.includes('?') ? '&' : '?'
   const r = await fetch(`${GRAPH}/${caminho}${sep}access_token=${encodeURIComponent(token)}`, init)
   const d = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(d?.error?.message ?? `Graph ${r.status}`)
+  if (!r.ok) {
+    // mensagem em português (a Meta responde em inglês)
+    const cod = Number(d?.error?.code ?? 0)
+    const msg = cod === 190 ? 'token inválido ou vencido'
+      : cod === 10 || cod === 200 || cod === 3 ? 'falta permissão no token para esta ação'
+      : cod === 100 ? 'ID não encontrado ou sem acesso (confira os números)'
+      : cod === 4 || cod === 17 || cod === 32 || cod === 613 ? 'limite de uso da Meta atingido; tente mais tarde'
+      : `a Meta recusou o pedido (código ${r.status})`
+    throw new Error(msg)
+  }
   return d
 }
 

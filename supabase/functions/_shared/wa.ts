@@ -54,7 +54,8 @@ export const telefoneCanonico = (t: string | null | undefined) => {
   if ((d.length === 10 || d.length === 11) && !d.startsWith('55')) return `55${d}`
   return d
 }
-export const chave = (t: string) => t.replace(/\D/g, '').slice(-8)
+/** Igual à coluna gerada wa_conversas.chave: id do Instagram inteiro; telefone pelos 8 últimos dígitos. */
+export const chave = (t: string) => { const d = t.replace(/\D/g, ''); return d.length > 14 ? d : d.slice(-8) }
 
 // ------------------------------------------------------------------ Evolution
 export async function evo(caminho: string, init: RequestInit = {}) {
@@ -105,13 +106,14 @@ export const deBase64 = (b64: string) => {
 type Canal = { id: string; tipo: string; criar_contato: boolean }
 
 /** Acha (ou cria) a conversa do número no canal e liga ao contato do CRM. */
-export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: string, nome: string | null, podeCriarContato: boolean) {
-  const tel = telefoneCanonico(telefone)
+export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: string, nome: string | null, podeCriarContato: boolean, usuario?: string | null) {
+  const ig = canal.tipo === 'instagram'
+  const tel = ig ? telefone.replace(/\D/g, '') : telefoneCanonico(telefone)
   const k = chave(tel)
   const { data: atual } = await db.from('wa_conversas').select('*').eq('canal_id', canal.id).eq('chave', k).maybeSingle()
   if (atual) {
-    if (nome && !atual.nome) await db.from('wa_conversas').update({ nome }).eq('id', atual.id)
-    if (!atual.contato_id) {
+    if ((nome && !atual.nome) || (usuario && !atual.usuario)) await db.from('wa_conversas').update({ nome: atual.nome ?? nome, usuario: atual.usuario ?? usuario ?? null }).eq('id', atual.id)
+    if (!atual.contato_id && !ig) {
       const contato = await acharContato(db, k)
       if (contato) {
         await db.from('wa_conversas').update({ contato_id: contato }).eq('id', atual.id)
@@ -120,10 +122,10 @@ export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: str
     }
     return atual
   }
-  let contato = await acharContato(db, k)
-  if (!contato && podeCriarContato && canal.criar_contato) contato = await criarContato(db, tel, nome)
+  let contato = ig ? null : await acharContato(db, k)
+  if (!contato && podeCriarContato && canal.criar_contato) contato = await criarContato(db, ig ? null : tel, nome ?? (usuario ? `@${usuario}` : null), ig ? 'instagram' : 'whatsapp')
   const { data: nova, error } = await db.from('wa_conversas')
-    .insert({ canal_id: canal.id, telefone: tel, nome, contato_id: contato })
+    .insert({ canal_id: canal.id, telefone: tel, nome, usuario: usuario ?? null, contato_id: contato })
     .select('*').single()
   if (error) {
     // corrida: outra requisição criou no mesmo instante
@@ -142,15 +144,15 @@ async function acharContato(db: SupabaseClient, k: string) {
 }
 
 /** Número novo escrevendo: vira contato na 1ª etapa do funil padrão, origem WhatsApp. */
-async function criarContato(db: SupabaseClient, tel: string, nome: string | null) {
+async function criarContato(db: SupabaseClient, tel: string | null, nome: string | null, origemNome: 'whatsapp' | 'instagram' = 'whatsapp') {
   const { data: funil } = await db.from('crm_funis').select('id').eq('padrao', true).eq('arquivado', false).maybeSingle()
   if (!funil) return null
   const { data: etapa } = await db.from('crm_etapas').select('id').eq('funil_id', funil.id).order('ordem').limit(1).maybeSingle()
   if (!etapa) return null
-  const { data: origem } = await db.from('crm_origens').select('id').ilike('nome', 'whatsapp').maybeSingle()
+  const { data: origem } = await db.from('crm_origens').select('id').ilike('nome', origemNome).maybeSingle()
   const { data: ult } = await db.from('crm_contatos').select('posicao').eq('etapa_id', etapa.id).order('posicao', { ascending: false }).limit(1)
   const { data, error } = await db.from('crm_contatos').insert({
-    nome: (nome ?? '').trim() || `WhatsApp ${tel.slice(-4)}`,
+    nome: (nome ?? '').trim() || (tel ? `WhatsApp ${tel.slice(-4)}` : 'Contato do Instagram'),
     telefone: tel,
     funil_id: funil.id,
     etapa_id: etapa.id,
@@ -173,6 +175,7 @@ export type NovaMensagem = {
   externo_id?: string | null
   enviado_por?: string | null
   quando?: Date | null
+  notificacao?: boolean
 }
 
 /** Grava a mensagem (ignora repetida pelo id do WhatsApp) e atualiza o resumo da conversa. */
@@ -195,12 +198,13 @@ export async function gravarMensagem(db: SupabaseClient, canalId: string, conver
     externo_id: m.externo_id ?? null,
     enviado_por: m.enviado_por ?? null,
     criado_em_whatsapp: quando.toISOString(),
+    notificacao: m.notificacao ?? false,
   }).select('id').single()
   if (error) {
     if (error.code === '23505') return { id: null, repetida: true }
     throw new Error(`mensagem: ${error.message}`)
   }
-  if (m.tipo !== 'reacao') {
+  if (m.tipo !== 'reacao' && !m.notificacao) {
     const resumo = m.texto?.trim() || ROTULO_TIPO[m.tipo] || 'Mensagem'
     const patch: Record<string, unknown> = { ultima_mensagem: resumo.slice(0, 200), ultima_em: quando.toISOString(), arquivada: false }
     if (m.direcao === 'entrada') {

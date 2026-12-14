@@ -73,7 +73,7 @@ const CrmContato = () => {
     return (
       <>
         <CrmCabecalho titulo="Contato" enfase="não encontrado." atual="Contato" />
-        <article className="cx-card"><p>Este contato não existe mais. <Link to="/crm">Voltar ao funil</Link></p></article>
+        <article className="cx-card"><p>Este contato não existe mais. <Link to="/crm/pipelines">Voltar às pipelines</Link></p></article>
       </>
     );
   }

@@ -14,6 +14,16 @@ redirecionam para `/crm/...`.
 - **Só admin:** configurações (funis, etapas, origens) e apagar contato de vez.
 - **Família e equipe de conteúdo:** não veem nada do CRM (RLS com `crm_pode()`; conferido).
 
+## Menu (igual ao CRM Solvenza, mesmos ícones lucide 0.575)
+- **Geral:** Dashboard (`/crm`), Pipelines (`/crm/pipelines`), Contatos, Conversas (WhatsApp: QR + oficial),
+  WhatsApp Meta (Conversas · Campanhas/Disparos · Configurações com os modelos aprovados),
+  Instagram Chat (Conversas · Notificações · Painel · Configurações · Info).
+- **Admin:** Meta Ads (Visão geral das campanhas + Leads), Google Ads (aguarda conta), Configurações (abas sublinhadas:
+  IA & Transcrição, Uso da API, Kanban, Integrações, Equipe, Resend / E-mail, Segurança).
+- Fora (não se aplicam à Sabrine): Sofia, Reuniões, Tools, Vouti, Hub, Casos. Tarefas seguem acessíveis pelo Dashboard e pela ficha.
+- Instagram: webhook `wa-webhook-instagram` (objeto Instagram, campo messages); responde até 24 h, depois até 7 dias com HUMAN_AGENT.
+- Meta Ads: a conexão do Lead Ads ganhou a conta de anúncios (act_…); relatório por `meta-leads` › `ads_resumo`.
+
 ## O que já existe (núcleo)
 | Tela | Rota | O que faz |
 |---|---|---|

@@ -58,6 +58,30 @@ serve(async (req) => {
       return json({ formularios, vistos, novos })
     }
 
+    // relatório do Meta Ads (conta de anúncios da conexão)
+    if (acao === 'ads_resumo') {
+      const c = await conexaoPorId()
+      if (!c.ad_account_id) return json({ error: 'Informe a conta de anúncios (act_…) na conexão da Meta.' }, 400)
+      const { data: seg } = await db.from('meta_segredos').select('token').eq('conexao_id', c.id).maybeSingle()
+      if (!seg?.token) return json({ error: 'Falta o token da Meta nesta conexão.' }, 400)
+      const periodo = ['last_7d', 'last_30d', 'this_month', 'last_month', 'last_90d'].includes(String(body.periodo)) ? String(body.periodo) : 'last_30d'
+      const campos = 'campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,cpc,actions'
+      const [porCampanha, campanhas] = await Promise.all([
+        graph(`act_${c.ad_account_id}/insights?level=campaign&fields=${campos}&date_preset=${periodo}&limit=200`, seg.token),
+        graph(`act_${c.ad_account_id}/campaigns?fields=id,name,status,objective&limit=200`, seg.token),
+      ])
+      const leadsMeta = (a: any[] = []) => Number(a.find((x: any) => x.action_type === 'lead' || x.action_type === 'onsite_conversion.lead_grouped')?.value ?? 0)
+      const dias = { last_7d: 7, last_30d: 30, this_month: new Date().getDate(), last_month: 31, last_90d: 90 }[periodo] ?? 30
+      const { data: crmLeads } = await db.from('meta_leads').select('campanha_id, contato_id').gte('created_at', new Date(Date.now() - dias * 86_400_000).toISOString())
+      const status = Object.fromEntries((campanhas.data ?? []).map((x: any) => [x.id, x.status]))
+      const linhas = (porCampanha.data ?? []).map((x: any) => ({
+        id: x.campaign_id, nome: x.campaign_name, status: status[x.campaign_id] ?? null,
+        gasto: Number(x.spend ?? 0), impressoes: Number(x.impressions ?? 0), alcance: Number(x.reach ?? 0), cliques: Number(x.clicks ?? 0),
+        leads_meta: leadsMeta(x.actions), leads_crm: (crmLeads ?? []).filter((l: any) => l.campanha_id === x.campaign_id).length,
+      }))
+      return json({ periodo, campanhas: linhas })
+    }
+
     if (!eu.admin) return json({ error: 'Só a administração configura os anúncios.' }, 403)
 
     if (acao === 'salvar') {
@@ -69,6 +93,7 @@ serve(async (req) => {
         etapa_id: body.etapa_id || null,
         responsavel_id: body.responsavel_id || null,
         criar_tarefa: body.criar_tarefa !== false,
+        ad_account_id: String(body.ad_account_id ?? '').trim().replace(/^act_/, '') || null,
       }
       if (!/^\d{5,}$/.test(campos.page_id)) return json({ error: 'Informe o ID da Página (só números).' }, 400)
       let c

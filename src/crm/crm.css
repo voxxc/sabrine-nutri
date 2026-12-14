@@ -244,3 +244,24 @@
 .crm-lead-respostas dt { font-size: 13px; color: var(--suave); }
 .crm-lead-respostas dd { margin: 0; font-size: 14px; color: var(--tinta); white-space: pre-wrap; }
 .crm-ev.lead::before { background: var(--damasco); }
+
+/* dashboard */
+.crm-dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.crm-barra { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13.5px; }
+.crm-barra-rot { color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-barra-trilho { height: 10px; border-radius: 999px; background: var(--areia); overflow: hidden; }
+.crm-barra-trilho i { display: block; height: 100%; border-radius: 999px; background: var(--oliva); }
+.crm-barra-n { text-align: right; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.crm-atencao { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.crm-atencao a { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; text-decoration: none; font-size: 13.5px; }
+.crm-atencao a:hover { background: var(--areia); }
+.crm-atencao small { color: var(--suave); margin-left: auto; }
+/* instagram */
+.crm-ig-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.crm-ig-post { text-decoration: none; gap: 8px; padding: 12px; }
+.crm-ig-post img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--areia); }
+.crm-ig-post p { color: var(--tinta); font-size: 13px; }
+.crm-passos { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--suave); }
+.crm-passos b { color: var(--tinta); }
+.crm-modelo-texto { max-width: 420px; white-space: pre-wrap; font-size: 13px; }
+@media (max-width: 1000px) { .crm-dash { grid-template-columns: minmax(0, 1fr); } }

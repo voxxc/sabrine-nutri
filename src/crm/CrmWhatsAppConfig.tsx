@@ -27,7 +27,7 @@ export const CrmWhatsAppConfig = () => {
   const [meta, setMeta] = useState<FormMeta | null>(null);
 
   const recarregar = useCallback(async () => {
-    const { data } = await crm.from('wa_canais').select('*').order('created_at');
+    const { data } = await crm.from('wa_canais').select('*').in('tipo', ['evolution', 'meta']).order('created_at');
     setCanais((data ?? []) as WaCanal[]);
   }, []);
   useEffect(() => {

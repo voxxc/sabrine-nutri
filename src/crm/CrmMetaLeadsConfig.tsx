@@ -7,7 +7,7 @@ import {
 } from './crmClient';
 
 type Form = {
-  conexao_id?: string; nome: string; app_id: string; page_id: string; app_secret: string; token: string;
+  conexao_id?: string; nome: string; app_id: string; page_id: string; ad_account_id: string; app_secret: string; token: string;
   funil_id: string; etapa_id: string; responsavel_id: string; criar_tarefa: boolean;
 };
 
@@ -56,10 +56,10 @@ export const CrmMetaLeadsConfig = () => {
 
   const novo = (): Form => {
     const f = funis.find((x) => x.padrao) ?? funis[0];
-    return { nome: 'Anúncios da Meta', app_id: '', page_id: '', app_secret: '', token: '', funil_id: f?.id ?? '', etapa_id: '', responsavel_id: '', criar_tarefa: true };
+    return { nome: 'Anúncios da Meta', app_id: '', page_id: '', ad_account_id: '', app_secret: '', token: '', funil_id: f?.id ?? '', etapa_id: '', responsavel_id: '', criar_tarefa: true };
   };
   const editar = (c: MetaConexao): Form => ({
-    conexao_id: c.id, nome: c.nome, app_id: c.app_id ?? '', page_id: c.page_id, app_secret: '', token: '',
+    conexao_id: c.id, nome: c.nome, app_id: c.app_id ?? '', page_id: c.page_id, ad_account_id: c.ad_account_id ?? '', app_secret: '', token: '',
     funil_id: c.funil_id ?? '', etapa_id: c.etapa_id ?? '', responsavel_id: c.responsavel_id ?? '', criar_tarefa: c.criar_tarefa,
   });
 
@@ -92,10 +92,11 @@ export const CrmMetaLeadsConfig = () => {
       {form && (
         <form className="cx-card crm-wa-meta" onSubmit={salvar}>
           <h3>{form.conexao_id ? 'Editar conexão' : 'Conectar Página de anúncios'}</h3>
-          <p>No Gerenciador de Negócios da Sabrine: app (tipo Empresa) com o produto Webhooks; usuário do sistema com acesso ao app, à Página e à conta de anúncios; token permanente com <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code> e <code>ads_read</code>.</p>
+          <p>No Gerenciador de Negócios da Sabrine: app (tipo Empresa) com o produto Webhooks; usuário do sistema com acesso ao app, à Página e à conta de anúncios; token permanente com <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code> e <code>ads_read</code> (o mesmo token alimenta o Meta Ads).</p>
           <div className="cx-form-grade">
             <label className="cx-campo"><span>Nome</span><input className="cx-input" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} maxLength={60} /></label>
             <label className="cx-campo"><span>ID da Página</span><input className="cx-input" value={form.page_id} onChange={(e) => setForm({ ...form, page_id: e.target.value })} inputMode="numeric" required /></label>
+            <label className="cx-campo"><span>Conta de anúncios (act_…), para o Meta Ads</span><input className="cx-input" value={form.ad_account_id} onChange={(e) => setForm({ ...form, ad_account_id: e.target.value })} placeholder="act_1234567890" /></label>
             <label className="cx-campo"><span>App ID</span><input className="cx-input" value={form.app_id} onChange={(e) => setForm({ ...form, app_id: e.target.value })} inputMode="numeric" /></label>
             <label className="cx-campo"><span>App Secret {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={form.app_secret} onChange={(e) => setForm({ ...form, app_secret: e.target.value })} /></label>
             <label className="cx-campo"><span>Token de acesso {form.conexao_id ? '(vazio = mantém)' : ''}</span><input className="cx-input" type="password" autoComplete="new-password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} /></label>

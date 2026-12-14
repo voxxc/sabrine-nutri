@@ -195,7 +195,10 @@ export const posicaoEntre = (antes: number | null, depois: number | null) => {
 // ------------------------------------------------------------------ WhatsApp
 export type WaCanal = {
   id: string;
-  tipo: 'evolution' | 'meta';
+  tipo: 'evolution' | 'meta' | 'instagram';
+  meta_page_id?: string | null;
+  ig_user_id?: string | null;
+  ig_username?: string | null;
   nome: string;
   status: 'desconectado' | 'aguardando_qr' | 'conectado' | 'erro';
   telefone: string | null;
@@ -215,6 +218,7 @@ export type WaConversa = {
   canal_id: string;
   telefone: string;
   nome: string | null;
+  usuario?: string | null;
   contato_id: string | null;
   ultima_mensagem: string | null;
   ultima_em: string | null;
@@ -264,6 +268,7 @@ export type MetaConexao = {
   id: string; nome: string; app_id: string | null; page_id: string; page_nome: string | null; verify_token: string;
   status: 'desconectado' | 'conectado' | 'erro'; ultimo_erro: string | null; verificado_em: string | null; ultima_sincronizacao: string | null;
   funil_id: string | null; etapa_id: string | null; responsavel_id: string | null; criar_tarefa: boolean;
+  ad_account_id?: string | null;
 };
 export type MetaLead = {
   id: string; conexao_id: string | null; leadgen_id: string; form_nome: string | null; ad_nome: string | null; campanha_nome: string | null;

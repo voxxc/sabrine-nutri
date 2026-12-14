@@ -28,6 +28,19 @@ const NpPlano = pagina(() => import('@/terapia/NpPlano'));
 const CrmShell = pagina(() => import('@/crm/CrmShell'));
 const CrmEntrar = pagina(() => import('@/crm/CrmEntrar'));
 const CrmFunil = pagina(() => import('@/crm/CrmFunil'));
+const CrmDashboard = pagina(() => import('@/crm/CrmDashboard'));
+const canal = (nome: 'CrmWhatsMetaDisparos' | 'CrmWhatsMetaConfig' | 'CrmInstagramNotificacoes' | 'CrmInstagramPainel' | 'CrmInstagramConfig' | 'CrmInstagramInfo') =>
+  pagina(() => import('@/crm/CrmCanais').then((m) => ({ default: m[nome] })));
+const WaMetaDisparos = canal('CrmWhatsMetaDisparos');
+const WaMetaConfig = canal('CrmWhatsMetaConfig');
+const IgNotificacoes = canal('CrmInstagramNotificacoes');
+const IgPainel = canal('CrmInstagramPainel');
+const IgConfig = canal('CrmInstagramConfig');
+const IgInfo = canal('CrmInstagramInfo');
+const ads = (nome: 'CrmMetaAdsLayout' | 'CrmMetaAdsVisao' | 'CrmGoogleAds') => pagina(() => import('@/crm/CrmAds').then((m) => ({ default: m[nome] })));
+const MetaAdsLayout = ads('CrmMetaAdsLayout');
+const MetaAdsVisao = ads('CrmMetaAdsVisao');
+const GoogleAds = ads('CrmGoogleAds');
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
@@ -81,9 +94,23 @@ export default function App() {
             {/* CRM: sistema separado do NeuroPaladar, mesmo login */}
             <Route path="/crm/entrar" element={<CrmEntrar />} />
             <Route path="/crm" element={<CrmShell />}>
-              <Route index element={<CrmFunil />} />
+              <Route index element={<CrmDashboard />} />
+              <Route path="pipelines" element={<CrmFunil />} />
               <Route path="conversas" element={<CrmConversas />} />
-              <Route path="leads" element={<CrmLeads />} />
+              <Route path="whatsapp-meta" element={<CrmConversas filtro="meta" />} />
+              <Route path="whatsapp-meta/disparos" element={<WaMetaDisparos />} />
+              <Route path="whatsapp-meta/config" element={<WaMetaConfig />} />
+              <Route path="instagram" element={<CrmConversas filtro="instagram" />} />
+              <Route path="instagram/notificacoes" element={<IgNotificacoes />} />
+              <Route path="instagram/painel" element={<IgPainel />} />
+              <Route path="instagram/config" element={<IgConfig />} />
+              <Route path="instagram/info" element={<IgInfo />} />
+              <Route path="meta-ads" element={<MetaAdsLayout />}>
+                <Route index element={<MetaAdsVisao />} />
+                <Route path="leads" element={<CrmLeads embutido />} />
+              </Route>
+              <Route path="google-ads" element={<GoogleAds />} />
+              <Route path="leads" element={<Navigate to="/crm/meta-ads/leads" replace />} />
               <Route path="contatos" element={<CrmContatos />} />
               <Route path="contatos/:id" element={<CrmContato />} />
               <Route path="tarefas" element={<CrmTarefas />} />

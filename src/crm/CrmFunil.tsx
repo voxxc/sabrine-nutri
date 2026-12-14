@@ -125,7 +125,7 @@ const CrmFunil = () => {
   return (
     <>
       <CrmCabecalho
-        titulo="Funil de" enfase="atendimento." atual="Funil"
+        titulo="Pipelines" enfase="" atual="Pipelines"
         acoes={<button type="button" className="cx-btn cheio" onClick={() => setNovo({})} disabled={!colunas.length}>Novo contato</button>}
       />
 
