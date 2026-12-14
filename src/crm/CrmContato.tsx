@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho } from './CrmUi';
 import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
+import { CrmConsultasContato } from './CrmConsultasContato';
 import {
   carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
   numeroOuNulo, telefoneBonito, telefoneCanonico,
@@ -225,6 +226,9 @@ const CrmContato = () => {
               <button type="button" className="cx-btn caramelo crm-virar" onClick={() => void virarPaciente()}>Virar paciente no NeuroPaladar</button>
             )}
           </section>
+
+          <CrmConsultasContato contatoId={c.id} funilId={c.funil_id} etapaId={c.etapa_id} etapas={etapas} pessoas={pessoas}
+            aoMudarEtapa={() => { void crm.from('crm_contatos').select('*').eq('id', c.id).maybeSingle().then(({ data }: { data: Contato | null }) => { if (data) setC(data); }); void recarregarEventos(); }} />
 
           <form className="cx-bloco" onSubmit={salvarDados}>
             <div className="cx-bloco-cab"><h2>Dados</h2></div>

@@ -1,5 +1,6 @@
 // Peças comuns do CRM: cabeçalho da página, janela e novo contato.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import {
@@ -207,3 +208,30 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
     </CrmJanela>
   );
 };
+
+/** Caixinha que abre ao clicar (o "Popover" do CRM Solvenza). Fecha clicando fora ou com Esc. */
+export const CrmPopover = ({ gatilho, rotulo, children, largura = 320 }: { gatilho: ReactNode; rotulo: string; children: ReactNode; largura?: number }) => {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
+  }, [aberto]);
+  return (
+    <span className="cx-pop" ref={ref}>
+      <button type="button" className="cx-pop-gatilho" aria-label={rotulo} title={rotulo} onClick={(e) => { e.stopPropagation(); setAberto((v) => !v); }}>{gatilho}</button>
+      {aberto && <span className="cx-pop-caixa" role="dialog" style={{ width: largura }} onClick={(e) => e.stopPropagation()}>{children}</span>}
+    </span>
+  );
+};
+
+/** "i" com a explicação de um número (Dica do CRM Solvenza). */
+export const Dica = ({ titulo, texto }: { titulo: string; texto: ReactNode }) => (
+  <CrmPopover rotulo={`Como é calculado: ${titulo}`} gatilho={<Info className="cx-ico cx-dica-ico" />} largura={280}>
+    <b className="cx-pop-titulo">{titulo}</b>
+    <span className="cx-pop-texto">{texto}</span>
+  </CrmPopover>
+);

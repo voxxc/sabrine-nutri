@@ -276,3 +276,15 @@ export type MetaLead = {
   contato_id: string | null; contato_novo: boolean; recebido_por: 'webhook' | 'sincronizacao' | 'teste'; erro: string | null;
   criado_em_meta: string | null; created_at: string;
 };
+
+// ------------------------------------------------------------------ consultas e custos (Dashboard)
+export type ConsultaStatus = 'agendada' | 'realizada' | 'faltou' | 'cancelada';
+export type CrmConsulta = {
+  id: string; contato_id: string; profissional_id: string | null; inicio: string; duracao_min: number;
+  tipo: 'primeira' | 'retorno' | 'avaliacao' | 'outra'; status: ConsultaStatus; observacao: string | null; created_at: string;
+};
+export const TIPO_CONSULTA: Record<CrmConsulta['tipo'], string> = { primeira: 'Primeira consulta', retorno: 'Retorno', avaliacao: 'Avaliação', outra: 'Outra' };
+export const STATUS_CONSULTA: Record<ConsultaStatus, string> = { agendada: 'Agendada', realizada: 'Realizada', faltou: 'Não compareceu', cancelada: 'Cancelada' };
+export type CrmCusto = { id: string; nome: string; valor_mensal: number; inicio: string; fim: string | null };
+/** Origem paga (tráfego): anúncio da Meta ou Google. O resto é off-tráfego. */
+export const origemPaga = (nome: string | null | undefined) => !!nome && /an[uú]ncio|meta|google/i.test(nome);

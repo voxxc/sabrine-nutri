@@ -65,9 +65,14 @@ serve(async (req) => {
       const { data: seg } = await db.from('meta_segredos').select('token').eq('conexao_id', c.id).maybeSingle()
       if (!seg?.token) return json({ error: 'Falta o token da Meta nesta conexão.' }, 400)
       const periodo = ['last_7d', 'last_30d', 'this_month', 'last_month', 'last_90d'].includes(String(body.periodo)) ? String(body.periodo) : 'last_30d'
+      // período exato (Dashboard): {desde, ate} em AAAA-MM-DD
+      const ok = (d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+      const faixa = ok(body.desde) && ok(body.ate)
+        ? `time_range=${encodeURIComponent(JSON.stringify({ since: body.desde, until: body.ate }))}`
+        : `date_preset=${periodo}`
       const campos = 'campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,cpc,actions'
       const [porCampanha, campanhas] = await Promise.all([
-        graph(`act_${c.ad_account_id}/insights?level=campaign&fields=${campos}&date_preset=${periodo}&limit=200`, seg.token),
+        graph(`act_${c.ad_account_id}/insights?level=campaign&fields=${campos}&${faixa}&limit=200`, seg.token),
         graph(`act_${c.ad_account_id}/campaigns?fields=id,name,status,objective&limit=200`, seg.token),
       ])
       const leadsMeta = (a: any[] = []) => Number(a.find((x: any) => x.action_type === 'lead' || x.action_type === 'onsite_conversion.lead_grouped')?.value ?? 0)

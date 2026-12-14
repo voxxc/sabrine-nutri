@@ -1,126 +1,538 @@
-// CRM · Dashboard: números do atendimento, funil por etapa, origem dos contatos e o que precisa de atenção.
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CrmCabecalho } from './CrmUi';
-import { carregarConfig, crm, dataCurta, diasDesde, dinheiro, type CrmContato, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmTarefa } from './crmClient';
+// CRM · Dashboard — mesmo desenho do Dashboard do CRM Solvenza, adaptado à clínica:
+//  • Funil comercial (esquerda): leads → agendadas → consultas → fechados, investido (Meta + custos fixos),
+//    custo por lead/consulta/contrato, receita, ticket, em proposta, ROI e gráfico de leads; abas por origem.
+//  • Consultas por profissional (direita, no lugar de "Reuniões por SDR"): a consulta é com a Sabrine
+//    (ou outra nutricionista da equipe); realizadas, futuras, sem status, faltou, canceladas, fechados e valor.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, CalendarDays, ChevronDown, Eye, EyeOff, Handshake, Info, RefreshCw } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
+import { CrmJanela, CrmPopover, Dica } from './CrmUi';
+import {
+  carregarConfig, carregarPessoas, chamarFuncao, crm, origemPaga, STATUS_CONSULTA,
+  type CrmConsulta, type CrmContato, type CrmCusto, type CrmEtapa, type CrmOrigem, type CrmPessoa, type MetaConexao,
+} from './crmClient';
 
-const PERIODOS = [{ d: 7, rot: '7 dias' }, { d: 30, rot: '30 dias' }, { d: 90, rot: '90 dias' }];
-
-const Barra = ({ rot, n, max, extra, cor }: { rot: string; n: number; max: number; extra?: string; cor?: string }) => (
-  <div className="crm-barra">
-    <span className="crm-barra-rot">{rot}</span>
-    <span className="crm-barra-trilho"><i style={{ width: `${max ? Math.max(3, (n / max) * 100) : 0}%`, background: cor }} /></span>
-    <span className="crm-barra-n">{n}{extra ? <small> {extra}</small> : null}</span>
-  </div>
-);
-const COR: Record<string, string> = {
-  areia: '#D8CDB0', salvia: 'oklch(0.62 0.09 160)', ceu: '#7FA3AD', caramelo: 'oklch(0.8 0.08 60)', oliva: 'oklch(0.26 0.06 260)', damasco: 'oklch(0.62 0.13 40)', lavanda: '#A79BC2',
+// ------------------------------------------------------------------ período (Diário / Semana / Mês / Personalizado)
+type Faixa = { tipo: 'dia' | 'semana' | 'mes' | 'custom'; mes: string; de: string; ate: string };
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nomeMes = (m: string) => MESES[Number(m.split('-')[1]) - 1];
+function limites(f: Faixa): { inicio: Date; fim: Date } {
+  const h = new Date();
+  if (f.tipo === 'dia') return { inicio: new Date(h.getFullYear(), h.getMonth(), h.getDate()), fim: new Date(h.getFullYear(), h.getMonth(), h.getDate(), 23, 59, 59, 999) };
+  if (f.tipo === 'semana') {
+    const dow = (h.getDay() + 6) % 7; // segunda = 0
+    const ini = new Date(h.getFullYear(), h.getMonth(), h.getDate() - dow);
+    return { inicio: ini, fim: new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 6, 23, 59, 59, 999) };
+  }
+  if (f.tipo === 'custom' && f.de && f.ate) return { inicio: new Date(`${f.de}T00:00:00`), fim: new Date(`${f.ate}T23:59:59.999`) };
+  const [y, m] = (f.mes || ym(h)).split('-').map(Number);
+  return { inicio: new Date(y, m - 1, 1), fim: new Date(y, m, 0, 23, 59, 59, 999) };
+}
+const dentro = (s: string | null | undefined, l: { inicio: Date; fim: Date }) => {
+  if (!s) return false;
+  const t = new Date(s).getTime();
+  return t >= l.inicio.getTime() && t <= l.fim.getTime();
 };
 
+const SeletorPeriodo = ({ valor, onChange }: { valor: Faixa; onChange: (f: Faixa) => void }) => {
+  const h = new Date();
+  const meses = Array.from({ length: 12 }, (_, i) => ym(new Date(h.getFullYear(), h.getMonth() - i, 1)));
+  return (
+    <div className="cx-periodo">
+      <button type="button" className={valor.tipo === 'dia' ? 'ativo' : ''} onClick={() => onChange({ ...valor, tipo: 'dia' })}>Diário</button>
+      <button type="button" className={valor.tipo === 'semana' ? 'ativo' : ''} onClick={() => onChange({ ...valor, tipo: 'semana' })}>Semana</button>
+      <CrmPopover rotulo="Escolher o mês" largura={180} gatilho={
+        <span className={`cx-periodo-mes ${valor.tipo === 'mes' ? 'ativo' : ''}`}>{nomeMes(valor.mes || ym(h))}<ChevronDown className="cx-ico" /></span>
+      }>
+        <span className="cx-periodo-lista">
+          {meses.map((m) => (
+            <button key={m} type="button" className={valor.tipo === 'mes' && valor.mes === m ? 'ativo' : ''} onClick={() => onChange({ ...valor, tipo: 'mes', mes: m })}>
+              {nomeMes(m)} {m.slice(0, 4) !== String(h.getFullYear()) ? m.slice(0, 4) : ''}
+            </button>
+          ))}
+        </span>
+      </CrmPopover>
+      <CrmPopover rotulo="Período personalizado" largura={240} gatilho={<span className={valor.tipo === 'custom' ? 'ativo' : ''}>Personalizado</span>}>
+        <span className="cx-periodo-custom">
+          <label>De <input type="date" className="cx-input" value={valor.de} onChange={(e) => onChange({ ...valor, de: e.target.value, tipo: e.target.value && valor.ate ? 'custom' : valor.tipo })} /></label>
+          <label>Até <input type="date" className="cx-input" value={valor.ate} onChange={(e) => onChange({ ...valor, ate: e.target.value, tipo: valor.de && e.target.value ? 'custom' : valor.tipo })} /></label>
+        </span>
+      </CrmPopover>
+    </div>
+  );
+};
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 });
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+type Lista = { titulo: string; linhas: { id: string; contatoId: string; nome: string; extra: string }[] } | null;
+
 const CrmDashboard = () => {
-  const { perfil, user } = useNpAuth();
-  const [dias, setDias] = useState(30);
-  const [contatos, setContatos] = useState<CrmContato[] | null>(null);
-  const [funis, setFunis] = useState<CrmFunil[]>([]);
+  const { user, ehAdmin } = useNpAuth();
+  const nav = useNavigate();
+  const [atualizado, setAtualizado] = useState(new Date());
+  const [carregando, setCarregando] = useState(true);
+  const [contatos, setContatos] = useState<CrmContato[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
   const [origens, setOrigens] = useState<CrmOrigem[]>([]);
-  const [tarefas, setTarefas] = useState<CrmTarefa[]>([]);
-  const [naoLidas, setNaoLidas] = useState(0);
+  const [pessoas, setPessoas] = useState<CrmPessoa[]>([]);
+  const [consultas, setConsultas] = useState<CrmConsulta[]>([]);
+  const [custos, setCustos] = useState<CrmCusto[]>([]);
+  const [conexao, setConexao] = useState<MetaConexao | null>(null);
+  const [metaGasto, setMetaGasto] = useState<number | null>(null);
+  const hoje = new Date();
+  const [faixaFunil, setFaixaFunil] = useState<Faixa>({ tipo: 'mes', mes: ym(hoje), de: '', ate: '' });
+  const [faixaCons, setFaixaCons] = useState<Faixa>({ tipo: 'mes', mes: ym(hoje), de: '', ate: '' });
+  const [aba, setAba] = useState<string>('tudo');
+  const [lista, setLista] = useState<Lista>(null);
+  const [editarCustos, setEditarCustos] = useState(false);
 
+  // olhinho: esconde os valores em R$ (salvo por pessoa)
+  const [ocultar, setOcultar] = useState(() => localStorage.getItem('crm-ocultar-valores') === '1');
   useEffect(() => {
-    void carregarConfig().then((c) => { setFunis(c.funis); setEtapas(c.etapas); setOrigens(c.origens); });
-    void crm.from('crm_contatos').select('*').is('arquivado_em', null).then(({ data }: { data: CrmContato[] | null }) => setContatos(data ?? []));
-    void crm.from('crm_tarefas').select('*, contato:crm_contatos(id, nome, crianca_nome)').is('concluida_em', null).order('prazo', { nullsFirst: false }).limit(50)
-      .then(({ data }: { data: CrmTarefa[] | null }) => setTarefas(data ?? []));
-    void crm.from('wa_conversas').select('nao_lidas').gt('nao_lidas', 0).eq('arquivada', false)
-      .then(({ data }: { data: { nao_lidas: number }[] | null }) => setNaoLidas((data ?? []).length));
+    if (!user) return;
+    void crm.from('crm_preferencias').select('ocultar_valores').eq('user_id', user.id).maybeSingle()
+      .then(({ data }: { data: { ocultar_valores: boolean } | null }) => { if (data) setOcultar(!!data.ocultar_valores); });
+  }, [user]);
+  const alternarValores = () => {
+    const novo = !ocultar;
+    setOcultar(novo);
+    localStorage.setItem('crm-ocultar-valores', novo ? '1' : '0');
+    if (user) void crm.from('crm_preferencias').upsert({ user_id: user.id, ocultar_valores: novo }, { onConflict: 'user_id' });
+  };
+  const fmt = (v: number) => (ocultar ? 'R$ ••••' : brl(v));
+
+  const carregar = useCallback(async () => {
+    setCarregando(true);
+    const [cfg, p, c, k, cu, mc] = await Promise.all([
+      carregarConfig(), carregarPessoas(),
+      crm.from('crm_contatos').select('*').limit(5000),
+      crm.from('crm_consultas').select('*').order('inicio').limit(5000),
+      crm.from('crm_custos').select('*'),
+      crm.from('meta_conexoes').select('*').not('ad_account_id', 'is', null).limit(1),
+    ]);
+    setEtapas(cfg.etapas); setOrigens(cfg.origens); setPessoas(p);
+    setContatos((c.data ?? []) as CrmContato[]);
+    setConsultas((k.data ?? []) as CrmConsulta[]);
+    setCustos((cu.data ?? []) as CrmCusto[]);
+    setConexao(((mc.data ?? []) as MetaConexao[])[0] ?? null);
+    setAtualizado(new Date());
+    setCarregando(false);
   }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
 
-  const funilPadrao = funis.find((f) => f.padrao) ?? funis[0];
-  const r = useMemo(() => {
-    const lista = contatos ?? [];
-    const desde = Date.now() - dias * 86_400_000;
-    const tipo = Object.fromEntries(etapas.map((e) => [e.id, e.tipo]));
-    const novos = lista.filter((c) => new Date(c.created_at).getTime() >= desde);
-    const ganhos = lista.filter((c) => tipo[c.etapa_id] === 'ganho' && c.fechado_em && new Date(c.fechado_em).getTime() >= desde);
-    const perdidos = lista.filter((c) => tipo[c.etapa_id] === 'perdido' && new Date(c.etapa_desde).getTime() >= desde);
-    const abertos = lista.filter((c) => tipo[c.etapa_id] === 'aberta');
-    const parados = abertos.filter((c) => (diasDesde(c.etapa_desde) ?? 0) >= 7).sort((a, b) => a.etapa_desde.localeCompare(b.etapa_desde));
-    const porEtapa = etapas.filter((e) => e.funil_id === funilPadrao?.id).sort((a, b) => a.ordem - b.ordem)
-      .map((e) => ({ e, n: lista.filter((c) => c.etapa_id === e.id).length }));
-    const porOrigem = origens.map((o) => ({ o, n: novos.filter((c) => c.origem_id === o.id).length }))
-      .concat([{ o: { id: '', nome: 'Sem origem', ordem: 99, ativo: true }, n: novos.filter((c) => !c.origem_id).length }])
-      .filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  // gasto real da Meta no período do funil (só se houver conta de anúncios conectada)
+  const lf = limites(faixaFunil);
+  useEffect(() => {
+    if (!conexao) { setMetaGasto(null); return; }
+    setMetaGasto(null);
+    void chamarFuncao<{ campanhas: { gasto: number }[] }>('meta-leads', { action: 'ads_resumo', conexao_id: conexao.id, desde: iso(lf.inicio), ate: iso(lf.fim) })
+      .then((r) => setMetaGasto(r.error ? null : (r.data?.campanhas ?? []).reduce((s, x) => s + x.gasto, 0)));
+  }, [conexao, lf.inicio.getTime(), lf.fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tipoEtapa = useMemo(() => Object.fromEntries(etapas.map((e) => [e.id, e.tipo])), [etapas]);
+  const nomeOrigem = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
+  const contatoPor = useMemo(() => Object.fromEntries(contatos.map((c) => [c.id, c])), [contatos]);
+  const nomePessoa = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
+  const ehPago = (c: CrmContato) => origemPaga(c.origem_id ? nomeOrigem[c.origem_id] : null);
+  const daAba = (c: CrmContato) => aba === 'tudo' || (aba === 'off' ? !ehPago(c) : c.origem_id === aba);
+
+  // ---------------------------------------------------------------- Funil comercial
+  const funil = useMemo(() => {
+    const coorte = contatos.filter((c) => dentro(c.created_at, lf) && daAba(c));
+    const comConsulta = new Set(consultas.filter((k) => k.status !== 'cancelada').map((k) => k.contato_id));
+    const agendadas = coorte.filter((c) => comConsulta.has(c.id));
+    const realizadasNoPeriodo = consultas.filter((k) => k.status === 'realizada' && dentro(k.inicio, lf));
+    const comConsultaRealizada = [...new Set(realizadasNoPeriodo.map((k) => k.contato_id))].map((id) => contatoPor[id]).filter((c) => c && daAba(c)) as CrmContato[];
+    const fechados = contatos.filter((c) => tipoEtapa[c.etapa_id] === 'ganho' && dentro(c.fechado_em, lf) && daAba(c));
+    const pagos = (l: CrmContato[]) => l.filter(ehPago);
+    const valor = (c: CrmContato) => Number(c.valor_fechado ?? c.valor_previsto ?? 0);
+    const receita = fechados.reduce((s, c) => s + valor(c), 0);
+    const receitaTrafego = pagos(fechados).reduce((s, c) => s + valor(c), 0);
+    const emPropostaLista = coorte.filter((c) => tipoEtapa[c.etapa_id] === 'aberta' && Number(c.valor_previsto ?? 0) > 0);
+    // custos fixos: valor do mês em que o período cai (como o Solvenza); vários meses = soma
+    const mesesNoPeriodo: string[] = [];
+    for (let d = new Date(lf.inicio.getFullYear(), lf.inicio.getMonth(), 1); d <= lf.fim; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) mesesNoPeriodo.push(ym(d));
+    const fixos = custos.map((cu) => ({
+      nome: cu.nome,
+      valor: mesesNoPeriodo.filter((m) => cu.inicio.slice(0, 7) <= m && (!cu.fim || cu.fim.slice(0, 7) >= m)).length * Number(cu.valor_mensal),
+    })).filter((x) => x.valor > 0);
+    const abaTemMidia = aba === 'tudo' || (aba !== 'off' && origemPaga(nomeOrigem[aba]));
+    const meta = abaTemMidia ? metaGasto : null;
+    const invest = (meta ?? 0) + fixos.reduce((s, x) => s + x.valor, 0);
+    const temInvest = meta != null || fixos.length > 0;
+    const pLeads = pagos(coorte).length, pCons = pagos(comConsultaRealizada).length, pFech = pagos(fechados).length;
+    // gráfico: leads por dia (por mês se o período passar de 62 dias)
+    const dias = Math.round((lf.fim.getTime() - lf.inicio.getTime()) / 86_400_000) + 1;
+    const serie: { rotulo: string; n: number; de: number; ate: number }[] = [];
+    if (dias <= 62) {
+      for (let i = 0; i < dias; i++) {
+        const d = new Date(lf.inicio.getFullYear(), lf.inicio.getMonth(), lf.inicio.getDate() + i);
+        const de = d.getTime(), ate = de + 86_400_000 - 1;
+        serie.push({ rotulo: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`, n: coorte.filter((c) => { const t = new Date(c.created_at).getTime(); return t >= de && t <= ate; }).length, de, ate });
+      }
+    } else {
+      for (const m of mesesNoPeriodo) {
+        const [y, mm] = m.split('-').map(Number);
+        const de = new Date(y, mm - 1, 1).getTime(), ate = new Date(y, mm, 0, 23, 59, 59).getTime();
+        serie.push({ rotulo: MESES[mm - 1].slice(0, 3), n: coorte.filter((c) => { const t = new Date(c.created_at).getTime(); return t >= de && t <= ate; }).length, de, ate });
+      }
+    }
     return {
-      novos: novos.length, ganhos: ganhos.length, perdidos: perdidos.length, abertos: abertos.length,
-      valorGanho: ganhos.reduce((s, c) => s + (c.valor_fechado ?? c.valor_previsto ?? 0), 0),
-      previsto: abertos.reduce((s, c) => s + (c.valor_previsto ?? 0), 0),
-      conversao: ganhos.length + perdidos.length ? Math.round((ganhos.length / (ganhos.length + perdidos.length)) * 100) : null,
-      parados, porEtapa, porOrigem,
+      coorte, agendadas, comConsultaRealizada, fechados, receita, receitaTrafego, emPropostaLista,
+      emProposta: emPropostaLista.reduce((s, c) => s + Number(c.valor_previsto ?? 0), 0),
+      ticket: fechados.length ? receita / fechados.length : null,
+      pagosFech: pFech, fixos, meta, invest: temInvest ? invest : null,
+      cpl: temInvest && pLeads ? invest / pLeads : null, cpc: temInvest && pCons ? invest / pCons : null, cpf: temInvest && pFech ? invest / pFech : null,
+      roi: temInvest && invest > 0 ? (receitaTrafego - invest) / invest : null, roas: temInvest && invest > 0 ? receitaTrafego / invest : null,
+      pLeads, serie,
     };
-  }, [contatos, etapas, origens, dias, funilPadrao]);
+  }, [contatos, consultas, custos, etapas, aba, lf.inicio.getTime(), lf.fim.getTime(), metaGasto, nomeOrigem]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const atrasadas = tarefas.filter((t) => t.prazo && new Date(t.prazo).getTime() < Date.now() && (t.responsavel_id === user?.id || !t.responsavel_id));
-  const maxEtapa = Math.max(1, ...r.porEtapa.map((x) => x.n));
-  const maxOrigem = Math.max(1, ...r.porOrigem.map((x) => x.n));
+  // ---------------------------------------------------------------- Consultas por profissional
+  const lc = limites(faixaCons);
+  const cons = useMemo(() => {
+    const agora = Date.now();
+    const doPeriodo = consultas.filter((k) => dentro(k.inicio, lc));
+    const situacao = (k: CrmConsulta) => (k.status === 'agendada' ? (new Date(k.inicio).getTime() > agora ? 'futuras' : 'sem_status') : k.status);
+    const fechadoDe = (ks: CrmConsulta[]) => {
+      const ids = [...new Set(ks.map((k) => k.contato_id))];
+      const f = ids.map((id) => contatoPor[id]).filter((c) => c && tipoEtapa[c.etapa_id] === 'ganho') as CrmContato[];
+      return { n: f.length, valor: f.reduce((s, c) => s + Number(c.valor_fechado ?? c.valor_previsto ?? 0), 0), lista: f };
+    };
+    const grupos = new Map<string, CrmConsulta[]>();
+    for (const k of doPeriodo) grupos.set(k.profissional_id ?? '', [...(grupos.get(k.profissional_id ?? '') ?? []), k]);
+    const linha = (ks: CrmConsulta[]) => {
+      const n = (s: string) => ks.filter((k) => situacao(k) === s).length;
+      const f = fechadoDe(ks.filter((k) => k.status === 'realizada'));
+      return { realizada: n('realizada'), futuras: n('futuras'), sem_status: n('sem_status'), faltou: n('faltou'), cancelada: n('cancelada'), fech: f.n, valor: f.valor, total: ks.length };
+    };
+    const linhas = [...grupos.entries()].map(([pid, ks]) => ({ pid, nome: pid ? nomePessoa[pid] ?? 'Profissional' : 'Sem profissional', ks, ...linha(ks) }))
+      .sort((a, b) => b.total - a.total);
+    const total = linha(doPeriodo);
+    const pendentes = consultas.filter((k) => situacao(k) === 'sem_status').sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 30);
+    const proximas = consultas.filter((k) => situacao(k) === 'futuras').slice(0, 30);
+    return { doPeriodo, linhas, total, pendentes, proximas, situacao };
+  }, [consultas, contatos, lc.inicio.getTime(), lc.fim.getTime(), nomePessoa]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abrirConsultas = (titulo: string, ks: CrmConsulta[]) => setLista({
+    titulo,
+    linhas: ks.map((k) => ({
+      id: k.id, contatoId: k.contato_id, nome: contatoPor[k.contato_id]?.nome ?? 'Contato',
+      extra: `${new Date(k.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${cons.situacao(k) === 'sem_status' ? 'Sem status (já passou)' : STATUS_CONSULTA[k.status]}${k.profissional_id ? ` · ${nomePessoa[k.profissional_id] ?? ''}` : ''}`,
+    })),
+  });
+  const abrirContatos = (titulo: string, cs: CrmContato[], valor = false) => setLista({
+    titulo,
+    linhas: cs.map((c) => ({ id: c.id, contatoId: c.id, nome: c.nome, extra: [c.crianca_nome, c.origem_id ? nomeOrigem[c.origem_id] : 'sem origem', valor ? fmt(Number(c.valor_fechado ?? c.valor_previsto ?? 0)) : ''].filter(Boolean).join(' · ') })),
+  });
+  const filtro = (s: string) => cons.doPeriodo.filter((k) => cons.situacao(k) === s);
+
+  const maxSerie = Math.max(1, ...funil.serie.map((s) => s.n));
+  const abas = [...origens.filter((o) => o.ativo).map((o) => ({ id: o.id, rot: o.nome.toUpperCase() })), { id: 'off', rot: 'OFF-TRÁFEGO' }, { id: 'tudo', rot: 'Tudo' }];
 
   return (
-    <>
-      <CrmCabecalho titulo="Dashboard" enfase="" sub={`Olá, ${(perfil?.nome ?? '').split(' ')[0]}. Como está o atendimento da clínica.`}
-        acoes={(
-          <div className="crm-segmento" role="group" aria-label="Período">
-            {PERIODOS.map((p) => <button key={p.d} type="button" aria-pressed={dias === p.d} onClick={() => setDias(p.d)}>{p.rot}</button>)}
-          </div>
-        )} />
+    <div className="cx-dash">
+      <div className="cx-dash-topo">
+        <div>
+          <h1 className="cx-dash-h1">Dashboard</h1>
+          <p className="cx-dica-esq">Atualizado {atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+        </div>
+        <button type="button" className="cx-btn cx-btn-icone" onClick={() => void carregar()} disabled={carregando} aria-label="Atualizar" title="Atualizar">
+          <RefreshCw className={`cx-ico ${carregando ? 'cx-girando' : ''}`} />
+        </button>
+      </div>
 
-      {contatos === null ? <p className="cx-lead">Carregando…</p> : (
-        <>
-          <div className="crm-resumo">
-            <div><b>{r.novos}</b><span>contatos novos em {dias} dias</span></div>
-            <div><b>{r.abertos}</b><span>em andamento{r.previsto ? ` · ${dinheiro(r.previsto)}` : ''}</span></div>
-            <div><b>{r.ganhos}</b><span>fecharam acompanhamento{r.valorGanho ? ` · ${dinheiro(r.valorGanho)}` : ''}</span></div>
-            <div><b>{r.conversao == null ? '—' : `${r.conversao}%`}</b><span>de conversão (fechou ÷ decidiu)</span></div>
-          </div>
-
-          <div className="crm-dash">
-            <section className="cx-bloco">
-              <div className="cx-bloco-cab"><h3 className="cx-bloco-titulo">Funil {funilPadrao ? `· ${funilPadrao.nome}` : ''}</h3><Link to="/crm/pipelines" className="crm-link">Abrir pipelines</Link></div>
-              {r.porEtapa.length === 0 ? <p className="cx-vazio">Sem etapas.</p> : r.porEtapa.map(({ e, n }) => <Barra key={e.id} rot={e.nome} n={n} max={maxEtapa} cor={COR[e.cor]} />)}
-            </section>
-            <section className="cx-bloco">
-              <div className="cx-bloco-cab"><h3 className="cx-bloco-titulo">De onde vieram</h3><span className="cx-dica-esq">contatos novos em {dias} dias</span></div>
-              {r.porOrigem.length === 0 ? <p className="cx-vazio">Nenhum contato novo no período.</p> : r.porOrigem.map(({ o, n }) => <Barra key={o.id || 'sem'} rot={o.nome} n={n} max={maxOrigem} />)}
-            </section>
-            <section className="cx-bloco">
-              <div className="cx-bloco-cab"><h3 className="cx-bloco-titulo">Precisa de atenção</h3></div>
-              <ul className="crm-atencao">
-                {naoLidas > 0 && <li><Link to="/crm/conversas"><span className="cx-tag atencao">{naoLidas}</span> {naoLidas === 1 ? 'conversa não lida' : 'conversas não lidas'}</Link></li>}
-                {atrasadas.length > 0 && <li><Link to="/crm/tarefas"><span className="cx-tag atencao">{atrasadas.length}</span> {atrasadas.length === 1 ? 'tarefa atrasada' : 'tarefas atrasadas'}</Link></li>}
-                {r.parados.slice(0, 6).map((c) => (
-                  <li key={c.id}><Link to={`/crm/contatos/${c.id}`}><span className="cx-tag info">{diasDesde(c.etapa_desde)}d</span> {c.nome}{c.crianca_nome ? ` · ${c.crianca_nome}` : ''} <small>parado em {etapas.find((e) => e.id === c.etapa_id)?.nome}</small></Link></li>
-                ))}
-                {!naoLidas && !atrasadas.length && !r.parados.length && <li className="cx-vazio">Tudo em dia.</li>}
-              </ul>
-            </section>
-            <section className="cx-bloco">
-              <div className="cx-bloco-cab"><h3 className="cx-bloco-titulo">Próximas tarefas</h3><Link to="/crm/tarefas" className="crm-link">Ver todas</Link></div>
-              {tarefas.length === 0 ? <p className="cx-vazio">Nenhuma tarefa aberta.</p> : (
-                <ul className="crm-atencao">
-                  {tarefas.slice(0, 6).map((t) => (
-                    <li key={t.id}>
-                      <Link to={t.contato ? `/crm/contatos/${t.contato.id}` : '/crm/tarefas'}>
-                        <span className={`cx-tag ${t.prazo && new Date(t.prazo).getTime() < Date.now() ? 'atencao' : 'info'}`}>{t.prazo ? dataCurta(t.prazo) : 'sem prazo'}</span> {t.titulo}
-                      </Link>
-                    </li>
-                  ))}
+      <div className="cx-dash-grade">
+        {/* ============================================================ Funil comercial */}
+        <section className="cx-card cx-dash-card">
+          <div className="cx-dash-card-cab">
+            <h2 className="cx-dash-titulo">
+              <Handshake className="cx-ico" /> Funil comercial
+              <CrmPopover rotulo="Como o funil é calculado" gatilho={<Info className="cx-ico cx-dica-ico" />} largura={330}>
+                <b className="cx-pop-titulo">Quanto foi investido e quanto voltou</b>
+                <span className="cx-pop-texto">Resultado no período escolhido. Use as abas para ver cada origem dos contatos.</span>
+                <ul className="cx-pop-lista">
+                  <li><b>Investido</b> = anúncios da Meta (gasto real no período, quando a conta de anúncios está conectada) + custos fixos do mês (gestor de tráfego, social media…).</li>
+                  <li><b>Leads</b> = contatos que entraram no período. <b>Agendadas</b> = desses, os que têm consulta marcada. <b>Consultas</b> = contatos com consulta realizada no período (mesmo que tenham entrado antes).</li>
+                  <li><b>Fechados</b> e <b>Receita fechada</b> = acompanhamentos fechados no período (pela data do fechamento).</li>
+                  <li><b>Custo por lead / consulta / contrato</b> = investido ÷ quantidade. Só contam contatos de anúncio; off-tráfego não tem custo.</li>
+                  <li><b>Ticket médio</b> = receita ÷ nº de fechados. <b>Em proposta</b> = valor previsto dos leads do período ainda em andamento.</li>
                 </ul>
-              )}
-            </section>
+              </CrmPopover>
+              <button type="button" className="cx-icone-btn cx-olho" onClick={alternarValores} title={ocultar ? 'Mostrar valores (R$)' : 'Esconder valores (R$)'} aria-label={ocultar ? 'Mostrar valores' : 'Esconder valores'}>
+                {ocultar ? <EyeOff className="cx-ico" /> : <Eye className="cx-ico" />}
+              </button>
+            </h2>
+            <SeletorPeriodo valor={faixaFunil} onChange={setFaixaFunil} />
           </div>
-        </>
+          <div className="cx-abas-pilula" role="tablist">
+            {abas.map((a) => <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} className={aba === a.id ? 'ativo' : ''} onClick={() => setAba(a.id)}>{a.rot}</button>)}
+          </div>
+
+          <div className="cx-kpis quatro">
+            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Leads do período', funil.coorte)}>
+              <span className="cx-kpi-rot">Leads</span><b>{funil.coorte.length}</b><small>entraram no período</small>
+            </button>
+            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Leads com consulta agendada', funil.agendadas)}>
+              <span className="cx-kpi-rot">Agendadas</span><b>{funil.agendadas.length}</b><small>{pct(funil.agendadas.length, funil.coorte.length)}% dos leads</small>
+            </button>
+            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Consultas realizadas no período', funil.comConsultaRealizada)}>
+              <span className="cx-kpi-rot">Consultas</span><b>{funil.comConsultaRealizada.length}</b><small>realizadas · {pct(funil.comConsultaRealizada.length, funil.coorte.length)}% dos leads</small>
+            </button>
+            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Fechados no período', funil.fechados, true)}>
+              <span className="cx-kpi-rot">Fechados</span><b className="cx-verde">{funil.fechados.length}</b>
+              <span className="cx-kpi-duo"><span>TRÁFEGO<b>{funil.pagosFech}</b></span><span>OFF-TRÁFEGO<b>{funil.fechados.length - funil.pagosFech}</b></span></span>
+            </button>
+          </div>
+
+          {ehAdmin && (
+            <>
+              <div className="cx-kpis cinco">
+                <div className="cx-kpi cx-investido">
+                  <div>
+                    <span className="cx-kpi-rot">Investido</span>
+                    <b className="cx-kpi-medio">{funil.invest != null ? fmt(funil.invest) : '—'}</b>
+                    <small>{funil.invest != null ? 'no período' : 'sem mídia rastreada'}</small>
+                    <button type="button" className="crm-link cx-mini" onClick={() => setEditarCustos(true)}>custos fixos</button>
+                  </div>
+                  {(funil.meta != null || funil.fixos.length > 0) && (
+                    <div className="cx-investido-itens">
+                      {funil.meta != null && <p><span>Meta</span><b>{fmt(funil.meta)}</b></p>}
+                      {funil.fixos.map((x) => <p key={x.nome}><span>{x.nome}</span><b>{fmt(x.valor)}</b></p>)}
+                    </div>
+                  )}
+                </div>
+                {([['Custo por lead', funil.cpl, `investido ÷ ${funil.pLeads} lead(s) de anúncio`], ['Custo por consulta', funil.cpc, 'investido ÷ consultas realizadas com leads de anúncio'], ['Custo por contrato', funil.cpf, `investido ÷ ${funil.pagosFech} contrato(s) de tráfego`]] as [string, number | null, string][]).map(([l, v, conta]) => (
+                  <div key={l} className="cx-kpi cx-kpi-cinza">
+                    <span className="cx-kpi-rot">{l} {funil.invest != null && <Dica titulo={l} texto={`${conta} = ${v != null ? fmt(v) : '—'}`} />}</span>
+                    <b className="cx-kpi-medio">{v != null ? fmt(v) : '—'}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="cx-kpis tres">
+                <button type="button" className="cx-kpi" disabled={!funil.fechados.length} onClick={() => abrirContatos('Receita fechada', funil.fechados, true)}>
+                  <span className="cx-kpi-rot">Receita fechada</span><b className="cx-kpi-medio cx-verde">{funil.receita ? fmt(funil.receita) : '—'}</b>
+                  {funil.fechados.length > 0 && <small>{funil.fechados.length} contrato(s) · ver lista</small>}
+                </button>
+                <div className="cx-kpi"><span className="cx-kpi-rot">Ticket médio</span><b className="cx-kpi-medio">{funil.ticket ? fmt(funil.ticket) : '—'}</b></div>
+                <button type="button" className="cx-kpi" disabled={!funil.emPropostaLista.length} onClick={() => abrirContatos('Em proposta', funil.emPropostaLista, true)}>
+                  <span className="cx-kpi-rot">Em proposta</span><b className="cx-kpi-medio">{funil.emProposta ? fmt(funil.emProposta) : '—'}</b>
+                  {funil.emPropostaLista.length > 0 && <small>{funil.emPropostaLista.length} lead(s) · ver lista</small>}
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className={ehAdmin ? 'cx-grafico-roi' : ''}>
+            <div className="cx-grafico" role="img" aria-label="Leads por dia">
+              <div className="cx-grafico-barras">
+                {funil.serie.map((s) => (
+                  <button key={s.de} type="button" className="cx-barra" title={`${s.rotulo}: ${s.n} lead(s)`} disabled={!s.n}
+                    onClick={() => abrirContatos(`Leads de ${s.rotulo}`, funil.coorte.filter((c) => { const t = new Date(c.created_at).getTime(); return t >= s.de && t <= s.ate; }))}>
+                    <i style={{ height: `${(s.n / maxSerie) * 100}%` }} />
+                  </button>
+                ))}
+              </div>
+              <div className="cx-grafico-eixo">
+                {funil.serie.map((s, i) => <span key={s.de}>{i % Math.max(1, Math.ceil(funil.serie.length / 16)) === 0 ? s.rotulo : ''}</span>)}
+              </div>
+            </div>
+            {ehAdmin && (
+              <div className="cx-kpi cx-roi">
+                <span className="cx-kpi-rot">ROI <Dica titulo="ROI — retorno sobre o investimento" texto={funil.roi != null ? `(receita de tráfego − investido) ÷ investido. Cada R$ 1 investido voltou ${fmt(funil.roas ?? 0)}.` : 'Sem investimento rastreado neste período/aba.'} /></span>
+                <b className={`cx-kpi-grande ${funil.roi == null ? '' : funil.roi >= 0 ? 'cx-verde' : 'cx-vermelho'}`}>{funil.roi != null ? `${funil.roi > 0 ? '+' : ''}${Math.round(funil.roi * 100)}%` : '—'}</b>
+                <small>{funil.roas != null ? <>Cada R$ 1 investido voltou <b>{fmt(funil.roas)}</b></> : 'sem investimento rastreado'}</small>
+                <div className="cx-roi-pe">
+                  <p><span>Receita de tráfego</span><b>{fmt(funil.receitaTrafego)}</b></p>
+                  <p><span>Investido</span><b>{funil.invest != null ? fmt(funil.invest) : '—'}</b></p>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ============================================================ Consultas por profissional */}
+        <section className="cx-card cx-dash-card">
+          <div className="cx-dash-card-cab">
+            <h2 className="cx-dash-titulo">
+              <CalendarDays className="cx-ico" /> Consultas por profissional
+              {cons.total.sem_status > 0 && (
+                <CrmPopover rotulo="Aviso: consultas sem status" largura={300} gatilho={<span className="cx-aviso-sem"><AlertTriangle className="cx-ico" />{cons.total.sem_status}</span>}>
+                  <b className="cx-pop-titulo">{cons.total.sem_status} consulta(s) sem status</b>
+                  <span className="cx-pop-texto">A data já passou, mas continuam como "Agendada": ninguém marcou se foi realizada, se a família faltou ou se foi cancelada. Enquanto não atualizar, não entram como realizadas.</span>
+                  <button type="button" className="cx-btn cx-btn-largo" onClick={() => abrirConsultas('Consultas sem status', filtro('sem_status'))}>Ver quais são</button>
+                </CrmPopover>
+              )}
+            </h2>
+            <SeletorPeriodo valor={faixaCons} onChange={setFaixaCons} />
+          </div>
+
+          <div className={`cx-kpis ${ehAdmin ? 'tres' : 'duas'}`}>
+            <div className="cx-kpi">
+              <span className="cx-kpi-rot">Consultas <Dica titulo="Agendadas | Realizadas" texto="Agendadas: todas as consultas marcadas no período (menos as canceladas). Realizadas: as que aconteceram." /></span>
+              <span className="cx-kpi-duo grande">
+                <button type="button" onClick={() => abrirConsultas('Consultas agendadas', cons.doPeriodo.filter((k) => k.status !== 'cancelada'))}><b>{cons.total.total - cons.total.cancelada}</b><small>agendadas</small></button>
+                <button type="button" onClick={() => abrirConsultas('Consultas realizadas', filtro('realizada'))}><b className="cx-verde">{cons.total.realizada}</b><small>realizadas</small></button>
+              </span>
+            </div>
+            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Fecharam acompanhamento', [...new Set(filtro('realizada').map((k) => k.contato_id))].map((id) => contatoPor[id]).filter((c) => c && tipoEtapa[c.etapa_id] === 'ganho') as CrmContato[], true)}>
+              <span className="cx-kpi-rot">Fechados <Dica titulo="Fechados" texto="Famílias com consulta realizada no período que fecharam o acompanhamento." /></span>
+              <b className="cx-verde">{cons.total.fech}</b><small>acompanhamentos fechados</small>
+            </button>
+            {ehAdmin && (
+              <div className="cx-kpi">
+                <span className="cx-kpi-rot">Fechado (R$) <Dica titulo="Valor fechado" texto="Soma dos acompanhamentos fechados (valor fechado, ou o previsto se não houver) das famílias dessas consultas." /></span>
+                <b>{fmt(cons.total.valor)}</b><small>{cons.total.fech ? `ticket ${fmt(cons.total.valor / cons.total.fech)}` : '—'}</small>
+              </div>
+            )}
+          </div>
+
+          {cons.linhas.length === 0 ? <p className="cx-vazio cx-centro">Nenhuma consulta no período.</p> : (
+            <div className="crm-tabela-wrap">
+              <table className="cx-tabela cx-tabela-compacta">
+                <thead>
+                  <tr>
+                    <th>Profissional</th>
+                    {([['realizada', 'Realiz.', 'Consultas realizadas.'], ['futuras', 'Futuras', 'Agendadas para depois de agora.'], ['sem_status', 'Sem status', 'Já passou e ninguém marcou o que aconteceu.'], ['faltou', 'Faltou', 'A família não compareceu.'], ['cancelada', 'Cancel.', 'Canceladas.'], ['fech', 'Fech.', 'Fecharam acompanhamento depois da consulta.']] as [string, string, string][])
+                      .map(([k, l, d]) => <th key={k}><span className="cx-th-dica">{l}<Dica titulo={l} texto={d} /></span></th>)}
+                    {ehAdmin && <th className="cx-dir">Fechado</th>}
+                    {ehAdmin && <th className="cx-dir">Ticket</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cons.linhas.map((r) => (
+                    <tr key={r.pid}>
+                      <td className="nome">{r.nome}</td>
+                      <td><button type="button" className="cx-num cx-verde" onClick={() => abrirConsultas(`Realizadas · ${r.nome}`, r.ks.filter((k) => k.status === 'realizada'))}>{r.realizada}</button></td>
+                      <td><button type="button" className="cx-num" onClick={() => abrirConsultas(`Futuras · ${r.nome}`, r.ks.filter((k) => cons.situacao(k) === 'futuras'))}>{r.futuras}</button></td>
+                      <td><button type="button" className={`cx-num ${r.sem_status ? 'cx-laranja' : ''}`} onClick={() => abrirConsultas(`Sem status · ${r.nome}`, r.ks.filter((k) => cons.situacao(k) === 'sem_status'))}>{r.sem_status}</button></td>
+                      <td><button type="button" className="cx-num" onClick={() => abrirConsultas(`Faltou · ${r.nome}`, r.ks.filter((k) => k.status === 'faltou'))}>{r.faltou}</button></td>
+                      <td><button type="button" className="cx-num cx-vermelho" onClick={() => abrirConsultas(`Canceladas · ${r.nome}`, r.ks.filter((k) => k.status === 'cancelada'))}>{r.cancelada}</button></td>
+                      <td><span className="cx-num cx-verde">{r.fech}</span></td>
+                      {ehAdmin && <td className="cx-dir">{r.valor ? fmt(r.valor) : '—'}</td>}
+                      {ehAdmin && <td className="cx-dir cx-suave">{r.fech ? fmt(r.valor / r.fech) : '—'}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td><td>{cons.total.realizada}</td><td>{cons.total.futuras}</td><td>{cons.total.sem_status}</td><td>{cons.total.faltou}</td><td>{cons.total.cancelada}</td><td>{cons.total.fech}</td>
+                    {ehAdmin && <td className="cx-dir">{fmt(cons.total.valor)}</td>}{ehAdmin && <td />}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+
+          <AgendaConsultas pendentes={cons.pendentes} proximas={cons.proximas} contatoPor={contatoPor} nomePessoa={nomePessoa}
+            onAbrir={(id) => nav(`/crm/contatos/${id}`)}
+            onVerPendentes={() => abrirConsultas('Consultas sem status', cons.pendentes)}
+            onVerProximas={() => abrirConsultas('Próximas consultas', cons.proximas)} />
+        </section>
+      </div>
+
+      {lista && (
+        <CrmJanela titulo={lista.titulo} aoFechar={() => setLista(null)}>
+          {lista.linhas.length === 0 ? <p className="cx-vazio">Nada aqui.</p> : (
+            <ul className="cx-lista-det">
+              {lista.linhas.map((l) => (
+                <li key={l.id}><Link to={`/crm/contatos/${l.contatoId}`} onClick={() => setLista(null)}><b>{l.nome}</b><small>{l.extra}</small></Link></li>
+              ))}
+            </ul>
+          )}
+        </CrmJanela>
       )}
-    </>
+      {editarCustos && <CustosFixos custos={custos} aoFechar={() => { setEditarCustos(false); void carregar(); }} />}
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ agenda (o que precisa de ação e o que vem por aí)
+const quando = (s: string) => {
+  const d = new Date(s);
+  const hoje = new Date().toDateString() === d.toDateString();
+  return { dia: hoje ? 'Hoje' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), hora: d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), hoje };
+};
+const AgendaConsultas = ({ pendentes, proximas, contatoPor, nomePessoa, onAbrir, onVerPendentes, onVerProximas }: {
+  pendentes: CrmConsulta[]; proximas: CrmConsulta[]; contatoPor: Record<string, CrmContato>; nomePessoa: Record<string, string>;
+  onAbrir: (id: string) => void; onVerPendentes: () => void; onVerProximas: () => void;
+}) => {
+  const Linha = ({ k, pendente }: { k: CrmConsulta; pendente?: boolean }) => {
+    const q = quando(k.inicio);
+    const c = contatoPor[k.contato_id];
+    return (
+      <button type="button" className="cx-agenda-linha" onClick={() => onAbrir(k.contato_id)}>
+        <span className={`cx-agenda-data ${pendente ? 'pendente' : q.hoje ? 'hoje' : ''}`}><small>{q.dia}</small><b>{q.hora}</b></span>
+        <span className="cx-agenda-txt"><b>{c?.nome ?? 'Contato'}</b><small>{[c?.crianca_nome, k.profissional_id ? nomePessoa[k.profissional_id] : null].filter(Boolean).join(' → ') || '—'}</small></span>
+      </button>
+    );
+  };
+  if (!pendentes.length && !proximas.length) return null;
+  return (
+    <div className="cx-agenda">
+      {pendentes.length > 0 && (
+        <div>
+          <p className="cx-agenda-cab laranja"><span><AlertTriangle className="cx-ico" /> AGUARDANDO STATUS · {pendentes.length}</span><button type="button" className="crm-link" onClick={onVerPendentes}>Ver todas</button></p>
+          {pendentes.slice(0, 6).map((k) => <Linha key={k.id} k={k} pendente />)}
+        </div>
+      )}
+      {proximas.length > 0 && (
+        <div>
+          <p className="cx-agenda-cab"><span><CalendarDays className="cx-ico" /> PRÓXIMAS · {proximas.length}</span><button type="button" className="crm-link" onClick={onVerProximas}>Ver todas</button></p>
+          {proximas.slice(0, 6).map((k) => <Linha key={k.id} k={k} />)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ custos fixos do "Investido"
+const CustosFixos = ({ custos, aoFechar }: { custos: CrmCusto[]; aoFechar: () => void }) => {
+  const [lista, setLista] = useState(custos);
+  const [novo, setNovo] = useState({ nome: '', valor: '', inicio: iso(new Date()).slice(0, 7) });
+  const [erro, setErro] = useState('');
+  const salvarNovo = async () => {
+    const valor = Number(novo.valor.replace(/\./g, '').replace(',', '.'));
+    if (!novo.nome.trim() || !Number.isFinite(valor)) { setErro('Informe o nome e o valor por mês.'); return; }
+    const { data, error } = await crm.from('crm_custos').insert({ nome: novo.nome.trim(), valor_mensal: valor, inicio: `${novo.inicio}-01` }).select('*').single();
+    if (error || !data) { setErro('Não foi possível salvar.'); return; }
+    setLista((l) => [...l, data as CrmCusto]); setNovo({ nome: '', valor: '', inicio: novo.inicio }); setErro('');
+  };
+  const encerrar = async (c: CrmCusto) => {
+    const fim = `${iso(new Date()).slice(0, 7)}-01`;
+    const { error } = await crm.from('crm_custos').update({ fim }).eq('id', c.id);
+    if (!error) setLista((l) => l.map((x) => (x.id === c.id ? { ...x, fim } : x)));
+  };
+  const apagar = async (c: CrmCusto) => {
+    if (!window.confirm(`Apagar "${c.nome}"? Some de todos os meses.`)) return;
+    const { error } = await crm.from('crm_custos').delete().eq('id', c.id);
+    if (!error) setLista((l) => l.filter((x) => x.id !== c.id));
+  };
+  return (
+    <CrmJanela titulo="Custos fixos do Investido" aoFechar={aoFechar}>
+      <p className="cx-dica-esq">Entram no Investido com o valor do mês (gestor de tráfego, social media, ferramentas…). Os anúncios da Meta entram sozinhos quando a conta de anúncios está conectada.</p>
+      <ul className="cx-lista-det">
+        {lista.map((c) => (
+          <li key={c.id} className="cx-custo">
+            <span><b>{c.nome}</b><small>{brl(Number(c.valor_mensal))}/mês · desde {c.inicio.slice(5, 7)}/{c.inicio.slice(0, 4)}{c.fim ? ` até ${c.fim.slice(5, 7)}/${c.fim.slice(0, 4)}` : ''}</small></span>
+            {!c.fim && <button type="button" className="crm-link" onClick={() => void encerrar(c)}>Encerrar</button>}
+            <button type="button" className="crm-link" onClick={() => void apagar(c)}>Apagar</button>
+          </li>
+        ))}
+        {lista.length === 0 && <li className="cx-vazio">Nenhum custo fixo.</li>}
+      </ul>
+      <div className="cx-form-grade">
+        <label className="cx-campo"><span>Nome</span><input className="cx-input" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Ex.: Gestor de tráfego" maxLength={60} /></label>
+        <label className="cx-campo"><span>Valor por mês (R$)</span><input className="cx-input" value={novo.valor} onChange={(e) => setNovo({ ...novo, valor: e.target.value })} inputMode="decimal" /></label>
+        <label className="cx-campo"><span>A partir de</span><input className="cx-input" type="month" value={novo.inicio} onChange={(e) => setNovo({ ...novo, inicio: e.target.value })} /></label>
+      </div>
+      {erro && <p className="cx-erro">{erro}</p>}
+      <div className="crm-form-acoes"><button type="button" className="cx-btn cheio" onClick={() => void salvarNovo()}>Adicionar custo</button></div>
+    </CrmJanela>
   );
 };
 
