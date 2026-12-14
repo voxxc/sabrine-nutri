@@ -1,0 +1,29 @@
+/* "Ver como" (admin vendo como uma família). Prefixo vc-. */
+.vc { position: relative; display: inline-flex; font-family: Inter, Figtree, system-ui, sans-serif; }
+.vc-ico { width: 14px; height: 14px; flex-shrink: 0; }
+.vc-botao { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: none; padding: 5px 10px; border-radius: 999px; font: inherit; font-size: 12.5px; color: #6b6a62; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.vc-botao:hover, .vc-botao.aberto { color: #2B2923; background: rgba(70, 82, 59, .08); border-color: rgba(70, 82, 59, .18); }
+.vc-caixa { position: absolute; top: calc(100% + 8px); right: 0; z-index: 80; width: 340px; max-width: calc(100vw - 24px); background: #FFFDF7; color: #2B2923; border: 1px solid #E1DED1; border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(43, 41, 35, .28); overflow: hidden; animation: vc-desce .22s cubic-bezier(.22, 1, .36, 1); transform-origin: top right; }
+@keyframes vc-desce { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vc-caixa { animation: none; } }
+.vc-busca { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #E1DED1; color: #8a877c; }
+.vc-busca input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14px; color: #2B2923; }
+.vc-busca button { border: 0; background: none; padding: 2px; cursor: pointer; color: inherit; display: inline-flex; }
+.vc-lista { max-height: 320px; overflow-y: auto; padding: 6px; display: grid; gap: 2px; }
+.vc-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; background: none; border-radius: 10px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.vc-item:hover { background: #F0EBD9; }
+.vc-item.atual { background: rgba(70, 82, 59, .1); }
+.vc-item > span:last-child { display: grid; min-width: 0; }
+.vc-item b { font-size: 13.5px; font-weight: 600; }
+.vc-item small { font-size: 12px; color: #6b6a62; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-av { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; background: #F0EBD9; color: #46523B; }
+.vc-vazio { padding: 14px 8px; font-size: 13px; color: #6b6a62; text-align: center; margin: 0; }
+.vc-faixa { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 7px max(16px, env(safe-area-inset-left, 0px)); background: #3A4431; color: #F2EEDF; font-family: Inter, Figtree, system-ui, sans-serif; font-size: 13px; }
+.vc-faixa-txt { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.vc-faixa-txt small { color: #C7CBB6; font-size: 12px; }
+.vc-faixa-txt em { font-style: normal; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(242, 238, 223, .14); color: #F2EEDF; }
+.vc-faixa-acoes { display: inline-flex; align-items: center; gap: 6px; }
+.vc-faixa .vc-botao { color: #F2EEDF; }
+.vc-faixa .vc-botao:hover, .vc-faixa .vc-botao.aberto { background: rgba(242, 238, 223, .12); border-color: rgba(242, 238, 223, .25); color: #fff; }
+.vc-sair { border: 1px solid rgba(242, 238, 223, .35); background: #F2EEDF; color: #3A4431; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vc-sair:hover { background: #fff; }

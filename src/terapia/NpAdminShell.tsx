@@ -10,6 +10,7 @@ import {
 import { Avatar, carregarFonteCx, Grupo, LogoMarca, type Item } from '@/crm/CrmShell';
 import { AparenciaProvider } from '@/crm/tema/aparencia';
 import { NpPagina } from './NpPagina';
+import { NpVerComoBotao } from './NpVerComo';
 import { useNpAuth } from './NpAuthContext';
 import type { NpShellCtx } from './NpShell';
 import '@/crm/crm-temas.css';
@@ -86,6 +87,7 @@ const NpAdminShell = () => {
             <nav className="cx-caminho" aria-label="Você está em">
               <Link to="/app">NeuroPaladar</Link>{rotulo && <><span aria-hidden="true">/</span><b>{rotulo}</b></>}
             </nav>
+            {ehAdmin && <span className="np-ver-como-lugar"><NpVerComoBotao /></span>}
           </header>
           <main className="cx-conteudo">
             {ehConfig ? <Outlet context={ctx} /> : (

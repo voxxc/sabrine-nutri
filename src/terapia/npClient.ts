@@ -4,7 +4,43 @@
 import { supabase } from '@/lib/supabase';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const np = supabase as any;
+/** "Ver como" (admin vendo a tela de uma família): enquanto ativo, nada é gravado. */
+export const somenteLeitura = { ativo: false };
+const AVISO_VER_COMO = { message: 'Modo "ver como": só visualização, nada foi salvo.', code: 'VER_COMO' };
+const bloqueado = (): any => {
+  const res = { data: null, error: AVISO_VER_COMO, count: null };
+  const p: any = new Proxy(function () { /* encadeável */ }, {
+    get: (_t, k) => (k === 'then' ? (ok: any, ko: any) => Promise.resolve(res).then(ok, ko) : p),
+    apply: () => p,
+  });
+  return p;
+};
+const ESCRITA = new Set(['insert', 'update', 'upsert', 'delete']);
+export const np: any = new Proxy(supabase as any, {
+  get(alvo, chave) {
+    if (chave === 'from') {
+      return (tabela: string) => {
+        const b = alvo.from(tabela);
+        return new Proxy(b, {
+          get(bt, bk) {
+            if (somenteLeitura.ativo && typeof bk === 'string' && ESCRITA.has(bk)) return () => bloqueado();
+            const v = bt[bk];
+            return typeof v === 'function' ? v.bind(bt) : v;
+          },
+        });
+      };
+    }
+    if (chave === 'storage' && somenteLeitura.ativo) {
+      return { from: (bucket: string) => {
+        const b = alvo.storage.from(bucket);
+        return new Proxy(b, { get: (bt: any, bk) => (['upload', 'update', 'remove', 'move', 'copy'].includes(String(bk))
+          ? async () => ({ data: null, error: AVISO_VER_COMO }) : (typeof bt[bk] === 'function' ? bt[bk].bind(bt) : bt[bk])) });
+      } };
+    }
+    const v = alvo[chave];
+    return typeof v === 'function' ? v.bind(alvo) : v;
+  },
+});
 
 export type NpPapel = 'admin' | 'equipe' | 'profissional' | 'familia';
 

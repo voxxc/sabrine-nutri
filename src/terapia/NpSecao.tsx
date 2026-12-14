@@ -84,12 +84,15 @@ export const NpHub = () => {
         .then(({ count }: { count: number | null }) => setRevisar(count ?? 0));
     }
     if (ehFamilia) {
-      void np.from('np_planos').select('alimento:np_alimentos(nome)').eq('status', 'enviado')
-        .then(({ data }: { data: { alimento: { nome: string } | null }[] | null }) => {
-          const nomes = (data ?? []).map((d) => d.alimento?.nome).filter(Boolean) as string[];
-          setMissao(nomes.length ? nomes.join(', ') : '');
-        });
       if (user) {
+        void np.from('np_vinculos').select('paciente_id').eq('user_id', user.id)
+          .then(async ({ data: vs }: { data: { paciente_id: string }[] | null }) => {
+            const ids = (vs ?? []).map((v) => v.paciente_id);
+            if (!ids.length) { setMissao(''); return; }
+            const { data } = await np.from('np_planos').select('alimento:np_alimentos(nome)').eq('status', 'enviado').in('paciente_id', ids);
+            const nomes = ((data ?? []) as { alimento: { nome: string } | null }[]).map((d) => d.alimento?.nome).filter(Boolean) as string[];
+            setMissao(nomes.length ? nomes.join(', ') : '');
+          });
         void np.from('np_vinculos').select('paciente:np_pacientes(id, nome, ativo)').eq('user_id', user.id)
           .then(async ({ data }: { data: { paciente: { id: string; nome: string; ativo: boolean } | null }[] | null }) => {
             const cs = (data ?? []).map((d) => d.paciente).filter((c) => c?.ativo) as { id: string; nome: string }[];
@@ -182,7 +185,7 @@ export const NpHub = () => {
 export const NpSecaoPagina = ({ secao }: { secao: NpSecaoId }) => {
   const s = SECOES[secao];
   const { cat } = useParams();
-  const { ehEquipe, ehFamilia } = useNpAuth();
+  const { ehEquipe, ehFamilia, verComo } = useNpAuth();
   const [cats, setCats] = useState<NpCategoria[] | null>(s.categorias ? null : []);
   const [lista, setLista] = useState<NpConteudo[] | null>(null);
   const [objs, setObjs] = useState<Record<string, string[]>>({});
@@ -200,13 +203,14 @@ export const NpSecaoPagina = ({ secao }: { secao: NpSecaoId }) => {
 
   useEffect(() => {
     setLista(null);
-    void np.from('np_conteudos').select(CONTEUDO_CAMPOS).in('tipo', s.tipos).order('titulo')
+    // no "ver como" o admin enxergaria também os rascunhos: mostra só o publicado, como a família vê
+    void (verComo ? np.from('np_conteudos').select(CONTEUDO_CAMPOS).in('tipo', s.tipos).eq('publicado', true) : np.from('np_conteudos').select(CONTEUDO_CAMPOS).in('tipo', s.tipos)).order('titulo')
       .then(({ data }: { data: NpConteudo[] | null }) => setLista(data ?? []));
     if (s.categorias) {
       void np.from('np_categorias').select('id, tipo, nome, ordem').eq('tipo', s.categorias).order('ordem')
         .then(({ data }: { data: NpCategoria[] | null }) => setCats(data ?? []));
     }
-  }, [secao, s.tipos, s.categorias]);
+  }, [secao, s.tipos, s.categorias, verComo]);
 
   // a equipe vê também os rascunhos (com o selo), para conferir como vai ficar
   const visiveis = useMemo(() => (lista ?? []).filter((c) => c.publicado || ehEquipe), [lista, ehEquipe]);
