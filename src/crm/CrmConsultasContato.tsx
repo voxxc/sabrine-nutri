@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
-import { crm, STATUS_CONSULTA, TIPO_CONSULTA, type CrmConsulta, type CrmEtapa, type CrmPessoa, type ConsultaStatus } from './crmClient';
+import { carregarTiposConsulta, crm, dinheiro, STATUS_CONSULTA, TIPO_CONSULTA, type CrmConsulta, type CrmEtapa, type CrmPessoa, type ConsultaStatus, type GesTipoConsulta } from './crmClient';
 
 export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa }: {
   contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void;
@@ -11,6 +11,11 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
   const [lista, setLista] = useState<CrmConsulta[]>([]);
   const [form, setForm] = useState<{ data: string; hora: string; tipo: CrmConsulta['tipo']; profissional: string; duracao: string } | null>(null);
   const [erro, setErro] = useState('');
+  const [tipos, setTipos] = useState<GesTipoConsulta[]>([]);
+  useEffect(() => { void carregarTiposConsulta().then(setTipos); }, []);
+  const duracaoDo = (t: string) => String(tipos.find((x) => x.codigo === t)?.duracao_min ?? 60);
+  const nomeTipo = (t: CrmConsulta['tipo']) => tipos.find((x) => x.codigo === t)?.nome ?? TIPO_CONSULTA[t];
+  const opcoesTipo = tipos.length ? tipos.filter((x) => x.ativo || x.codigo === form?.tipo).map((x) => [x.codigo, x.nome] as const) : Object.entries(TIPO_CONSULTA);
 
   const carregar = async () => {
     const { data } = await crm.from('crm_consultas').select('*').eq('contato_id', contatoId).order('inicio', { ascending: false });
@@ -70,7 +75,7 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
         <h2>Consultas</h2>
         {!form && <button type="button" className="cx-btn" onClick={() => {
           const d = new Date(Date.now() + 86_400_000);
-          setForm({ data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hora: '09:00', tipo: lista.length ? 'retorno' : 'primeira', profissional: padrao, duracao: '60' });
+          setForm({ data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hora: '09:00', tipo: lista.length ? 'retorno' : 'primeira', profissional: padrao, duracao: duracaoDo(lista.length ? 'retorno' : 'primeira') });
         }}><CalendarPlus className="cx-ico" /> Agendar consulta</button>}
       </div>
       {form && (
@@ -84,8 +89,8 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
               </select>
             </label>
             <label className="cx-campo"><span>Tipo</span>
-              <select className="cx-input" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as CrmConsulta['tipo'] })}>
-                {Object.entries(TIPO_CONSULTA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <select className="cx-input" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as CrmConsulta['tipo'], duracao: duracaoDo(e.target.value) })}>
+                {opcoesTipo.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>
           </div>
@@ -105,7 +110,7 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
               <li key={k.id} className={semStatus ? 'sem-status' : ''}>
                 <div className="cx-consulta-info">
                   <b>{d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} às {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b>
-                  <small>{TIPO_CONSULTA[k.tipo]} · com {nomePessoa(k.profissional_id)}</small>
+                  <small>{nomeTipo(k.tipo)} · {k.duracao_min} min{k.valor != null ? ` · ${dinheiro(k.valor)}` : ''} · com {nomePessoa(k.profissional_id)}</small>
                 </div>
                 <span className={`cx-tag ${k.status === 'realizada' ? 'boa' : semStatus || k.status === 'cancelada' || k.status === 'faltou' ? 'atencao' : 'info'}`}>
                   {semStatus ? 'Sem status' : STATUS_CONSULTA[k.status]}

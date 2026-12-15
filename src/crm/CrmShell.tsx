@@ -5,7 +5,7 @@
 import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BadgeCheck, BarChart3, Bell, BookOpen, ChevronRight, Columns3, Contact, Info, Instagram, LayoutDashboard,
+  BadgeCheck, BarChart3, Bell, BookOpen, CalendarDays, ChevronRight, Columns3, Contact, Info, Instagram, LayoutDashboard,
   LogOut, Megaphone, Menu, MessageCircle, Settings,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
@@ -212,6 +212,7 @@ const CrmShell = () => {
             <Grupo rotulo="Geral" itens={geral} />
             {ehAdmin && <Grupo rotulo="Admin" itens={adminItens} />}
             <p className="cx-nav-secao">Outros sistemas</p>
+            <Link to="/gestao" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>Gestão</span></Link>
             <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>
           </nav>
           <div className="cx-lateral-pe">

@@ -1,0 +1,77 @@
+// Gestão da clínica (/gestao): o consultório digital da Sabrine. Mesmo login e mesmo menu de vidro do CRM.
+// Fase 1: Agenda, Pacientes e Configurações (tipos de consulta, horários de atendimento, bloqueios).
+import { useEffect, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BookOpen, CalendarDays, Handshake, LogOut, Menu, Settings, Users } from 'lucide-react';
+import { useNpAuth } from '@/terapia/NpAuthContext';
+import { Avatar, carregarFonteCx, Grupo, LogoMarca, type Item } from '@/crm/CrmShell';
+import { AparenciaProvider } from '@/crm/tema/aparencia';
+import '@/crm/crm-temas.css';
+import '@/crm/crm-tema.css';
+import '@/crm/crm.css';
+import './gestao.css';
+
+const ROTULOS: [RegExp, string][] = [
+  [/^\/gestao\/?$/, 'Agenda'], [/^\/gestao\/pacientes/, 'Pacientes'], [/^\/gestao\/config/, 'Configurações'],
+];
+
+const GesShell = () => {
+  const { user, perfil, loading, ehProfissional, ehAdmin, signOut } = useNpAuth();
+  const loc = useLocation();
+  const nav = useNavigate();
+  const [aberto, setAberto] = useState(false);
+  useEffect(() => { document.title = 'Gestão · Sabrine Nutri'; carregarFonteCx(); }, []);
+  useEffect(() => setAberto(false), [loc.pathname]);
+
+  if (loading) return <div className="crmx cx-carregando"><span className="cx-marca">Sabrine Nutri <b>Gestão</b></span></div>;
+  if (!user || !perfil || perfil.status !== 'ativo') return <Navigate to="/crm/entrar" replace state={{ de: loc.pathname }} />;
+  if (!ehProfissional) return <Navigate to="/app" replace />;
+
+  const geral: Item[] = [
+    { titulo: 'Agenda', url: '/gestao', icone: CalendarDays, fim: true },
+    { titulo: 'Pacientes', url: '/gestao/pacientes', icone: Users },
+  ];
+  const admin: Item[] = [{ titulo: 'Configurações', url: '/gestao/config', icone: Settings }];
+  const rotulo = ROTULOS.find(([r]) => r.test(loc.pathname))?.[1] ?? '';
+  const sair = async () => { await signOut(); nav('/crm/entrar', { replace: true }); };
+
+  return (
+    <AparenciaProvider userId={user.id}>
+      <div className={`crmx cx-shell ges ${aberto ? 'menu-aberto' : ''}`}>
+        <div className="cx-fundo-menu" onClick={() => setAberto(false)} aria-hidden="true" />
+        <aside className="cx-lateral" aria-label="Menu da Gestão">
+          <div className="cx-lateral-vidro" data-sidebar="sidebar">
+            <LogoMarca para="/gestao" titulo="Ir para a agenda" />
+            <nav className="cx-nav">
+              <Grupo rotulo="Geral" itens={geral} />
+              {ehAdmin && <Grupo rotulo="Admin" itens={admin} />}
+              <p className="cx-nav-secao">Outros sistemas</p>
+              <Link to="/crm" className="cx-nav-item"><Handshake className="cx-ico" /><span>CRM</span></Link>
+              <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>
+            </nav>
+            <div className="cx-lateral-pe">
+              <NavLink to="/crm/perfil" className="cx-eu-link" title="Meu perfil">
+                <Avatar nome={perfil.nome} />
+                <span className="cx-eu"><b>{perfil.nome}</b><small>{perfil.papel === 'admin' ? 'Administração' : 'Nutricionista'}</small></span>
+              </NavLink>
+              <button type="button" className="cx-icone-btn" onClick={() => void sair()} aria-label="Sair" title="Sair"><LogOut className="cx-ico" /></button>
+            </div>
+          </div>
+        </aside>
+        <div className="cx-painel">
+          <header className="cx-topo">
+            <button type="button" className="cx-icone-btn cx-so-celular" onClick={() => setAberto(true)} aria-label="Abrir menu"><Menu className="cx-ico" /></button>
+            <nav className="cx-caminho" aria-label="Você está em">
+              <Link to="/gestao">Gestão</Link>{rotulo && <><span aria-hidden="true">/</span><b>{rotulo}</b></>}
+            </nav>
+          </header>
+          <main className="cx-conteudo">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </AparenciaProvider>
+  );
+};
+
+export default GesShell;

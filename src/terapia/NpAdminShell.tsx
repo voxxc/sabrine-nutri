@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ChefHat, CirclePlay, ClipboardList, Handshake, House, LibraryBig, Lightbulb, LogOut, Menu, Send, Settings,
+  CalendarDays, ChefHat, CirclePlay, ClipboardList, Handshake, House, LibraryBig, Lightbulb, LogOut, Menu, Send, Settings,
   Users, UtensilsCrossed,
 } from 'lucide-react';
 import { Avatar, carregarFonteCx, Grupo, LogoMarca, type Item } from '@/crm/CrmShell';
@@ -69,6 +69,7 @@ const NpAdminShell = () => {
                 <>
                   <p className="cx-nav-secao">Outros sistemas</p>
                   <Link to="/crm" className="cx-nav-item"><Handshake className="cx-ico" /><span>CRM</span></Link>
+                  <Link to="/gestao" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>Gestão</span></Link>
                 </>
               )}
             </nav>

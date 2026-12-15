@@ -547,3 +547,7 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 .np-cfg-novo .cx-input { flex: 1; min-width: 180px; }
 @media (max-width: 700px) { .np-cfg-campos:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); } }
 .np-ver-como-lugar { margin-left: auto; display: inline-flex; }
+
+/* ficha do contato · triagem */
+.cx-triagem-quem { gap: 5px; }
+.cx-triagem-quem .cx-ico { width: 13px; height: 13px; }

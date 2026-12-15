@@ -73,7 +73,7 @@ const CrmConfigKanban = () => {
     if (error || !data) { erro('Não foi possível criar o funil.'); return; }
     const f = data as CrmFunil;
     await crm.from('crm_etapas').insert([
-      { funil_id: f.id, nome: 'Novo contato', ordem: 1, cor: 'areia' },
+      { funil_id: f.id, nome: 'Entrada', ordem: 1, cor: 'areia' },
       { funil_id: f.id, nome: 'Fechou', ordem: 2, cor: 'oliva', tipo: 'ganho' },
       { funil_id: f.id, nome: 'Não seguiu', ordem: 3, cor: 'damasco', tipo: 'perdido' },
     ]);

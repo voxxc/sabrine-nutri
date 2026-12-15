@@ -1,0 +1,62 @@
+/* Gestão da clínica (/gestao) — usa os tokens do tema do CRM (nunca cor fixa) */
+.ges .cx-abas button { position: relative; margin-bottom: -1px; padding: 0 0 8px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--muted-foreground); cursor: pointer; transition: color .15s, border-color .15s; }
+.ges .cx-abas button:hover { color: var(--foreground); }
+.ges .cx-abas button.ativo { border-bottom-color: var(--primary); color: var(--foreground); }
+
+.ges-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ges-nav { display: flex; align-items: center; gap: 6px; }
+.ges-periodo { margin-left: 8px; font-size: 15px; font-weight: 600; }
+
+.ges-agenda { --ges-col: minmax(0, 1fr); padding: 0; overflow: hidden; }
+.ges-cab, .ges-grade { display: grid; grid-template-columns: 52px repeat(var(--ges-dias), var(--ges-col)); }
+.ges-cab { border-bottom: 1px solid var(--border); }
+.ges-cab-dia { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.ges-cab-dia small { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.ges-cab-dia b { font-size: 18px; font-weight: 600; color: var(--foreground); }
+.ges-cab-dia.hoje b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); }
+.ges-grade { position: relative; overflow: hidden; }
+.ges-horas { position: relative; }
+.ges-horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted-foreground); }
+.ges-horas span:first-child { transform: none; top: 2px !important; }
+.ges-col { position: relative; border-left: 1px solid var(--border); cursor: copy; background: color-mix(in oklch, var(--muted) 55%, transparent); }
+.ges-col.hoje { background: color-mix(in oklch, var(--primary) 4%, color-mix(in oklch, var(--muted) 55%, transparent)); }
+.ges-linha { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); pointer-events: none; }
+.ges-aberto { position: absolute; left: 0; right: 0; background: var(--card); pointer-events: none; }
+.ges-agora { position: absolute; left: 0; right: 0; border-top: 2px solid var(--destructive); pointer-events: none; z-index: 3; }
+.ges-agora::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--destructive); }
+
+.ges-evento { position: absolute; left: 3px; right: 3px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden; padding: 4px 7px; border: 0; border-left: 3px solid var(--primary); border-radius: 6px; background: color-mix(in oklch, var(--primary) 14%, var(--card)); color: var(--foreground); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-xs); transition: transform .12s, box-shadow .12s; }
+.ges-evento:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.ges-evento b { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ges-evento small { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ges-consulta.t-retorno { border-left-color: var(--sidebar-primary); background: color-mix(in oklch, var(--sidebar-primary) 12%, var(--card)); }
+.ges-consulta.realizada { opacity: .7; }
+.ges-consulta.faltou, .ges-consulta.cancelada { opacity: .55; border-left-color: var(--destructive); }
+.ges-consulta.cancelada b { text-decoration: line-through; }
+.ges-bloqueio { left: 0; right: 0; z-index: 1; border-left-color: var(--muted-foreground); border-radius: 0; background: repeating-linear-gradient(135deg, color-mix(in oklch, var(--muted-foreground) 12%, transparent) 0 6px, transparent 6px 12px); box-shadow: none; }
+
+.ges-escolhido { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.ges-escolhido div { display: flex; flex-direction: column; }
+.ges-escolhido small, .ges-achados small { color: var(--muted-foreground); font-size: 12px; }
+.ges-achados { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.ges-achados button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 7px 9px; border: 0; border-radius: calc(var(--radius) - 2px); background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.ges-achados button:hover { background: var(--muted); }
+
+.ges-detalhe { display: grid; gap: 8px; margin: 0 0 14px; }
+.ges-detalhe div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
+.ges-detalhe dt { color: var(--muted-foreground); font-size: 13px; }
+.ges-detalhe dd { margin: 0; }
+.ges-acoes { flex-wrap: wrap; margin-top: 14px; }
+
+.ges-tipos td { vertical-align: middle; }
+.ges-tipos .cx-input { min-width: 0; width: 100%; max-width: 220px; }
+.ges-horarios { list-style: none; margin: 0; padding: 0; display: grid; }
+.ges-horarios li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.ges-faixas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ges-faixa { display: inline-flex; align-items: center; gap: 6px; }
+.ges-faixa .cx-input { width: 112px; }
+
+@media (max-width: 760px) {
+  .ges-horarios li { grid-template-columns: 1fr; gap: 6px; }
+  .ges-detalhe div { grid-template-columns: 1fr; gap: 2px; }
+}

@@ -33,8 +33,23 @@ export type CrmContato = {
   observacoes: string | null;
   paciente_id: string | null;
   arquivado_em: string | null;
+  parentesco?: string | null;
+  objetivo?: CrmObjetivo | null;
+  objetivo_detalhe?: string | null;
+  encaminhado_por?: string | null;
+  modalidade?: 'presencial' | 'online' | null;
+  triagem_resumo?: string | null;
+  triagem_por?: 'ia' | 'equipe' | null;
+  triagem_em?: string | null;
   created_at: string;
   updated_at: string;
+};
+
+// Triagem: o objetivo principal de quem procura a clínica (a IA de atendimento preenche; a equipe pode corrigir)
+export type CrmObjetivo = 'introducao' | 'seletividade' | 'saudavel' | 'encaminhamento' | 'outro';
+export const OBJETIVO_ROTULO: Record<CrmObjetivo, string> = {
+  introducao: 'Introdução alimentar', seletividade: 'Seletividade alimentar', saudavel: 'Alimentação saudável',
+  encaminhamento: 'Encaminhamento profissional', outro: 'Outro',
 };
 
 export type CrmTipoEvento = 'criado' | 'etapa' | 'responsavel' | 'nota' | 'ligacao' | 'whatsapp' | 'email' | 'consulta' | 'paciente' | 'tarefa' | 'lead';
@@ -282,9 +297,34 @@ export type ConsultaStatus = 'agendada' | 'realizada' | 'faltou' | 'cancelada';
 export type CrmConsulta = {
   id: string; contato_id: string; profissional_id: string | null; inicio: string; duracao_min: number;
   tipo: 'primeira' | 'retorno' | 'avaliacao' | 'outra'; status: ConsultaStatus; observacao: string | null; created_at: string;
+  valor?: number | null;
 };
 export const TIPO_CONSULTA: Record<CrmConsulta['tipo'], string> = { primeira: 'Primeira consulta', retorno: 'Retorno', avaliacao: 'Avaliação', outra: 'Outra' };
 export const STATUS_CONSULTA: Record<ConsultaStatus, string> = { agendada: 'Agendada', realizada: 'Realizada', faltou: 'Não compareceu', cancelada: 'Cancelada' };
 export type CrmCusto = { id: string; nome: string; valor_mensal: number; inicio: string; fim: string | null };
 /** Origem paga (tráfego): anúncio da Meta ou Google. O resto é off-tráfego. */
 export const origemPaga = (nome: string | null | undefined) => !!nome && /an[uú]ncio|meta|google/i.test(nome);
+
+// Gestão · tipos de consulta (mesmo código de crm_consultas.tipo), com duração e valor
+export type GesTipoConsulta = { codigo: CrmConsulta['tipo']; nome: string; duracao_min: number; valor: number | null; ativo: boolean; ordem: number };
+export const carregarTiposConsulta = async (): Promise<GesTipoConsulta[]> => {
+  const { data } = await crm.from('ges_tipos_consulta').select('*').order('ordem');
+  return (data ?? []) as GesTipoConsulta[];
+};
+
+/** Leva o contato para a etapa que casa com o padrão (ex.: /consulta agendada/i), só se ele ainda estiver antes dela. */
+export const avancarEtapaPara = async (contatoId: string, padrao: RegExp) => {
+  const { data: c } = await crm.from('crm_contatos').select('funil_id, etapa_id').eq('id', contatoId).maybeSingle();
+  if (!c) return false;
+  const { data: es } = await crm.from('crm_etapas').select('*').eq('funil_id', (c as { funil_id: string }).funil_id).order('ordem');
+  const etapas = (es ?? []) as CrmEtapa[];
+  const alvo = etapas.find((x) => padrao.test(x.nome));
+  const atual = etapas.find((x) => x.id === (c as { etapa_id: string }).etapa_id);
+  if (!alvo || !atual || atual.tipo !== 'aberta' || atual.ordem >= alvo.ordem) return false;
+  const { error } = await crm.from('crm_contatos').update({ etapa_id: alvo.id }).eq('id', contatoId);
+  return !error;
+};
+
+export type GesHorario = { id: string; dia_semana: number; inicio: string; fim: string };
+export type GesBloqueio = { id: string; inicio: string; fim: string; motivo: string | null };
+export const DIAS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];

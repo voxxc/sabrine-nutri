@@ -5,6 +5,7 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho } from './CrmUi';
 import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
 import { CrmConsultasContato } from './CrmConsultasContato';
+import { CrmTriagem } from './CrmTriagem';
 import {
   carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
   numeroOuNulo, telefoneBonito, telefoneCanonico,
@@ -226,6 +227,8 @@ const CrmContato = () => {
               <button type="button" className="cx-btn caramelo crm-virar" onClick={() => void virarPaciente()}>Virar paciente no NeuroPaladar</button>
             )}
           </section>
+
+          <CrmTriagem contato={c} salvar={mudar} />
 
           <CrmConsultasContato contatoId={c.id} funilId={c.funil_id} etapaId={c.etapa_id} etapas={etapas} pessoas={pessoas}
             aoMudarEtapa={() => { void crm.from('crm_contatos').select('*').eq('id', c.id).maybeSingle().then(({ data }: { data: Contato | null }) => { if (data) setC(data); }); void recarregarEventos(); }} />

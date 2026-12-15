@@ -69,6 +69,10 @@ const CrmConfigEmail = aba('CrmConfigEmail');
 const CrmConfigSeguranca = aba('CrmConfigSeguranca');
 const CrmConversas = pagina(() => import('@/crm/CrmConversas'));
 const CrmLeads = pagina(() => import('@/crm/CrmLeads'));
+const GesShell = pagina(() => import('@/gestao/GesShell'));
+const GesAgenda = pagina(() => import('@/gestao/GesAgenda'));
+const GesPacientes = pagina(() => import('@/gestao/GesPacientes'));
+const GesConfig = pagina(() => import('@/gestao/GesConfig'));
 
 // endereços antigos (/app/crm/...) do tempo em que o CRM ficava dentro do NeuroPaladar
 const ParaCrmNovo = () => {
@@ -144,6 +148,12 @@ export default function App() {
                 <Route path="email" element={<CrmConfigEmail />} />
                 <Route path="seguranca" element={<CrmConfigSeguranca />} />
               </Route>
+            </Route>
+            {/* Gestão da clínica: agenda, pacientes e (nas próximas fases) atendimento, prontuário e financeiro */}
+            <Route path="/gestao" element={<GesShell />}>
+              <Route index element={<GesAgenda />} />
+              <Route path="pacientes" element={<GesPacientes />} />
+              <Route path="config" element={<GesConfig />} />
             </Route>
             <Route path="/app/crm/*" element={<ParaCrmNovo />} />
             {/* site da Nutri Sabrine (cópia estática em public/nutrisabrine): aceita /NutriSabrine também */}
