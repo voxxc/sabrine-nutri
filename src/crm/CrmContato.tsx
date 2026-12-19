@@ -26,7 +26,7 @@ const paraForm = (c: Contato): Form => ({
 
 const CrmContato = () => {
   const { id } = useParams();
-  const { ehProfissional, ehAdmin, user } = useNpAuth();
+  const { ehCrm, ehAdmin, user } = useNpAuth();
   const nav = useNavigate();
   const [c, setC] = useState<Contato | null | undefined>(undefined);
   const [funis, setFunis] = useState<CrmFunil[]>([]);
@@ -69,7 +69,7 @@ const CrmContato = () => {
 
   const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
   if (c === undefined) return <p className="cx-lead">Carregando…</p>;
   if (c === null || !form) {
     return (

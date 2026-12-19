@@ -6,7 +6,7 @@ import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm, dataHora, telefoneBonito, type MetaConexao, type MetaLead } from './crmClient';
 
 const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
-  const { ehProfissional } = useNpAuth();
+  const { ehCrm } = useNpAuth();
   const [leads, setLeads] = useState<MetaLead[] | null>(null);
   const [conexoes, setConexoes] = useState<MetaConexao[]>([]);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -28,7 +28,7 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [leads]);
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
 
   const sincronizar = async () => {
     setSincronizando(true); setMsg(null);

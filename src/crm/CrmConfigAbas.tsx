@@ -191,7 +191,7 @@ export const CrmConfigIntegracoes = () => (
 
 // ------------------------------------------------------------------ Equipe
 type Pessoa = { user_id: string; nome: string; email: string | null; papel: string; status: string; created_at: string };
-const PAPEL: Record<string, string> = { admin: 'Administração', profissional: 'Nutricionista', equipe: 'Equipe de conteúdo', familia: 'Família' };
+const PAPEL: Record<string, string> = { admin: 'Administração', profissional: 'Nutricionista', atendente: 'Atendente', equipe: 'Equipe de conteúdo', familia: 'Família' };
 
 export const CrmConfigEquipe = () => {
   const { user } = useNpAuth();
@@ -200,7 +200,7 @@ export const CrmConfigEquipe = () => {
   const [msg, setMsg] = useState<Msg>(null);
   const [ocupado, setOcupado] = useState(false);
   const carregar = useCallback(async () => {
-    const { data } = await crm.from('np_perfis').select('user_id, nome, email, papel, status, created_at').in('papel', ['admin', 'profissional']).order('nome');
+    const { data } = await crm.from('np_perfis').select('user_id, nome, email, papel, status, created_at').in('papel', ['admin', 'profissional', 'atendente']).order('nome');
     setPessoas((data ?? []) as Pessoa[]);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -220,7 +220,7 @@ export const CrmConfigEquipe = () => {
 
   return (
     <>
-      <CrmSecao titulo="Equipe" sub="Quem entra no CRM: administração e nutricionistas. As famílias usam só o NeuroPaladar."
+      <CrmSecao titulo="Equipe" sub="Quem entra no CRM: administração, nutricionistas e atendentes. Atendente usa só o CRM, sem a parte clínica. As famílias usam só o NeuroPaladar."
         acoes={<button type="button" className="cx-btn cheio" onClick={() => setForm({ nome: '', email: '', senha: '', papel: 'profissional' })}>Nova pessoa</button>} />
       <Aviso msg={msg} />
       {form && (
@@ -232,7 +232,7 @@ export const CrmConfigEquipe = () => {
             <label className="cx-campo"><span>Senha inicial (8+ caracteres)</span><input className="cx-input" type="text" autoComplete="off" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} required minLength={8} /></label>
             <label className="cx-campo"><span>Papel</span>
               <select className="cx-input" value={form.papel} onChange={(e) => setForm({ ...form, papel: e.target.value })}>
-                <option value="profissional">Nutricionista</option><option value="admin">Administração</option>
+                <option value="profissional">Nutricionista</option><option value="atendente">Atendente (só CRM, sem parte clínica)</option><option value="admin">Administração</option>
               </select>
             </label>
           </div>

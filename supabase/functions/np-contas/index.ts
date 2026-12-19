@@ -170,7 +170,7 @@ serve(async (req) => {
     if (action === 'criar_conta') {
       if (!ehAdmin) throw new Error('Só a administração cria contas.')
       const papel = String(body.papel ?? 'profissional')
-      if (!['profissional', 'equipe', 'admin'].includes(papel)) throw new Error('Papel inválido.')
+      if (!['profissional', 'equipe', 'admin', 'atendente'].includes(papel)) throw new Error('Papel inválido.')
       const nome = String(body.nome ?? '').trim()
       const email = String(body.email ?? '').trim().toLowerCase()
       const senha = String(body.senha ?? '')

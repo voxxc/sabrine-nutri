@@ -9,6 +9,7 @@ import {
   LogOut, Megaphone, Menu, MessageCircle, Settings,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
+import { PAPEL_ROTULO } from '@/terapia/npClient';
 import { contarNaoLidas } from './crmClient';
 import { AparenciaProvider, useAparencia } from './tema/aparencia';
 import './crm-temas.css';
@@ -130,7 +131,7 @@ export const carregarFonteCx = () => {
 };
 
 const CrmShell = () => {
-  const { user, perfil, loading, ehProfissional, ehAdmin, signOut } = useNpAuth();
+  const { user, perfil, loading, ehCrm, ehAtendente, ehAdmin, signOut } = useNpAuth();
   const loc = useLocation();
   const nav = useNavigate();
   const [aberto, setAberto] = useState(false);
@@ -150,16 +151,16 @@ const CrmShell = () => {
   }, []);
   useEffect(() => setAberto(false), [loc.pathname]);
   useEffect(() => {
-    if (!user || !ehProfissional) return;
+    if (!user || !ehCrm) return;
     const contar = () => { void contarNaoLidas().then(setNaoLidas); };
     contar();
     const t = setInterval(() => { if (!document.hidden) contar(); }, 30000);
     return () => clearInterval(t);
-  }, [user, ehProfissional, loc.pathname]);
+  }, [user, ehCrm, loc.pathname]);
 
   if (loading) return <div className="crmx cx-carregando"><span className="cx-marca">Sabrine Nutri <b>CRM</b></span></div>;
   if (!user || !perfil || perfil.status !== 'ativo') return <Navigate to="/crm/entrar" replace state={{ de: loc.pathname }} />;
-  if (!ehProfissional) {
+  if (!ehCrm) {
     return (
       <div className="crmx cx-tela-login">
         <div className="cx-card cx-login-card">
@@ -212,13 +213,14 @@ const CrmShell = () => {
             <Grupo rotulo="Geral" itens={geral} />
             {ehAdmin && <Grupo rotulo="Admin" itens={adminItens} />}
             <p className="cx-nav-secao">Outros sistemas</p>
-            <Link to="/gestao" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>Gestão</span></Link>
-            <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>
+            <Link to="/gestao" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>{ehAtendente ? 'Agenda' : 'Gestão'}</span></Link>
+            {/* atendente (recepção) não vê a parte clínica */}
+            {!ehAtendente && <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>}
           </nav>
           <div className="cx-lateral-pe">
             <NavLink to="/crm/perfil" className={({ isActive }) => `cx-eu-link ${isActive ? 'ativo' : ''}`} title="Meu perfil">
               <Avatar nome={perfil.nome} />
-              <span className="cx-eu"><b>{perfil.nome}</b><small>{perfil.papel === 'admin' ? 'Administração' : 'Nutricionista'}</small></span>
+              <span className="cx-eu"><b>{perfil.nome}</b><small>{PAPEL_ROTULO[perfil.papel] ?? perfil.papel}</small></span>
             </NavLink>
             <button type="button" className="cx-icone-btn" onClick={() => void sair()} aria-label="Sair" title="Sair"><LogOut className="cx-ico" /></button>
           </div>

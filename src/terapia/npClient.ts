@@ -42,7 +42,7 @@ export const np: any = new Proxy(supabase as any, {
   },
 });
 
-export type NpPapel = 'admin' | 'equipe' | 'profissional' | 'familia';
+export type NpPapel = 'admin' | 'equipe' | 'profissional' | 'atendente' | 'familia';
 
 export type NpPerfil = {
   user_id: string;
@@ -60,6 +60,7 @@ export const PAPEL_ROTULO: Record<NpPapel, string> = {
   admin: 'Administração',
   equipe: 'Equipe de conteúdo',
   profissional: 'Nutricionista',
+  atendente: 'Atendente',
   familia: 'Família',
 };
 

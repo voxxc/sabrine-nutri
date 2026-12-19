@@ -40,7 +40,7 @@ const LINK_CONFIG: Record<Filtro, [string, string]> = {
 };
 
 const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) => {
-  const { ehProfissional, user } = useNpAuth();
+  const { ehCrm, user } = useNpAuth();
   const [params, setParams] = useSearchParams();
   const abertaId = params.get('c');
   const contatoParam = params.get('contato');
@@ -137,7 +137,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     });
   }, [conversas, busca, filtro]);
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
 
   // ---------------------------------------------------------------- ações
   const enviar = async (e?: FormEvent) => {

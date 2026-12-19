@@ -11,6 +11,10 @@ type Ctx = {
   ehAdmin: boolean;
   ehEquipe: boolean;
   ehProfissional: boolean;
+  /** Quem entra no CRM: admin, nutricionista e atendente (recepção). */
+  ehCrm: boolean;
+  /** Recepção: só o CRM, sem a parte clínica. */
+  ehAtendente: boolean;
   ehFamilia: boolean;
   signIn: (email: string, senha: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -115,6 +119,8 @@ export const NpAuthProvider = ({ children }: { children: ReactNode }) => {
         ehAdmin: papel === 'admin',
         ehEquipe: papel === 'admin' || papel === 'equipe',
         ehProfissional: papel === 'admin' || papel === 'profissional',
+        ehCrm: papel === 'admin' || papel === 'profissional' || papel === 'atendente',
+        ehAtendente: papel === 'atendente',
         ehFamilia: papel === 'familia',
         signIn,
         signOut,

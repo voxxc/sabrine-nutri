@@ -112,7 +112,7 @@ export const CrmListaTarefas = ({ tarefas, pessoaNome, aoMudar, semContato = fal
 
 // ------------------------------------------------------------------ página
 const CrmTarefas = () => {
-  const { ehProfissional, user } = useNpAuth();
+  const { ehCrm, user } = useNpAuth();
   const [tarefas, setTarefas] = useState<CrmTarefa[] | null>(null);
   const [pessoas, setPessoas] = useState<CrmPessoa[]>([]);
   const [quem, setQuem] = useState<'minhas' | 'todas'>('minhas');
@@ -132,7 +132,7 @@ const CrmTarefas = () => {
   const lista = useMemo(() => (tarefas ?? []).filter((t) => quem === 'todas' || t.responsavel_id === user?.id), [tarefas, quem, user]);
   const nAtrasadas = lista.filter(atrasada).length;
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
 
   return (
     <>

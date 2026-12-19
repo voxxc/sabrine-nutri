@@ -28,7 +28,7 @@ export async function quemChama(db: SupabaseClient, req: Request) {
   if (!user) return null
   const { data: p } = await db.from('np_perfis').select('papel, status, nome').eq('user_id', user.id).maybeSingle()
   if (!p || p.status !== 'ativo') return null
-  return { id: user.id, papel: p.papel as string, nome: p.nome as string, admin: p.papel === 'admin', crm: ['admin', 'profissional'].includes(p.papel) }
+  return { id: user.id, papel: p.papel as string, nome: p.nome as string, admin: p.papel === 'admin', crm: ['admin', 'profissional', 'atendente'].includes(p.papel) }
 }
 
 // ------------------------------------------------------------------ segredo do webhook da Evolution

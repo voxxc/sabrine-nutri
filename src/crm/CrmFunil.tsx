@@ -13,7 +13,7 @@ const iniciais = (nome: string) =>
 const LS_FUNIL = 'crm-funil-atual';
 
 const CrmFunil = () => {
-  const { ehProfissional, user } = useNpAuth();
+  const { ehCrm, user } = useNpAuth();
   const nav = useNavigate();
   const [funis, setFunis] = useState<Funil[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
@@ -78,7 +78,7 @@ const CrmFunil = () => {
     };
   }, [contatos, colunas]);
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
 
   // ---------------------------------------------------------------- arrastar e soltar
   const aoArrastar = (e: DragEvent, id: string) => {

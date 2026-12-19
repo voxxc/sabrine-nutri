@@ -14,12 +14,14 @@ const iniciais = (nome: string) =>
   nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·';
 
 const NpShell = () => {
-  const { user, perfil, loading, signOut, ehFamilia, verComo, sairVerComo } = useNpAuth();
+  const { user, perfil, loading, signOut, ehFamilia, ehAtendente, verComo, sairVerComo } = useNpAuth();
   const nav = useNavigate();
   const [calmo, setCalmo] = useState(lerModoCalmo);
 
   if (loading) return <NpCarregando />;
   if (!user || !perfil || perfil.status !== 'ativo') return <Navigate to="/entrar" replace />;
+  // atendente (recepção) usa só o CRM: nada da parte clínica
+  if (ehAtendente) return <Navigate to="/crm" replace />;
   // quem administra (admin, equipe, nutricionista) usa o menu lateral; a família fica com os botões no meio
   if (!ehFamilia) return <Suspense fallback={<NpCarregando />}><NpAdminShell /></Suspense>;
 

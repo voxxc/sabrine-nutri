@@ -12,7 +12,7 @@ const csv = (linhas: (string | number | null | undefined)[][]) =>
   linhas.map((l) => l.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
 
 const CrmContatos = () => {
-  const { ehProfissional } = useNpAuth();
+  const { ehCrm } = useNpAuth();
   const [contatos, setContatos] = useState<CrmContato[] | null>(null);
   const [funis, setFunis] = useState<CrmFunil[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
@@ -52,7 +52,7 @@ const CrmContatos = () => {
     });
   }, [contatos, busca, etapa, origem, arquivados]);
 
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
 
   const exportar = () => {
     const cab = ['Nome', 'Telefone', 'E-mail', 'Cidade', 'Criança', 'Nascimento', 'Queixa', 'Origem', 'Indicado por', 'Funil', 'Etapa', 'Responsável', 'Valor previsto', 'Valor fechado', 'Criado em'];

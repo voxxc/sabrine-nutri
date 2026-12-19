@@ -169,7 +169,7 @@ export const carregarConfig = async () => {
 
 export const carregarPessoas = async (): Promise<CrmPessoa[]> => {
   const { data } = await crm.from('np_perfis').select('user_id, nome, papel')
-    .in('papel', ['admin', 'profissional']).eq('status', 'ativo').order('nome');
+    .in('papel', ['admin', 'profissional', 'atendente']).eq('status', 'ativo').order('nome');
   return (data ?? []) as CrmPessoa[];
 };
 

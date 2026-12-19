@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, CalendarDays, Handshake, LogOut, Menu, Settings, Users } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
+import { PAPEL_ROTULO } from '@/terapia/npClient';
 import { Avatar, carregarFonteCx, Grupo, LogoMarca, type Item } from '@/crm/CrmShell';
 import { AparenciaProvider } from '@/crm/tema/aparencia';
 import '@/crm/crm-temas.css';
@@ -16,7 +17,7 @@ const ROTULOS: [RegExp, string][] = [
 ];
 
 const GesShell = () => {
-  const { user, perfil, loading, ehProfissional, ehAdmin, signOut } = useNpAuth();
+  const { user, perfil, loading, ehCrm, ehAtendente, ehAdmin, signOut } = useNpAuth();
   const loc = useLocation();
   const nav = useNavigate();
   const [aberto, setAberto] = useState(false);
@@ -25,11 +26,13 @@ const GesShell = () => {
 
   if (loading) return <div className="crmx cx-carregando"><span className="cx-marca">Sabrine Nutri <b>Gestão</b></span></div>;
   if (!user || !perfil || perfil.status !== 'ativo') return <Navigate to="/crm/entrar" replace state={{ de: loc.pathname }} />;
-  if (!ehProfissional) return <Navigate to="/app" replace />;
+  if (!ehCrm) return <Navigate to="/app" replace />;
+  // atendente (recepção) usa a Gestão só para a Agenda: nada de Pacientes nem parte clínica
+  if (ehAtendente && loc.pathname.startsWith('/gestao/pacientes')) return <Navigate to="/gestao" replace />;
 
   const geral: Item[] = [
     { titulo: 'Agenda', url: '/gestao', icone: CalendarDays, fim: true },
-    { titulo: 'Pacientes', url: '/gestao/pacientes', icone: Users },
+    ...(ehAtendente ? [] : [{ titulo: 'Pacientes', url: '/gestao/pacientes', icone: Users }]),
   ];
   const admin: Item[] = [{ titulo: 'Configurações', url: '/gestao/config', icone: Settings }];
   const rotulo = ROTULOS.find(([r]) => r.test(loc.pathname))?.[1] ?? '';
@@ -47,12 +50,12 @@ const GesShell = () => {
               {ehAdmin && <Grupo rotulo="Admin" itens={admin} />}
               <p className="cx-nav-secao">Outros sistemas</p>
               <Link to="/crm" className="cx-nav-item"><Handshake className="cx-ico" /><span>CRM</span></Link>
-              <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>
+              {!ehAtendente && <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>}
             </nav>
             <div className="cx-lateral-pe">
               <NavLink to="/crm/perfil" className="cx-eu-link" title="Meu perfil">
                 <Avatar nome={perfil.nome} />
-                <span className="cx-eu"><b>{perfil.nome}</b><small>{perfil.papel === 'admin' ? 'Administração' : 'Nutricionista'}</small></span>
+                <span className="cx-eu"><b>{perfil.nome}</b><small>{PAPEL_ROTULO[perfil.papel] ?? perfil.papel}</small></span>
               </NavLink>
               <button type="button" className="cx-icone-btn" onClick={() => void sair()} aria-label="Sair" title="Sair"><LogOut className="cx-ico" /></button>
             </div>

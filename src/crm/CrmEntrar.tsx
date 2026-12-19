@@ -7,7 +7,7 @@ import './crm-tema.css';
 import './crm.css';
 
 const CrmEntrar = () => {
-  const { user, perfil, loading, ehProfissional, signIn } = useNpAuth();
+  const { user, perfil, loading, ehCrm, signIn } = useNpAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const [email, setEmail] = useState('');
@@ -26,7 +26,7 @@ const CrmEntrar = () => {
     }
   }, []);
 
-  if (!loading && user && perfil?.status === 'ativo' && ehProfissional) return <Navigate to={destino} replace />;
+  if (!loading && user && perfil?.status === 'ativo' && ehCrm) return <Navigate to={destino} replace />;
 
   const entrar = async (e: FormEvent) => {
     e.preventDefault();
