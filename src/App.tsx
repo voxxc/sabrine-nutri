@@ -57,6 +57,7 @@ const GoogleAds = ads('CrmGoogleAds');
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
+const CrmWhatsAppConexao = pagina(() => import('@/crm/CrmWhatsAppConfig').then((m) => ({ default: () => <m.CrmWhatsAppConfig somenteReconectar /> })));
 const CrmConfigLayout = pagina(() => import('@/crm/CrmConfigLayout'));
 const CrmConfigKanban = pagina(() => import('@/crm/CrmConfigKanban'));
 const aba = (nome: 'CrmConfigIA' | 'CrmConfigUso' | 'CrmConfigIntegracoes' | 'CrmConfigEquipe' | 'CrmConfigEmail' | 'CrmConfigSeguranca') =>
@@ -138,6 +139,7 @@ export default function App() {
               <Route path="contatos" element={<CrmContatos />} />
               <Route path="contatos/:id" element={<CrmContato />} />
               <Route path="tarefas" element={<CrmTarefas />} />
+              <Route path="whatsapp" element={<CrmWhatsAppConexao />} />
               <Route path="config" element={<CrmConfigLayout />}>
                 <Route index element={<Navigate to="ia" replace />} />
                 <Route path="ia" element={<CrmConfigIA />} />

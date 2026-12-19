@@ -1,4 +1,5 @@
-// CRM · Configurações › WhatsApp (só admin). Prepara os canais; a conta é ligada quando a clínica quiser:
+// CRM · Configurações › WhatsApp (só admin). Prepara os canais; a conta é ligada quando a clínica quiser.
+// Com somenteReconectar (atendente/nutricionista em /crm/whatsapp): só vê os números, gera QR de novo e confere o status.
 //  * QR code (Evolution própria da Sabrine): "Conectar por QR code" → ler no celular (Aparelhos conectados)
 //  * API oficial (Meta): colar App ID, WABA ID, Phone Number ID, App Secret e token; cadastrar o webhook na Meta
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -19,7 +20,8 @@ const Copiar = ({ valor, rot }: { valor: string; rot: string }) => {
   );
 };
 
-export const CrmWhatsAppConfig = () => {
+export const CrmWhatsAppConfig = ({ somenteReconectar = false }: { somenteReconectar?: boolean }) => {
+  const r = somenteReconectar;
   const [info, setInfo] = useState<Info | null>(null);
   const [canais, setCanais] = useState<WaCanal[]>([]);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
@@ -95,20 +97,24 @@ export const CrmWhatsAppConfig = () => {
   return (
     <section className="cx-bloco crm-wa-config">
       <div className="cx-bloco-cab">
-        <h2>WhatsApp</h2>
-        <div className="cx-bloco-acoes">
+        <h2>{r ? 'Conexão do WhatsApp' : 'WhatsApp'}</h2>
+        {!r && <div className="cx-bloco-acoes">
           <button type="button" className="cx-btn cheio" onClick={() => void conectarQr()} disabled={!!ocupado || info?.evolution === 'nao_instalada'}>Conectar por QR code</button>
           <button type="button" className="cx-btn vazado" onClick={() => setMeta({ ...VAZIO })} disabled={!!ocupado}>Conectar API oficial (Meta)</button>
-        </div>
+        </div>}
       </div>
-      <p className="cx-dica-esq">
+      {r ? (
+        <p className="cx-dica-esq">
+          Se o WhatsApp cair, clique em <b>Conectar (QR code)</b> e leia o código com o celular da clínica. Para conectar um número novo ou apagar um número, fale com a administração.
+        </p>
+      ) : <p className="cx-dica-esq">
         QR code: usa o número que a clínica já tem, conectado como no WhatsApp Web (servidor próprio da Sabrine Nutri
         {info ? `, ${info.evolution === 'online' ? 'no ar' : info.evolution === 'fora_do_ar' ? 'FORA DO AR' : 'não instalado'}` : ''}).
         API oficial: número cadastrado na Meta, sem risco de bloqueio, mas fora de 24 h só com modelo aprovado.
-      </p>
+      </p>}
       {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
 
-      {meta && (
+      {meta && !r && (
         <form className="cx-card crm-wa-meta" onSubmit={salvarMeta}>
           <h3>{meta.canal_id ? 'Editar API oficial' : 'Conectar API oficial (Meta)'}</h3>
           <p>No Gerenciador de Negócios da Sabrine: crie um app (tipo Empresa) com o produto WhatsApp, um usuário do sistema com acesso ao app e ao WhatsApp, e gere um token permanente com <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>.</p>
@@ -128,7 +134,7 @@ export const CrmWhatsAppConfig = () => {
       )}
 
       {canais.length === 0 ? (
-        <p className="cx-vazio">Nenhum número conectado ainda.</p>
+        <p className="cx-vazio">Nenhum número conectado ainda.{r ? ' Peça à administração para conectar.' : ''}</p>
       ) : (
         <ul className="crm-wa-canais">
           {canais.map((c) => (
@@ -149,7 +155,7 @@ export const CrmWhatsAppConfig = () => {
               )}
               {c.ultimo_erro && <p className="cx-erro">{c.ultimo_erro}</p>}
 
-              {c.tipo === 'meta' && info && (
+              {c.tipo === 'meta' && info && !r && (
                 <div className="crm-wa-webhook">
                   <p className="cx-dica-esq">No app da Meta › WhatsApp › Configuração › Webhook: cole os dois valores e assine o campo <b>messages</b>.</p>
                   <Copiar rot="URL de retorno" valor={info.webhook_meta} />
@@ -157,23 +163,23 @@ export const CrmWhatsAppConfig = () => {
                 </div>
               )}
 
-              <div className="crm-wa-opcoes">
+              {!r && <div className="crm-wa-opcoes">
                 <label className="crm-check"><input type="checkbox" checked={c.padrao} disabled={c.padrao} onChange={() => void ajustar(c, { padrao: true })} /> Padrão para conversas novas</label>
                 <label className="crm-check"><input type="checkbox" checked={c.criar_contato} onChange={(e) => void ajustar(c, { criar_contato: e.target.checked })} /> Número novo vira contato no funil</label>
-              </div>
+              </div>}
 
               <div className="crm-wa-botoes">
                 {c.tipo === 'evolution' && c.status !== 'conectado' && (
                   <button type="button" className="cx-btn cheio" disabled={!!ocupado} onClick={() => void acao('qr', c)}>{c.status === 'aguardando_qr' ? 'Novo QR code' : 'Conectar (QR code)'}</button>
                 )}
                 <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={() => void acao('atualizar', c, {}, 'Status atualizado.')}>Conferir status</button>
-                {c.tipo === 'meta' && (
+                {c.tipo === 'meta' && !r && (
                   <button type="button" className="cx-btn vazado" onClick={() => setMeta({ canal_id: c.id, nome: c.nome, app_id: c.meta_app_id ?? '', waba_id: c.meta_waba_id ?? '', phone_number_id: c.meta_phone_number_id ?? '', app_secret: '', token: '' })}>Editar dados</button>
                 )}
-                {c.tipo === 'evolution' && c.status === 'conectado' && (
+                {c.tipo === 'evolution' && c.status === 'conectado' && !r && (
                   <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={() => { if (window.confirm('Desconectar este WhatsApp do CRM?')) void acao('desconectar', c, {}, 'Desconectado.'); }}>Desconectar</button>
                 )}
-                <button type="button" className="cx-btn vazado crm-apagar" disabled={!!ocupado} onClick={() => void apagar(c)}>Apagar</button>
+                {!r && <button type="button" className="cx-btn vazado crm-apagar" disabled={!!ocupado} onClick={() => void apagar(c)}>Apagar</button>}
               </div>
             </li>
           ))}

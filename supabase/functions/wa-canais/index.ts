@@ -3,7 +3,7 @@ import {
   admin, corsHeaders, EVENTOS_EVOLUTION, evo, EVO_KEY, EVO_URL, GRAPH, json, quemChama, telefoneCanonico, URL_PUBLICA, urlWebhookEvolution,
 } from '../_shared/wa.ts'
 
-// Canais de WhatsApp (só admin, exceto "listar_info").
+// Canais de WhatsApp (só admin, exceto "info", leituras e a reconexão: "qr" e "atualizar").
 //  info              (CRM)   se a Evolution está instalada + URL pública do webhook da Meta
 //  criar_evolution   {nome}                 cria a instância na Evolution e devolve o QR
 //  qr                {canal_id}             gera um QR novo
@@ -58,7 +58,10 @@ serve(async (req) => {
       return json({ perfil, midias: midias?.data ?? [] })
     }
 
-    if (!eu.admin) return json({ error: 'Só a administração configura o WhatsApp.' }, 403)
+    // Atendente/nutricionista: só reconectar um número que já existe (gerar QR de novo e conferir o status).
+    // Criar, apagar, desconectar e mexer em chaves continua só para a administração.
+    const RECONEXAO = ['qr', 'atualizar']
+    if (!eu.admin && !RECONEXAO.includes(acao)) return json({ error: 'Só a administração configura o WhatsApp.' }, 403)
 
     const canalPorId = async () => {
       const { data } = await db.from('wa_canais').select('*').eq('id', String(body.canal_id ?? '')).maybeSingle()
