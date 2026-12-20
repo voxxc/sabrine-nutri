@@ -551,3 +551,103 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 /* ficha do contato · triagem */
 .cx-triagem-quem { gap: 5px; }
 .cx-triagem-quem .cx-ico { width: 13px; height: 13px; }
+
+/* ---------------------------------------------------------------- Configurações › Equipe
+   Modelo da tela "Usuários e Equipes" do CRM Solvenza (hero, métricas, tabela + painel),
+   com tons da Sabrine (sálvia, oliva, cobre). Segue o tema ativo via variáveis. */
+.eq { display: grid; gap: 18px; }
+.eq-ico { width: 16px; height: 16px; flex-shrink: 0; }
+.eq-tom-0 { --eq-c: oklch(0.55 0.07 130); }
+.eq-tom-1 { --eq-c: oklch(0.58 0.11 55); }
+.eq-tom-2 { --eq-c: oklch(0.52 0.08 165); }
+.eq-tom-3 { --eq-c: oklch(0.62 0.10 85); }
+.eq-tom-4 { --eq-c: oklch(0.52 0.06 100); }
+.eq-tom-5 { --eq-c: oklch(0.56 0.09 25); }
+
+.eq-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 26px 28px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 8px); background: var(--card); box-shadow: var(--sombra-card); }
+.eq-luz { position: absolute; border-radius: 50%; filter: blur(48px); pointer-events: none; }
+.eq-luz-1 { width: 210px; height: 210px; right: -40px; top: -70px; background: color-mix(in oklch, var(--primary) 22%, transparent); }
+.eq-luz-2 { width: 160px; height: 160px; right: 110px; top: -50px; background: color-mix(in oklch, oklch(0.62 0.11 55) 22%, transparent); }
+.eq-hero-texto, .eq-hero-lado { position: relative; min-width: 0; }
+.eq-hero-texto h2 { font-family: var(--serif); font-size: 34px; line-height: 1.1; font-weight: 600; }
+.eq-hero-texto .cx-sub { margin-top: 8px; max-width: 620px; }
+.eq-sobre { margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+.eq-hero-lado { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.eq-hero-lado .cx-btn { display: inline-flex; align-items: center; gap: 8px; }
+.eq-pilha { display: flex; }
+.eq-pilha .eq-av { box-shadow: 0 0 0 2px var(--card); }
+.eq-pilha .eq-av + .eq-av { margin-left: -10px; }
+.eq-hero-num { display: grid; line-height: 1.25; }
+.eq-hero-num b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.eq-hero-num small { font-size: 12px; font-weight: 600; color: oklch(0.52 0.1 160); }
+
+.eq-av { display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: #fff; font-weight: 600; letter-spacing: .02em;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--eq-c) 75%, white), var(--eq-c)); }
+.eq-av-p { width: 28px; height: 28px; font-size: 10px; }
+.eq-av-m { width: 36px; height: 36px; font-size: 12px; }
+.eq-av-g { width: 64px; height: 64px; font-size: 20px; }
+
+.eq-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.eq-metrica { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); box-shadow: var(--sombra-card); }
+.eq-metrica-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+.eq-metrica-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--eq-c); background: color-mix(in oklch, var(--eq-c) 15%, transparent); }
+.eq-metrica-ico svg { width: 18px; height: 18px; }
+.eq-metrica > b { font-size: 30px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.eq-grade { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.eq-cartao { border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); color: var(--card-foreground, var(--foreground)); box-shadow: var(--sombra-card); min-width: 0; }
+.eq-cartao-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--border); }
+.eq-cartao-cab b { font-size: 14px; }
+.eq-cartao-cab b span { font-weight: 400; color: var(--muted-foreground); }
+.eq-busca { position: relative; width: 100%; max-width: 220px; }
+.eq-busca .eq-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted-foreground); }
+.eq-busca .cx-input { height: 36px; padding-left: 32px; }
+.eq-rolagem { overflow-x: auto; }
+.eq-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.eq-tabela th { padding: 12px 16px; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted-foreground); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.eq-tabela td { padding: 10px 16px; border-bottom: 1px solid color-mix(in oklch, var(--border) 60%, transparent); vertical-align: middle; }
+.eq-tabela tbody tr { cursor: pointer; transition: background-color .15s; }
+.eq-tabela tbody tr:hover { background: color-mix(in oklch, var(--muted) 50%, transparent); }
+.eq-tabela tbody tr.sel { background: color-mix(in oklch, var(--primary) 7%, transparent); }
+.eq-tabela tbody tr:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: -2px; }
+.eq-pessoa { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.eq-pessoa div { display: grid; min-width: 0; }
+.eq-pessoa b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-pessoa b small, .eq-detalhe-topo b small { font-weight: 400; color: var(--muted-foreground); }
+.eq-pessoa > div > small { font-size: 12px; color: var(--muted-foreground); }
+.eq-suave { color: var(--muted-foreground); }
+.eq-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eq-vazio { padding: 40px 16px; text-align: center; font-size: 14px; color: var(--muted-foreground); }
+.eq-cartao-rod { padding: 12px 16px; font-size: 12px; color: var(--muted-foreground); }
+
+.eq-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--eq-b); background: color-mix(in oklch, var(--eq-b) 14%, transparent); }
+.eq-badge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.eq-papel-admin { --eq-b: var(--primary); }
+.eq-papel-profissional { --eq-b: oklch(0.5 0.09 160); }
+.eq-papel-atendente { --eq-b: oklch(0.55 0.11 55); }
+.eq-papel-equipe, .eq-papel-familia { --eq-b: var(--muted-foreground); }
+.eq-ativo { --eq-b: oklch(0.52 0.12 155); }
+.eq-bloq { --eq-b: var(--destructive); }
+
+.eq-detalhe { position: sticky; top: 16px; padding: 20px; display: grid; gap: 10px; }
+.eq-detalhe hr { border: 0; height: 1px; background: var(--border); margin: 6px 0; }
+.eq-detalhe-topo { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.eq-detalhe-topo b { font-size: 16px; font-weight: 600; }
+.eq-atalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.eq-atalhos button { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: color-mix(in oklch, var(--muted) 40%, transparent); color: var(--foreground); font: inherit; font-size: 12px; cursor: pointer; }
+.eq-atalhos button:not(:disabled):hover { background: var(--muted); }
+.eq-atalhos button:disabled { opacity: .5; cursor: default; }
+.eq-atalhos svg, .eq-info svg { width: 16px; height: 16px; color: var(--muted-foreground); }
+.eq-rotulo { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted-foreground); }
+.eq-info { display: flex; align-items: center; gap: 10px; font-size: 14px; min-width: 0; }
+.eq-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 14px; }
+.eq-linha > span:first-child { color: var(--muted-foreground); }
+.eq-linha-col { display: grid; justify-content: stretch; gap: 4px; }
+.eq-linha-col small { font-size: 13px; color: var(--foreground); }
+
+@media (max-width: 1100px) { .eq-grade { grid-template-columns: 1fr; } .eq-detalhe { position: static; } }
+@media (max-width: 760px) { .eq-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eq-hero { padding: 20px; } .eq-hero-texto h2 { font-size: 28px; } }

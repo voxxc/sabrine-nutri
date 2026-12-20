@@ -8,6 +8,7 @@ import { CrmSecao } from './CrmConfigLayout';
 import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
 import { CrmMetaLeadsConfig } from './CrmMetaLeadsConfig';
 import { chamarFuncao, crm, dataHora } from './crmClient';
+import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Stethoscope, UserPlus, Users } from 'lucide-react';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p> : null);
@@ -190,8 +191,29 @@ export const CrmConfigIntegracoes = () => (
 );
 
 // ------------------------------------------------------------------ Equipe
+// Visual no modelo da tela "Usuários e Equipes" do CRM Solvenza (hero, métricas, tabela + painel
+// de detalhes), nas cores da Sabrine. Sem "equipes"/permissões por grupo: aqui o papel já define o acesso.
 type Pessoa = { user_id: string; nome: string; email: string | null; papel: string; status: string; created_at: string };
 const PAPEL: Record<string, string> = { admin: 'Administração', profissional: 'Nutricionista', atendente: 'Atendente', equipe: 'Equipe de conteúdo', familia: 'Família' };
+const PAPEL_ACESSO: Record<string, string> = {
+  admin: 'Tudo: CRM, NeuroPaladar, Gestão e Configurações.',
+  profissional: 'CRM, NeuroPaladar (parte clínica) e Gestão.',
+  atendente: 'Só o CRM e a Agenda da Gestão. Sem parte clínica e sem Configurações.',
+};
+const EQ_TONS = 6;
+const eqHash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % EQ_TONS; };
+const eqIniciais = (nome: string, email: string | null) => {
+  const p = (nome || email || '?').trim().split(/\s+/);
+  return ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? '')).toUpperCase() || '?';
+};
+const EqAvatar = ({ p, tam = 'm' }: { p: Pessoa; tam?: 'p' | 'm' | 'g' }) => (
+  <span className={`eq-av eq-av-${tam} eq-tom-${eqHash(p.user_id)}`} aria-hidden="true">{eqIniciais(p.nome, p.email)}</span>
+);
+const EqPapel = ({ papel }: { papel: string }) => <span className={`eq-badge eq-papel-${papel}`}>{PAPEL[papel] ?? papel}</span>;
+const EqSituacao = ({ status }: { status: string }) => (
+  <span className={`eq-badge ${status === 'ativo' ? 'eq-ativo' : 'eq-bloq'}`}><i />{status === 'ativo' ? 'Ativo' : 'Bloqueado'}</span>
+);
+const dataBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
 export const CrmConfigEquipe = () => {
   const { user } = useNpAuth();
@@ -199,6 +221,8 @@ export const CrmConfigEquipe = () => {
   const [form, setForm] = useState<{ nome: string; email: string; senha: string; papel: string } | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [selId, setSelId] = useState<string | null>(null);
   const carregar = useCallback(async () => {
     const { data } = await crm.from('np_perfis').select('user_id, nome, email, papel, status, created_at').in('papel', ['admin', 'profissional', 'atendente']).order('nome');
     setPessoas((data ?? []) as Pessoa[]);
@@ -217,11 +241,57 @@ export const CrmConfigEquipe = () => {
     if (!form) return;
     if (await contas({ action: 'criar_conta', ...form }, `Conta de ${form.nome} criada. Passe o e-mail e a senha para a pessoa.`)) setForm(null);
   };
+  const trocarSenha = (p: Pessoa) => {
+    const senha = window.prompt(`Nova senha para ${p.nome} (8+ caracteres):`);
+    if (senha) void contas({ action: 'redefinir_senha', user_id: p.user_id, senha }, 'Senha trocada.');
+  };
+  const alternar = (p: Pessoa) => void contas(
+    { action: 'status', user_id: p.user_id, status: p.status === 'ativo' ? 'bloqueado' : 'ativo' },
+    p.status === 'ativo' ? 'Acesso bloqueado.' : 'Acesso liberado.',
+  );
+  const novaPessoa = () => setForm({ nome: '', email: '', senha: '', papel: 'profissional' });
+
+  const todos = pessoas ?? [];
+  const q = busca.trim().toLowerCase();
+  const visiveis = q ? todos.filter((p) => `${p.nome} ${p.email ?? ''} ${PAPEL[p.papel] ?? ''}`.toLowerCase().includes(q)) : todos;
+  const sel = todos.find((p) => p.user_id === selId) ?? todos[0] ?? null;
+  const conta = (papel: string) => todos.filter((p) => p.papel === papel).length;
+  const ativos = todos.filter((p) => p.status === 'ativo').length;
+  const metricas = [
+    { rot: 'Total na equipe', valor: todos.length, Icone: Users, tom: 0 },
+    { rot: 'Administração', valor: conta('admin'), Icone: ShieldCheck, tom: 1 },
+    { rot: 'Nutricionistas', valor: conta('profissional'), Icone: Stethoscope, tom: 2 },
+    { rot: 'Atendentes', valor: conta('atendente'), Icone: Headset, tom: 3 },
+  ];
 
   return (
-    <>
-      <CrmSecao titulo="Equipe" sub="Quem entra no CRM: administração, nutricionistas e atendentes. Atendente usa só o CRM, sem a parte clínica. As famílias usam só o NeuroPaladar."
-        acoes={<button type="button" className="cx-btn cheio" onClick={() => setForm({ nome: '', email: '', senha: '', papel: 'profissional' })}>Nova pessoa</button>} />
+    <div className="eq">
+      <section className="eq-hero">
+        <span className="eq-luz eq-luz-1" aria-hidden="true" /><span className="eq-luz eq-luz-2" aria-hidden="true" />
+        <div className="eq-hero-texto">
+          <p className="eq-sobre">Pessoas</p>
+          <h2>Equipe</h2>
+          <p className="cx-sub">Quem entra no CRM: administração, nutricionistas e atendentes. Atendente usa só o CRM, sem a parte clínica. As famílias usam só o NeuroPaladar.</p>
+        </div>
+        <div className="eq-hero-lado">
+          <div className="eq-pilha" aria-hidden="true">{todos.slice(0, 5).map((p) => <EqAvatar key={p.user_id} p={p} />)}</div>
+          <div className="eq-hero-num">
+            <b>{todos.length} {todos.length === 1 ? 'pessoa' : 'pessoas'}</b>
+            <small>{ativos} {ativos === 1 ? 'ativa' : 'ativas'}</small>
+          </div>
+          <button type="button" className="cx-btn cheio" onClick={novaPessoa}><UserPlus className="eq-ico" /> Adicionar pessoa</button>
+        </div>
+      </section>
+
+      <div className="eq-metricas">
+        {metricas.map(({ rot, valor, Icone, tom }) => (
+          <div key={rot} className="eq-metrica">
+            <div className="eq-metrica-cab"><span>{rot}</span><span className={`eq-metrica-ico eq-tom-${tom}`}><Icone /></span></div>
+            <b>{valor}</b>
+          </div>
+        ))}
+      </div>
+
       <Aviso msg={msg} />
       {form && (
         <form className="cx-card cx-form crm-form-equipe" onSubmit={criar}>
@@ -242,33 +312,66 @@ export const CrmConfigEquipe = () => {
           </div>
         </form>
       )}
-      <div className="cx-card crm-tabela-wrap">
-        <table className="cx-tabela">
-          <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th /></tr></thead>
-          <tbody>
-            {(pessoas ?? []).map((p) => (
-              <tr key={p.user_id}>
-                <td className="nome">{p.nome}{p.user_id === user?.id && <small> (você)</small>}</td>
-                <td>{p.email ?? '—'}</td>
-                <td>{PAPEL[p.papel] ?? p.papel}</td>
-                <td><span className={`cx-tag ${p.status === 'ativo' ? 'boa' : 'atencao'}`}>{p.status === 'ativo' ? 'Ativo' : 'Bloqueado'}</span></td>
-                <td className="cx-acoes-linha">
-                  <button type="button" className="crm-link" disabled={ocupado} onClick={() => {
-                    const senha = window.prompt(`Nova senha para ${p.nome} (8+ caracteres):`);
-                    if (senha) void contas({ action: 'redefinir_senha', user_id: p.user_id, senha }, 'Senha trocada.');
-                  }}>Trocar senha</button>
-                  {p.user_id !== user?.id && (
-                    <button type="button" className="crm-link" disabled={ocupado} onClick={() => void contas({ action: 'status', user_id: p.user_id, status: p.status === 'ativo' ? 'bloqueado' : 'ativo' }, p.status === 'ativo' ? 'Acesso bloqueado.' : 'Acesso liberado.')}>
-                      {p.status === 'ativo' ? 'Bloquear' : 'Liberar'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <div className="eq-grade">
+        <section className="eq-cartao">
+          <div className="eq-cartao-cab">
+            <b>Pessoas <span>({visiveis.length})</span></b>
+            <label className="eq-busca"><Search className="eq-ico" /><input className="cx-input" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar pessoa" /></label>
+          </div>
+          <div className="eq-rolagem">
+            <table className="eq-tabela">
+              <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th>Cadastro</th></tr></thead>
+              <tbody>
+                {visiveis.map((p) => (
+                  <tr key={p.user_id} className={sel?.user_id === p.user_id ? 'sel' : ''} onClick={() => setSelId(p.user_id)}
+                    tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelId(p.user_id); } }}>
+                    <td>
+                      <div className="eq-pessoa">
+                        <EqAvatar p={p} />
+                        <div><b>{p.nome}{p.user_id === user?.id && <small> (você)</small>}</b><small>{PAPEL[p.papel] ?? p.papel}</small></div>
+                      </div>
+                    </td>
+                    <td className="eq-suave">{p.email ?? '—'}</td>
+                    <td><EqPapel papel={p.papel} /></td>
+                    <td><EqSituacao status={p.status} /></td>
+                    <td className="eq-suave eq-num">{dataBr(p.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {pessoas && visiveis.length === 0 && <p className="eq-vazio">Nenhuma pessoa encontrada.</p>}
+            {!pessoas && <p className="eq-vazio">Carregando…</p>}
+          </div>
+          <div className="eq-cartao-rod">Mostrando {visiveis.length} de {todos.length} {todos.length === 1 ? 'pessoa' : 'pessoas'}</div>
+        </section>
+
+        <aside className="eq-cartao eq-detalhe">
+          {sel ? (
+            <>
+              <div className="eq-detalhe-topo">
+                <EqAvatar p={sel} tam="g" />
+                <b>{sel.nome}{sel.user_id === user?.id && <small> (você)</small>}</b>
+                <EqPapel papel={sel.papel} />
+              </div>
+              <div className="eq-atalhos">
+                <button type="button" disabled={ocupado} onClick={() => trocarSenha(sel)}><KeyRound /> Trocar senha</button>
+                {sel.user_id !== user?.id
+                  ? <button type="button" disabled={ocupado} onClick={() => alternar(sel)}>{sel.status === 'ativo' ? <><Lock /> Bloquear</> : <><LockOpen /> Liberar</>}</button>
+                  : <button type="button" disabled title="Você não pode bloquear a própria conta"><Lock /> Bloquear</button>}
+              </div>
+              <hr />
+              <p className="eq-rotulo">Informações</p>
+              <div className="eq-info"><Mail /><span>{sel.email ?? '—'}</span></div>
+              <div className="eq-info"><CalendarDays /><span>Na equipe desde {dataBr(sel.created_at)}</span></div>
+              <hr />
+              <div className="eq-linha"><span>Situação</span><EqSituacao status={sel.status} /></div>
+              <div className="eq-linha eq-linha-col"><span>O que acessa</span><small>{PAPEL_ACESSO[sel.papel] ?? '—'}</small></div>
+            </>
+          ) : <p className="eq-vazio">Selecione uma pessoa.</p>}
+        </aside>
       </div>
-    </>
+    </div>
   );
 };
 
