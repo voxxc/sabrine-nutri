@@ -6,7 +6,7 @@ import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BadgeCheck, BarChart3, Bell, BookOpen, CalendarDays, ChevronRight, Columns3, Contact, Info, Instagram, LayoutDashboard,
-  LogOut, Megaphone, Menu, MessageCircle, Settings, Smartphone,
+  LogOut, Megaphone, Menu, MessageCircle, Settings, Smartphone, FlaskConical,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { PAPEL_ROTULO } from '@/terapia/npClient';
@@ -34,7 +34,7 @@ const ROTULOS: [RegExp, string][] = [
   [/^\/crm\/?$/, 'Dashboard'], [/^\/crm\/pipelines/, 'Pipelines'], [/^\/crm\/contatos\/./, 'Ficha do contato'],
   [/^\/crm\/contatos/, 'Contatos'], [/^\/crm\/conversas/, 'Conversas'], [/^\/crm\/whatsapp-meta/, 'WhatsApp Meta'],
   [/^\/crm\/instagram/, 'Instagram Chat'], [/^\/crm\/meta-ads/, 'Meta Ads'], [/^\/crm\/google-ads/, 'Google Ads'],
-  [/^\/crm\/tarefas/, 'Tarefas'], [/^\/crm\/whatsapp$/, 'Conexão do WhatsApp'], [/^\/crm\/config/, 'Configurações'], [/^\/crm\/perfil/, 'Meu perfil'],
+  [/^\/crm\/tarefas/, 'Tarefas'], [/^\/crm\/whatsapp$/, 'Conexão do WhatsApp'], [/^\/crm\/simulador-ia/, 'Simulador da IA'], [/^\/crm\/config/, 'Configurações'], [/^\/crm\/perfil/, 'Meu perfil'],
 ];
 
 const iniciais = (nome: string) =>
@@ -195,6 +195,7 @@ const CrmShell = () => {
         ]),
     // quem não é admin não entra em Configurações: aqui só reconecta o WhatsApp quando ele cai
     ...(ehAdmin ? [] : [{ titulo: 'Conexão do WhatsApp', url: '/crm/whatsapp', icone: Smartphone }]),
+    { titulo: 'Simulador da IA', url: '/crm/simulador-ia', icone: FlaskConical },
     {
       titulo: 'WhatsApp Meta', icone: BadgeCheck, filhos: [
         { titulo: 'Conversas', url: '/crm/whatsapp-meta', icone: MessageCircle, fim: true },

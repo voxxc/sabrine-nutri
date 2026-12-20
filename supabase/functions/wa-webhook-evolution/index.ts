@@ -1,3 +1,4 @@
+import { atenderComIa } from '../_shared/ia.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { admin, conversaDo, deBase64, gravarMensagem, iguais, salvarMidia, segredoWebhookEvolution, telefoneCanonico } from '../_shared/wa.ts'
 
@@ -117,12 +118,16 @@ serve(async (req) => {
           catch (e) { console.error('mídia', (e as Error).message) }
         }
         const ts = Number(d.messageTimestamp ?? 0)
-        await gravarMensagem(db, canal.id, conversa, {
+        const g = await gravarMensagem(db, canal.id, conversa, {
           direcao: saida ? 'saida' : 'entrada',
           tipo, texto, midia_path, midia_mime: mime ?? null, midia_nome: nome ?? null,
           externo_id: d.key?.id ?? null,
           quando: ts ? new Date(ts * 1000) : null,
         })
+        // Atendimento IA: só mensagem nova de texto da família, conversa 1:1, número conectado
+        if (!saida && !g.repetida && tipo === 'texto' && texto?.trim()) {
+          try { await atenderComIa(db, canal, conversa.id) } catch (e) { console.error('ia', (e as Error).message) }
+        }
       }
       return ok()
     }

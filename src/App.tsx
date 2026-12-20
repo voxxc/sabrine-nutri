@@ -58,6 +58,7 @@ const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
 const CrmWhatsAppConexao = pagina(() => import('@/crm/CrmWhatsAppConfig').then((m) => ({ default: () => <m.CrmWhatsAppConfig somenteReconectar /> })));
+const CrmSimuladorIa = pagina(() => import('@/crm/CrmSimuladorIa').then((m) => ({ default: m.CrmSimuladorIa })));
 const CrmConfigLayout = pagina(() => import('@/crm/CrmConfigLayout'));
 const CrmConfigKanban = pagina(() => import('@/crm/CrmConfigKanban'));
 const aba = (nome: 'CrmConfigIA' | 'CrmConfigUso' | 'CrmConfigIntegracoes' | 'CrmConfigEquipe' | 'CrmConfigEmail' | 'CrmConfigSeguranca') =>
@@ -141,6 +142,7 @@ export default function App() {
               <Route path="contatos/:id" element={<CrmContato />} />
               <Route path="tarefas" element={<CrmTarefas />} />
               <Route path="whatsapp" element={<CrmWhatsAppConexao />} />
+              <Route path="simulador-ia" element={<CrmSimuladorIa />} />
               <Route path="config" element={<CrmConfigLayout />}>
                 <Route index element={<Navigate to="ia" replace />} />
                 <Route path="ia" element={<CrmConfigIA />} />

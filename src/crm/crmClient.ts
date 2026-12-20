@@ -240,6 +240,17 @@ export type WaConversa = {
   ultima_entrada_em: string | null;
   nao_lidas: number;
   arquivada: boolean;
+  created_at?: string;
+  /** atendimento (modelo Solvenza) */
+  responsavel_id?: string | null;
+  situacao?: 'aberta' | 'resolvida';
+  modo?: 'humano' | 'ia';
+  transferida_em?: string | null;
+  transferida_por?: string | null;
+  fixada_em?: string | null;
+  favorita?: boolean;
+  silenciada_ate?: string | null;
+  etiquetas?: string[];
   contato?: { id: string; nome: string; crianca_nome: string | null } | null;
 };
 export type WaMensagem = {
@@ -256,6 +267,7 @@ export type WaMensagem = {
   enviado_por: string | null;
   criado_em_whatsapp: string | null;
   created_at: string;
+  origem?: 'crm' | 'celular' | 'ia' | null;
 };
 export const STATUS_CANAL: Record<WaCanal['status'], string> = {
   desconectado: 'Desconectado', aguardando_qr: 'Aguardando leitura do QR', conectado: 'Conectado', erro: 'Com erro',

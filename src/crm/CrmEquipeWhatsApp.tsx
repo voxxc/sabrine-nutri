@@ -9,9 +9,10 @@ import { Link2, MessageCircle, Plus, RefreshCw, Smartphone } from 'lucide-react'
 import { CrmJanela } from './CrmUi';
 import { chamarFuncao, crm, STATUS_CANAL, telefoneBonito, type WaCanal } from './crmClient';
 import { nomeNumero, rotuloCaixa, type WaCanalPessoa } from './waPessoa';
+import { CrmWhatsAppIa } from './CrmWhatsAppIa';
 
 type Pessoa = { user_id: string; nome: string; email: string | null; papel: string; status: string };
-type Aba = 'numeros' | 'meta' | 'config';
+type Aba = 'numeros' | 'meta' | 'ia' | 'config';
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 type Outro = WaCanal & { dono_id: string | null };
 
@@ -156,7 +157,7 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
   return (
     <CrmJanela titulo={`WhatsApp — ${pessoa.nome}`} aoFechar={aoFechar} classe="eqw">
       <div className="eqw-abas" role="tablist">
-        {([['numeros', 'Números'], ['meta', 'Meta (oficial)'], ['config', 'Config.']] as [Aba, string][]).map(([v, r]) => (
+        {([['numeros', 'Números'], ['meta', 'Meta (oficial)'], ['ia', 'IA'], ['config', 'Config.']] as [Aba, string][]).map(([v, r]) => (
           <button key={v} type="button" role="tab" aria-selected={aba === v} className={aba === v ? 'ativo' : ''} onClick={() => { setAba(v); setMsg(null); }}>{r}</button>
         ))}
       </div>
@@ -255,6 +256,8 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
             </>
           )}
         </div>
+      ) : aba === 'ia' ? (
+        <CrmWhatsAppIa canais={canais} />
       ) : aba === 'meta' ? (
         <div className="eqw-corpo">
           <p className="eqw-dica">Atribua a {primeiroNome(pessoa.nome)} um número da API oficial (Meta). As conversas desse número entram <b>na caixa dela</b> e os contatos novos chegam com ela como responsável.</p>

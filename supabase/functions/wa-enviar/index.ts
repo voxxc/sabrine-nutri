@@ -96,12 +96,14 @@ serve(async (req) => {
 
     const { data: conv } = await db.from('wa_conversas').select('id, nao_lidas').eq('id', conversa.id).single()
     const r = await gravarMensagem(db, canal.id, conv, {
-      direcao: 'saida', tipo: 'texto', texto: envio, externo_id: externo, enviado_por: eu.id, status: 'enviada',
+      direcao: 'saida', tipo: 'texto', texto: envio, externo_id: externo, enviado_por: eu.id, status: 'enviada', origem: 'crm',
     })
     // o aviso da Evolution pode chegar antes: aí a mensagem já existe, só falta dizer quem mandou
-    if (r.repetida && r.id) await db.from('wa_mensagens').update({ enviado_por: eu.id }).eq('id', r.id)
-    // quem respondeu leu a conversa
-    await db.from('wa_conversas').update({ nao_lidas: 0 }).eq('id', conversa.id)
+    if (r.repetida && r.id) await db.from('wa_mensagens').update({ enviado_por: eu.id, origem: 'crm' }).eq('id', r.id)
+    // quem respondeu leu a conversa; sem responsável (Entrada) = assume; transferida = sai de "Transferidos"
+    const patch: Record<string, unknown> = { nao_lidas: 0, transferida_em: null, situacao: 'aberta' }
+    if (!conversa.responsavel_id) patch.responsavel_id = eu.id
+    await db.from('wa_conversas').update(patch).eq('id', conversa.id)
     return json({ ok: true, conversa_id: conversa.id, mensagem_id: r.id })
   } catch (e) {
     console.error('wa-enviar', e)

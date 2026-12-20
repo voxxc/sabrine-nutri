@@ -124,8 +124,15 @@ export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: str
   }
   let contato = ig ? null : await acharContato(db, k)
   if (!contato && podeCriarContato && canal.criar_contato) contato = await criarContato(db, ig ? null : tel, nome ?? (usuario ? `@${usuario}` : null), ig ? 'instagram' : 'whatsapp', canal.dono_id ?? null)
+  // Responsável (modelo Solvenza): número compartilhado ou sem titular = sem responsável (aba Entrada);
+  // número de uma pessoa só = a titular.
+  let responsavel: string | null = canal.dono_id ?? null
+  if (responsavel) {
+    const { count } = await db.from('wa_canal_pessoas').select('user_id', { count: 'exact', head: true }).eq('canal_id', canal.id).eq('vinculado', true)
+    if ((count ?? 0) > 0) responsavel = null
+  }
   const { data: nova, error } = await db.from('wa_conversas')
-    .insert({ canal_id: canal.id, telefone: tel, nome, usuario: usuario ?? null, contato_id: contato })
+    .insert({ canal_id: canal.id, telefone: tel, nome, usuario: usuario ?? null, contato_id: contato, responsavel_id: responsavel })
     .select('*').single()
   if (error) {
     // corrida: outra requisição criou no mesmo instante
@@ -178,6 +185,8 @@ export type NovaMensagem = {
   enviado_por?: string | null
   quando?: Date | null
   notificacao?: boolean
+  /** quem mandou a de saída: CRM (pessoa da equipe), celular (direto no aparelho) ou IA */
+  origem?: 'crm' | 'celular' | 'ia' | null
 }
 
 /** Grava a mensagem (ignora repetida pelo id do WhatsApp) e atualiza o resumo da conversa. */
@@ -201,6 +210,7 @@ export async function gravarMensagem(db: SupabaseClient, canalId: string, conver
     enviado_por: m.enviado_por ?? null,
     criado_em_whatsapp: quando.toISOString(),
     notificacao: m.notificacao ?? false,
+    origem: m.direcao === 'saida' ? (m.origem ?? (m.enviado_por ? 'crm' : 'celular')) : null,
   }).select('id').single()
   if (error) {
     if (error.code === '23505') return { id: null, repetida: true }
@@ -212,6 +222,7 @@ export async function gravarMensagem(db: SupabaseClient, canalId: string, conver
     if (m.direcao === 'entrada') {
       patch.ultima_entrada_em = quando.toISOString()
       patch.nao_lidas = (conversa.nao_lidas ?? 0) + 1
+      patch.situacao = 'aberta' // família escreveu de novo: a conversa resolvida volta para as abertas
     }
     await db.from('wa_conversas').update(patch).eq('id', conversa.id)
   }
