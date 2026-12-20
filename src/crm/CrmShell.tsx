@@ -193,6 +193,8 @@ const CrmShell = () => {
           ...(ehAdmin ? [{ titulo: 'Conversas — Todas', url: '/crm/conversas', icone: MessageCircle, badge: naoLidas, fim: true }] : []),
           ...caixas.map((c) => ({ titulo: c.rotulo, url: `/crm/conversas/n/${c.id}`, icone: MessageCircle, badge: naoLidasCaixa[c.id] ?? 0 })),
         ]),
+    // como "Reuniões" no CRM Solvenza: aqui é a Agenda de consultas da clínica (Gestão)
+    { titulo: 'Agenda', url: '/gestao', icone: CalendarDays },
     // quem não é admin não entra em Configurações: aqui só reconecta o WhatsApp quando ele cai
     ...(ehAdmin ? [] : [{ titulo: 'Conexão do WhatsApp', url: '/crm/whatsapp', icone: Smartphone }]),
     { titulo: 'Simulador da IA', url: '/crm/simulador-ia', icone: FlaskConical },
@@ -232,7 +234,8 @@ const CrmShell = () => {
             <Grupo rotulo="Geral" itens={geral} />
             {ehAdmin && <Grupo rotulo="Admin" itens={adminItens} />}
             <p className="cx-nav-secao">Outros sistemas</p>
-            <Link to="/gestao" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>{ehAtendente ? 'Agenda' : 'Gestão'}</span></Link>
+            {/* a Agenda já está no Geral; a atendente (recepção) só usa a Agenda da Gestão */}
+            {!ehAtendente && <Link to="/gestao/pacientes" className="cx-nav-item"><CalendarDays className="cx-ico" /><span>Gestão</span></Link>}
             {/* atendente (recepção) não vê a parte clínica */}
             {!ehAtendente && <Link to="/app" className="cx-nav-item"><BookOpen className="cx-ico" /><span>NeuroPaladar</span></Link>}
           </nav>

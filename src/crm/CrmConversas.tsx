@@ -1,15 +1,16 @@
-// CRM · Conversas (WhatsApp por QR code, API oficial da Meta e Instagram) no modelo do inbox do CRM Solvenza,
-// visual "WhatsApp Web": lista | conversa | dados da conversa.
-//  * abas: Entrada (sem responsável), Tudo, Não lidas, Favoritas, Transferidos, Resolvidas; Minhas | Todas; Arquivadas
-//  * clique direito na conversa: arquivar, fixar (até 3), silenciar, favoritar, marcar lida/não lida
-//  * responder ou "Assumir" tira da Entrada; transferir para alguém da equipe (com histórico); resolver/reabrir
-//  * Agente IA por conversa (modo IA/humano); autoria das mensagens (Nome · CRM / Celular / IA)
+// CRM · Conversas (WhatsApp por QR code, API oficial da Meta e Instagram), no visual PADRÃO do inbox do CRM Solvenza,
+// adaptado à clínica: lista | conversa | controle da conversa (fixo em telas largas, gaveta nas menores).
+//  * Entrada (sem responsável) / Abertas / Transferidos / Resolvidas; Minhas | Todas; filtro de agente (administração)
+//  * responder ou "Assumir" tira da Entrada; transferir (com histórico); resolver/reabrir; etiquetas
+//  * Agente IA por conversa; autoria das mensagens (IA / Nome · CRM / Celular)
+//  * painel: ficha, Agenda (consultas do contato), registros, notas e tarefas do contato
 // Sem tempo real no servidor: a lista se atualiza a cada 8 s e a conversa aberta a cada 4 s.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ME, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle, Archive, ArrowDown, ArrowLeft, BellOff, Bot, Check, CheckCheck, Clock, EllipsisVertical, FlaskConical,
-  MessageCirclePlus, Moon, Pin, Search, SendHorizontal, Settings, Smile, Star, Sun, UserRound, X,
+  AlertCircle, ArrowDown, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, Clock, KeyRound,
+  ListTodo, Lock, MessageCircle, MessageCirclePlus, NotebookPen, PanelRight, Phone, Search, SendHorizontal, Smartphone,
+  Smile, Tag, UserCircle2, UserRound, X,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarMinhasCaixas } from './waPessoa';
@@ -20,18 +21,18 @@ import {
 
 const SELECT_CONV = '*, contato:crm_contatos(id, nome, crianca_nome)';
 const JANELA_MS = 24 * 60 * 60 * 1000;
-const SEMPRE = '2999-12-31T00:00:00Z';
 const EMOJIS = '😀 😃 😄 😁 😊 🙂 😉 😍 🥰 😘 😅 😂 🤗 🤔 😌 😴 😢 😭 😮 😱 🙏 👏 👍 👎 👌 ✌️ 🤞 💪 👋 🤝 ❤️ 💚 💛 💙 💜 🧡 ✨ 🌟 🎉 🎈 🍎 🍌 🍓 🥕 🥦 🍚 🥛 🧃 🍽️ ✅ ❌ ⚠️ 📅 ⏰ 📍 📞 💬 👶 👧 👦 👩 👨'.split(' ');
 
 type Filtro = 'whatsapp' | 'meta' | 'instagram';
 const TIPOS: Record<Filtro, string[]> = { whatsapp: ['evolution', 'meta'], meta: ['meta'], instagram: ['instagram'] };
-const TITULOS: Record<Filtro, string> = { whatsapp: 'Conversas', meta: 'WhatsApp Meta', instagram: 'Instagram Chat' };
+const TITULOS: Record<Filtro, string> = { whatsapp: 'Conversas', meta: 'WhatsApp Meta', instagram: 'Instagram' };
 const LINK_CONFIG: Record<Filtro, [string, string]> = {
   whatsapp: ['/crm/config/equipe', 'Configurações › Equipe › WhatsApp'],
   meta: ['/crm/whatsapp-meta/config', 'WhatsApp Meta › Configurações'],
   instagram: ['/crm/instagram/config', 'Instagram Chat › Configurações'],
 };
-type Aba = 'entrada' | 'tudo' | 'nao_lidas' | 'favoritas' | 'transferidos' | 'resolvidas';
+const PAPEL: Record<string, string> = { admin: 'administração', profissional: 'nutricionista', atendente: 'atendente' };
+type Aba = 'entrada' | 'abertas' | 'transferidos' | 'resolvidas';
 type Transf = { id: string; conversa_id: string; de_id: string | null; para_id: string | null; nome: string | null; created_at: string };
 
 // ------------------------------------------------------------------ utilidades
@@ -40,7 +41,7 @@ const horaLista = (iso: string | null | undefined) => {
   const d = new Date(iso); const hoje = new Date(); const ontem = new Date(); ontem.setDate(hoje.getDate() - 1);
   if (d.toDateString() === hoje.toDateString()) return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === ontem.toDateString()) return 'Ontem';
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 };
 const horaMsg = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const diaMsg = (iso: string) => {
@@ -49,9 +50,9 @@ const diaMsg = (iso: string) => {
   if (d.toDateString() === ontem.toDateString()) return 'Ontem';
   return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 };
-const iniciais = (nome: string) => nome.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
-const corDe = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 45% 45%)`; };
-const silenciada = (c: WaConversa) => !!c.silenciada_ate && new Date(c.silenciada_ate).getTime() > Date.now();
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const duasLetras = (s: string) => s.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
+const corDe = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 50% 42%)`; };
 const nomeConversa = (c: WaConversa) => c.contato?.nome ?? c.nome ?? telefoneBonito(c.telefone);
 const primeiro = (n: string) => n.split(' ')[0];
 
@@ -70,25 +71,30 @@ const formatar = (t: string): ReactNode[] => {
 };
 
 const Midia = ({ m, url }: { m: WaMensagem; url?: string }) => {
-  if (!m.midia_path) return m.tipo !== 'texto' && !m.texto ? <i className="wz-msg-tipo">[{m.tipo}]</i> : null;
-  if (!url) return <i className="wz-msg-tipo">carregando {m.tipo}…</i>;
-  if (m.tipo === 'imagem' || m.tipo === 'figurinha') return <a href={url} target="_blank" rel="noreferrer"><img className="wz-msg-img" src={url} alt="Imagem" loading="lazy" /></a>;
-  if (m.tipo === 'audio') return <audio className="wz-msg-audio" controls src={url} preload="none" />;
-  if (m.tipo === 'video') return <video className="wz-msg-img" controls src={url} preload="metadata" />;
-  return <a className="wz-msg-doc" href={url} target="_blank" rel="noreferrer">📄 {m.midia_nome ?? 'Abrir documento'}</a>;
+  if (!m.midia_path) return m.tipo !== 'texto' && !m.texto ? <i className="cv-msg-tipo">[{m.tipo}]</i> : null;
+  if (!url) return <i className="cv-msg-tipo">carregando {m.tipo}…</i>;
+  if (m.tipo === 'imagem' || m.tipo === 'figurinha') return <a href={url} target="_blank" rel="noreferrer"><img className="cv-msg-img" src={url} alt="Imagem" loading="lazy" /></a>;
+  if (m.tipo === 'audio') return <audio className="cv-msg-audio" controls src={url} preload="none" />;
+  if (m.tipo === 'video') return <video className="cv-msg-img" controls src={url} preload="metadata" />;
+  return <a className="cv-msg-doc" href={url} target="_blank" rel="noreferrer">📄 {m.midia_nome ?? 'Abrir documento'}</a>;
 };
 
 const Tique = ({ s }: { s: string }) => {
-  if (s === 'pendente') return <Clock className="wz-tique" aria-label="enviando" />;
-  if (s === 'erro') return <AlertCircle className="wz-tique erro" aria-label="não enviada" />;
-  if (s === 'lida') return <CheckCheck className="wz-tique lida" aria-label="lida" />;
-  if (s === 'entregue') return <CheckCheck className="wz-tique" aria-label="entregue" />;
-  return <Check className="wz-tique" aria-label="enviada" />;
+  if (s === 'pendente') return <Clock className="cv-tique" aria-label="enviando" />;
+  if (s === 'erro') return <AlertCircle className="cv-tique erro" aria-label="não enviada" />;
+  if (s === 'lida') return <CheckCheck className="cv-tique lida" aria-label="lida" />;
+  if (s === 'entregue') return <CheckCheck className="cv-tique" aria-label="entregue" />;
+  return <Check className="cv-tique" aria-label="enviada" />;
 };
 
-const Avatar = ({ nome, tam = 48 }: { nome: string; tam?: number }) => (
-  <span className="wz-ava" style={{ width: tam, height: tam, background: corDe(nome), fontSize: tam * 0.36 }} aria-hidden="true">{iniciais(nome)}</span>
+const Avatar = ({ nome, tam = 40 }: { nome: string; tam?: number }) => (
+  <span className="cv-ava" style={{ width: tam, height: tam, fontSize: Math.round(tam * 0.34) }} aria-hidden="true">{duasLetras(nome)}</span>
 );
+
+const CanalSelo = ({ tipo }: { tipo?: string }) => tipo === 'meta'
+  ? <em className="cv-selo azul">Oficial</em>
+  : tipo === 'instagram' ? <em className="cv-selo rosa">Instagram</em>
+  : <em className="cv-selo laranja">Não-oficial</em>;
 
 // ------------------------------------------------------------------ tela
 const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) => {
@@ -106,29 +112,34 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const [mensagens, setMensagens] = useState<WaMensagem[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [busca, setBusca] = useState('');
-  const [aba, setAba] = useState<Aba>('tudo');
+  const [aba, setAba] = useState<Aba>('abertas');
   const [escopo, setEscopo] = useState<'minhas' | 'todas'>(ehAdmin ? 'todas' : 'minhas');
-  const [verArquivadas, setVerArquivadas] = useState(false);
+  const [agente, setAgente] = useState<string>('todos');
   const [subTransf, setSubTransf] = useState<'ativos' | 'historico'>('ativos');
   const [historico, setHistorico] = useState<Transf[] | null>(null);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [novoContato, setNovoContato] = useState<CrmContato | null>(null);
-  const [painel, setPainel] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; c: WaConversa } | null>(null);
-  const [engrenagem, setEngrenagem] = useState(false);
+  const [gaveta, setGaveta] = useState(false);
   const [emojis, setEmojis] = useState(false);
   const [nova, setNova] = useState(false);
-  const [tema, setTema] = useState<'claro' | 'escuro'>(() => (localStorage.getItem('crm:wz-tema') === 'escuro' ? 'escuro' : 'claro'));
   const [novas, setNovas] = useState(0);
   const [longe, setLonge] = useState(false);
+  // painel fixo só quando a ÁREA da tela (não a janela) comporta as 3 colunas com folga; senão vira gaveta
+  const [largo, setLargo] = useState(false);
+  const observador = useRef<ResizeObserver | null>(null);
+  const medir = useCallback((el: HTMLDivElement | null) => {
+    observador.current?.disconnect();
+    if (!el) return;
+    observador.current = new ResizeObserver(([e]) => setLargo(e.contentRect.width >= 1180));
+    observador.current.observe(el);
+  }, []);
   const msgsRef = useRef<HTMLDivElement>(null);
   const pertoDoFim = useRef(true);
   const ultimaQtd = useRef(0);
   const campo = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => { localStorage.setItem('crm:wz-tema', tema); }, [tema]);
   useEffect(() => { void carregarPessoas().then(setPessoas); }, []);
   const nomePessoa = useCallback((id: string | null | undefined) => (id ? pessoas.find((p) => p.user_id === id)?.nome ?? 'Alguém da equipe' : ''), [pessoas]);
 
@@ -184,7 +195,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     return () => clearInterval(t);
   }, [abertaId, carregarMensagens]);
 
-  // vindo da ficha do contato (ou de "Nova conversa"): abre a conversa dele ou prepara uma nova
+  // vindo da ficha do contato (ou de "Nova"): abre a conversa dele ou prepara uma nova
   useEffect(() => {
     if (!contatoParam || conversas === null) return;
     const achou = conversas.find((c) => c.contato_id === contatoParam);
@@ -202,21 +213,18 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     if (primeira || pertoDoFim.current) el.scrollTop = el.scrollHeight;
     else if (chegaram > 0) setNovas((n) => n + chegaram);
   }, [mensagens]);
-
   useEffect(() => {
     const el = campo.current; if (!el) return;
-    el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 4 * 22 + 20)}px`;
+    el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 4 * 21 + 18)}px`;
   }, [texto]);
-
   useEffect(() => {
     if (aba !== 'transferidos' || subTransf !== 'historico') return;
     void crm.from('wa_transferencias').select('*').order('created_at', { ascending: false }).limit(200)
       .then(({ data }: { data: Transf[] | null }) => setHistorico(data ?? []));
   }, [aba, subTransf]);
-
   useEffect(() => {
-    const fechar = () => { setMenu(null); setEngrenagem(false); setEmojis(false); };
-    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { fechar(); setNova(false); } };
+    const fechar = () => setEmojis(false);
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setEmojis(false); setNova(false); setGaveta(false); } };
     window.addEventListener('click', fechar); window.addEventListener('keydown', esc);
     return () => { window.removeEventListener('click', fechar); window.removeEventListener('keydown', esc); };
   }, []);
@@ -228,46 +236,34 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const foraDaJanela = canalAberta?.tipo === 'meta'
     && (!aberta?.ultima_entrada_em || Date.now() - new Date(aberta.ultima_entrada_em).getTime() > JANELA_MS);
 
-  // ---------------------------------------------------------------- abas
+  // ---------------------------------------------------------------- abas (regras do Solvenza)
   const ativa = (c: WaConversa) => (c.situacao ?? 'aberta') !== 'resolvida';
-  const naEntrada = (c: WaConversa) => ativa(c) && !c.responsavel_id && !c.arquivada;
+  const naEntrada = (c: WaConversa) => ativa(c) && !c.responsavel_id;
   const passaDono = (c: WaConversa) => escopo === 'todas' || c.responsavel_id === eu;
-  // quem não é admin não vê conversa que é de outra pessoa (fora da caixa de um número em que ela atende)
-  const visiveis = useMemo(() => (conversas ?? []).filter((c) => ehAdmin || !!canalId || !c.responsavel_id || c.responsavel_id === eu), [conversas, ehAdmin, eu, canalId]);
-  const contagem = useMemo(() => ({
-    entrada: visiveis.filter(naEntrada).length,
-    nao_lidas: visiveis.filter((c) => !c.arquivada && ativa(c) && c.nao_lidas > 0 && !naEntrada(c) && passaDono(c)).length,
-    transferidos: visiveis.filter((c) => !c.arquivada && ativa(c) && !!c.transferida_em && passaDono(c)).length,
-    arquivadas: visiveis.filter((c) => c.arquivada && c.nao_lidas > 0).length,
-  }), [visiveis, escopo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const passaAgente = (c: WaConversa) => !ehAdmin || agente === 'todos' || (agente === 'ninguem' ? !c.responsavel_id : c.responsavel_id === agente);
+  // quem não é da administração não vê conversa que é de outra pessoa (fora da caixa de um número em que atende)
+  const visiveis = useMemo(() => (conversas ?? []).filter((c) => !c.arquivada && (ehAdmin || !!canalId || !c.responsavel_id || c.responsavel_id === eu)), [conversas, ehAdmin, eu, canalId]);
+  const naAba = (c: WaConversa, a: Aba) => {
+    if (a === 'entrada') return naEntrada(c);
+    if (!passaDono(c)) return false;
+    if (a === 'resolvidas') return !ativa(c);
+    if (a === 'transferidos') return ativa(c) && !!c.transferida_em;
+    return ativa(c) && !naEntrada(c) && !c.transferida_em;
+  };
+  const contagem = useMemo(() => Object.fromEntries((['entrada', 'abertas', 'transferidos', 'resolvidas'] as Aba[])
+    .map((a) => [a, visiveis.filter((c) => passaAgente(c) && naAba(c, a)).length])) as Record<Aba, number>,
+  [visiveis, escopo, agente]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lista = useMemo(() => {
     const t = busca.trim().toLowerCase();
     const dig = t.replace(/\D/g, '');
-    const l = visiveis.filter((c) => {
-      if (verArquivadas ? !c.arquivada : c.arquivada) return false;
-      if (!verArquivadas) {
-        if (aba === 'entrada') { if (!naEntrada(c)) return false; }
-        else {
-          if (!passaDono(c)) return false;
-          if (aba === 'resolvidas') { if (ativa(c)) return false; }
-          else if (!ativa(c)) return false;
-          if (aba === 'tudo' && naEntrada(c)) return false;
-          if (aba === 'nao_lidas' && (!c.nao_lidas || naEntrada(c))) return false;
-          if (aba === 'favoritas' && !c.favorita) return false;
-          if (aba === 'transferidos' && !c.transferida_em) return false;
-        }
-      }
+    return visiveis.filter((c) => {
+      if (!passaAgente(c) || !naAba(c, aba)) return false;
       if (!t) return true;
       return [c.nome, c.contato?.nome, c.contato?.crianca_nome, c.ultima_mensagem, ...(c.etiquetas ?? [])].some((v) => v?.toLowerCase().includes(t))
         || (dig.length >= 4 && c.telefone.includes(dig));
-    });
-    return l.sort((a, b) => {
-      const fa = a.fixada_em ? new Date(a.fixada_em).getTime() : 0; const fb = b.fixada_em ? new Date(b.fixada_em).getTime() : 0;
-      if (fa !== fb) return fb - fa;
-      return new Date(b.ultima_em ?? 0).getTime() - new Date(a.ultima_em ?? 0).getTime();
-    });
-  }, [visiveis, busca, aba, verArquivadas, escopo]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).sort((a, b) => new Date(b.ultima_em ?? 0).getTime() - new Date(a.ultima_em ?? 0).getTime());
+  }, [visiveis, busca, aba, escopo, agente]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ehCrm) return <Navigate to="/app" replace />;
 
@@ -285,16 +281,11 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     const { error } = await crm.from('wa_conversas').update(patch).eq('id', c.id);
     if (error) { setAviso('Não foi possível salvar. Tente de novo.'); void carregarLista(); } else if (ok) setAviso(ok);
   };
-  const fixar = (c: WaConversa) => {
-    if (c.fixada_em) { void mudar(c, { fixada_em: null }); return; }
-    if ((conversas ?? []).filter((x) => x.fixada_em && !x.arquivada).length >= 3) { setAviso('Dá para fixar até 3 conversas.'); return; }
-    void mudar(c, { fixada_em: new Date().toISOString() });
-  };
   const transferir = async (c: WaConversa, para: string | null) => {
     if (para === (c.responsavel_id ?? null)) return;
     const outro = !!para && para !== eu;
     await mudar(c, { responsavel_id: para, transferida_em: outro ? new Date().toISOString() : null, transferida_por: outro ? eu : null },
-      para === null ? 'Conversa sem responsável: voltou para a Entrada.' : para === eu ? 'Conversa assumida por você.' : `Transferida para ${primeiro(nomePessoa(para))}.`);
+      para === null ? 'Conversa sem responsável: voltou para a Entrada.' : para === eu ? 'Conversa atribuída a você.' : `Transferida para ${primeiro(nomePessoa(para))}.`);
     if (outro) await crm.from('wa_transferencias').insert({ conversa_id: c.id, de_id: eu, para_id: para, nome: nomeConversa(c) });
   };
 
@@ -337,27 +328,21 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
       nome: aberta.nome?.trim() || telefoneBonito(aberta.telefone), telefone: aberta.telefone,
       funil_id: funil.id, etapa_id: etapa.id, origem_id: origem?.id ?? null, responsavel_id: aberta.responsavel_id ?? (eu || null), posicao: Date.now() / 1000,
     }).select('id, nome, crianca_nome').single();
-    if (error || !data) { setAviso('Não foi possível criar o contato.'); return; }
+    if (error || !data) { setAviso('Não foi possível cadastrar o contato.'); return; }
     await crm.from('wa_conversas').update({ contato_id: data.id }).eq('id', aberta.id);
     setConversas((l) => (l ?? []).map((c) => (c.id === aberta.id ? { ...c, contato_id: data.id, contato: data } : c)));
-    setAviso('Contato criado no funil.');
+    setAviso('Contato cadastrado no funil.');
   };
 
   const abrir = (id: string) => { setNovoContato(null); setParams({ c: id }); };
-  const abrirMenu = (e: ME, c: WaConversa) => {
-    e.preventDefault(); e.stopPropagation();
-    setMenu({ x: Math.min(e.clientX, window.innerWidth - 240), y: Math.min(e.clientY, window.innerHeight - 340), c });
-  };
 
   // ---------------------------------------------------------------- sem canal
   if (canais && canais.length === 0) {
     return (
-      <div className={`wz ${tema === 'escuro' ? 'wz-escuro' : ''}`}>
-        <div className="wz-sem-canal">
-          <MessageCirclePlus aria-hidden="true" />
-          <h2>{tipoCanal === 'instagram' ? 'Nenhuma conta do Instagram conectada ainda' : tipoCanal === 'meta' ? 'Nenhum número da API oficial conectado ainda' : 'Nenhum WhatsApp conectado ainda'}</h2>
-          <p>A administração conecta em <Link to={LINK_CONFIG[tipoCanal][0]}>{LINK_CONFIG[tipoCanal][1]}</Link>. Depois disso, as conversas aparecem aqui.</p>
-        </div>
+      <div className="cv-vazio-total">
+        <MessageCircle aria-hidden="true" />
+        <h2>{tipoCanal === 'instagram' ? 'Nenhuma conta do Instagram conectada ainda' : tipoCanal === 'meta' ? 'Nenhum número da API oficial conectado ainda' : 'Nenhum WhatsApp conectado ainda'}</h2>
+        <p>A administração conecta em <Link to={LINK_CONFIG[tipoCanal][0]}>{LINK_CONFIG[tipoCanal][1]}</Link>. Depois disso, as conversas aparecem aqui.</p>
       </div>
     );
   }
@@ -365,13 +350,9 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const titulo = aberta ? nomeConversa(aberta) : novoContato?.nome ?? '';
   const mostrarConversa = !!aberta || !!novoContato;
   const tituloCaixa = caixaNome ?? (canalId ? canais?.[0]?.nome : null) ?? TITULOS[tipoCanal];
-  const chips: [Aba, string, number?][] = [
-    ['entrada', 'Entrada', contagem.entrada], ['tudo', 'Tudo'], ['nao_lidas', 'Não lidas', contagem.nao_lidas],
-    ['favoritas', 'Favoritas'], ['transferidos', 'Transferidos', contagem.transferidos], ['resolvidas', 'Resolvidas'],
-  ];
-  const desconectado = !!canalAberta && canalAberta.tipo !== 'meta' && canalAberta.status !== 'conectado';
+  const desconectado = !!canalAberta && canalAberta.tipo === 'evolution' && canalAberta.status !== 'conectado';
+  const donoCanal = canalAberta?.dono_id ? nomePessoa(canalAberta.dono_id) : null;
 
-  // mensagens agrupadas por dia
   const blocos: ({ dia: string } | { m: WaMensagem })[] = [];
   let diaAnt = '';
   for (const m of mensagens) {
@@ -385,98 +366,99 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     return `${primeiro(nomePessoa(m.enviado_por) || 'Equipe')} · CRM`;
   };
 
+  const painel = mostrarConversa && (
+    <Controle
+      conversa={aberta} contatoNovo={novoContato} titulo={titulo} canal={canalAberta} pessoas={pessoas} eu={eu}
+      nomePessoa={nomePessoa} mudar={mudar} transferir={transferir} criarContato={criarContato} avisar={setAviso}
+    />
+  );
+
   return (
-    <div className={`wz ${tema === 'escuro' ? 'wz-escuro' : ''} ${mostrarConversa ? 'com-conversa' : ''} ${painel && mostrarConversa ? 'com-painel' : ''}`}>
+    <div ref={medir} className={`cv ${mostrarConversa ? 'com-conversa' : ''} ${largo ? 'largo' : ''}`}>
       {/* ============================================================ LISTA */}
-      <aside className="wz-lista" aria-label="Conversas">
-        <header className="wz-lista-topo">
-          <h1 title={tituloCaixa}>{tituloCaixa}</h1>
-          <div className="wz-icones">
-            <button type="button" className="wz-ico-btn" title="Nova conversa" aria-label="Nova conversa" onClick={(e) => { e.stopPropagation(); setNova(true); }}><MessageCirclePlus /></button>
-            <div className="wz-menu-ancora">
-              <button type="button" className="wz-ico-btn" title="Opções" aria-label="Opções" aria-expanded={engrenagem} onClick={(e) => { e.stopPropagation(); setEngrenagem((v) => !v); }}><Settings /></button>
-              {engrenagem && (
-                <div className="wz-menu wz-menu-dir" role="menu" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" role="menuitem" onClick={() => { setTema(tema === 'claro' ? 'escuro' : 'claro'); setEngrenagem(false); }}>
-                    {tema === 'claro' ? <Moon /> : <Sun />} Tema {tema === 'claro' ? 'escuro' : 'claro'}
-                  </button>
-                  <Link role="menuitem" to={ehAdmin ? '/crm/config/equipe' : '/crm/whatsapp'} onClick={() => setEngrenagem(false)}><Settings /> Conexão do WhatsApp</Link>
-                  <Link role="menuitem" to={`/crm/simulador-ia${canalId ? `?canal=${canalId}` : ''}`} onClick={() => setEngrenagem(false)}><FlaskConical /> Simulador da IA</Link>
-                </div>
-              )}
-            </div>
+      <aside className="cv-cartao cv-lista" aria-label="Conversas">
+        <div className="cv-lista-topo">
+          <div className="cv-lista-titulo">
+            <h1><MessageCircle aria-hidden="true" /> <span>{tituloCaixa}</span></h1>
+            <button type="button" className="cv-btn" onClick={(e) => { e.stopPropagation(); setNova(true); }}><MessageCirclePlus /> Nova</button>
           </div>
-        </header>
-        <div className="wz-busca">
-          <Search aria-hidden="true" />
-          <input type="search" placeholder="Pesquisar ou começar uma nova conversa" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Pesquisar conversa" />
-        </div>
-        {!verArquivadas && (
-          <div className="wz-chips" role="tablist" aria-label="Filtro">
-            {chips.map(([v, r, n]) => (
+          <label className="cv-busca">
+            <Search aria-hidden="true" />
+            <input type="search" placeholder="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar conversa" />
+          </label>
+          <div className="cv-seg cv-abas" role="tablist" aria-label="Situação">
+            {([['entrada', 'Entrada'], ['abertas', 'Abertas'], ['transferidos', 'Transferidos'], ['resolvidas', 'Resolvidas']] as [Aba, string][]).map(([v, r]) => (
               <button key={v} type="button" role="tab" aria-selected={aba === v} className={aba === v ? 'sel' : ''} onClick={() => setAba(v)}>
-                {r}{n ? <span>{n}</span> : null}
+                {r}<span>({contagem[v]})</span>
               </button>
             ))}
           </div>
-        )}
-        {!verArquivadas && aba !== 'entrada' && (
-          <div className="wz-escopo" role="group" aria-label="De quem">
-            <button type="button" aria-pressed={escopo === 'minhas'} className={escopo === 'minhas' ? 'sel' : ''} onClick={() => setEscopo('minhas')}>Minhas</button>
-            <button type="button" aria-pressed={escopo === 'todas'} className={escopo === 'todas' ? 'sel' : ''} onClick={() => setEscopo('todas')}>Todas</button>
-          </div>
-        )}
-        {aba === 'transferidos' && !verArquivadas && (
-          <div className="wz-escopo" role="group" aria-label="Transferidos">
-            <button type="button" aria-pressed={subTransf === 'ativos'} className={subTransf === 'ativos' ? 'sel' : ''} onClick={() => setSubTransf('ativos')}>Ativos</button>
-            <button type="button" aria-pressed={subTransf === 'historico'} className={subTransf === 'historico' ? 'sel' : ''} onClick={() => setSubTransf('historico')}>Histórico</button>
-          </div>
-        )}
-        <button type="button" className="wz-arquivadas" onClick={() => setVerArquivadas((v) => !v)}>
-          {verArquivadas ? <ArrowLeft aria-hidden="true" /> : <Archive aria-hidden="true" />}
-          <span>Arquivadas</span>
-          {!verArquivadas && contagem.arquivadas > 0 && <em>{contagem.arquivadas}</em>}
-        </button>
+          {aba !== 'entrada' && (
+            <div className="cv-pilulas" role="group" aria-label="De quem">
+              {([['minhas', 'Minhas'], ['todas', 'Todas']] as const).map(([v, r]) => (
+                <button key={v} type="button" aria-pressed={escopo === v} className={escopo === v ? 'sel' : ''} onClick={() => setEscopo(v)}>{r}</button>
+              ))}
+            </div>
+          )}
+          {aba === 'transferidos' && (
+            <div className="cv-pilulas" role="group" aria-label="Transferidos">
+              {([['ativos', 'Ativos'], ['historico', 'Histórico']] as const).map(([v, r]) => (
+                <button key={v} type="button" aria-pressed={subTransf === v} className={subTransf === v ? 'sel' : ''} onClick={() => setSubTransf(v)}>{r}</button>
+              ))}
+            </div>
+          )}
+          {ehAdmin && (
+            <label className="cv-agente">
+              <UserCircle2 aria-hidden="true" />
+              <select value={agente} onChange={(e) => setAgente(e.target.value)} aria-label="Filtrar por agente">
+                <option value="todos">Todos os agentes</option>
+                <option value="ninguem">Sem responsável</option>
+                {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
+          )}
+        </div>
 
-        <div className="wz-itens">
-          {aba === 'transferidos' && subTransf === 'historico' && !verArquivadas ? (
-            historico === null ? <p className="wz-vazio">Carregando…</p> : historico.length === 0 ? <p className="wz-vazio">Nenhuma transferência ainda.</p> : historico.map((h) => (
-              <button key={h.id} type="button" className="wz-hist" onClick={() => abrir(h.conversa_id)}>
-                <span><b>{primeiro(nomePessoa(h.de_id))}</b> transferiu <b>{h.nome ?? 'uma conversa'}</b> para <b>{primeiro(nomePessoa(h.para_id))}</b></span>
-                <small>{new Date(h.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
+        <div className="cv-itens">
+          {aba === 'transferidos' && subTransf === 'historico' ? (
+            historico === null ? <p className="cv-vazio">Carregando…</p> : historico.length === 0 ? <p className="cv-vazio">Nenhuma transferência registrada ainda.</p> : historico.map((h) => (
+              <button key={h.id} type="button" className="cv-hist" onClick={() => { setAba('abertas'); abrir(h.conversa_id); }}>
+                <span><b>{nomePessoa(h.de_id) || 'Alguém'}</b> transferiu <b>{h.nome ?? 'uma conversa'}</b> para <b>{nomePessoa(h.para_id) || 'outra pessoa'}</b></span>
+                <small>{quando(h.created_at)}</small>
               </button>
             ))
-          ) : conversas === null ? <p className="wz-vazio">Carregando…</p> : lista.length === 0 ? (
-            <p className="wz-vazio">{busca ? 'Nada com essa busca.'
-              : verArquivadas ? 'Nenhuma conversa arquivada.'
+          ) : conversas === null ? <p className="cv-vazio">Carregando…</p> : lista.length === 0 ? (
+            <p className="cv-vazio">{busca ? 'Nada com essa busca.'
               : aba === 'entrada' ? 'Nenhuma conversa nova esperando. As que chegarem sem responsável aparecem aqui.'
-              : aba === 'transferidos' ? 'Nenhuma conversa transferida aguardando resposta. Ao responder, ela passa para Tudo.'
-              : aba === 'favoritas' ? 'Nenhuma favorita. Clique com o botão direito numa conversa para favoritar.'
-              : aba === 'nao_lidas' ? 'Nenhuma conversa não lida.'
+              : aba === 'transferidos' ? 'Nenhuma conversa transferida aguardando resposta. Ao responder, ela passa para Abertas.'
               : aba === 'resolvidas' ? 'Nenhuma conversa resolvida.'
               : escopo === 'minhas' ? 'Nenhuma conversa sua aqui. Veja em "Todas" ou na Entrada.'
-              : 'Nenhuma conversa aqui.'}</p>
+              : 'Nenhuma conversa ainda. Quando alguém enviar uma mensagem para o número conectado, ela aparece aqui.'}</p>
           ) : lista.map((c) => {
-            const nome = nomeConversa(c); const mudo = silenciada(c);
+            const nome = nomeConversa(c); const tem = c.nao_lidas > 0;
+            const canal = canalPor[c.canal_id];
+            const dono = canal?.dono_id ?? null;
+            const restante = canal?.tipo === 'meta' && c.ultima_entrada_em ? new Date(c.ultima_entrada_em).getTime() + JANELA_MS - Date.now() : null;
             return (
-              <button key={c.id} type="button" className={`wz-item ${c.id === abertaId ? 'aberta' : ''} ${c.nao_lidas > 0 ? 'nao-lida' : ''}`}
-                onClick={() => abrir(c.id)} onContextMenu={(e) => abrirMenu(e, c)}>
+              <button key={c.id} type="button" className={`cv-item ${tem ? 'nao-lida' : ''} ${c.id === abertaId ? 'aberta' : ''}`} onClick={() => abrir(c.id)}>
                 <Avatar nome={nome} />
-                <span className="wz-item-corpo">
-                  <span className="wz-item-l1"><b>{nome}</b><time>{horaLista(c.ultima_em)}</time></span>
-                  <span className="wz-item-l2">
-                    <span className="wz-previa">{c.modo === 'ia' && <Bot className="wz-mini" aria-label="IA atendendo" />}{c.ultima_mensagem ?? ''}</span>
-                    {mudo && <BellOff className="wz-mini" aria-label="silenciada" />}
-                    {c.fixada_em && <Pin className="wz-mini" aria-label="fixada" />}
-                    {c.favorita && <Star className="wz-mini" aria-label="favorita" />}
-                    {c.nao_lidas > 0 && <span className={`wz-badge ${mudo ? 'mudo' : ''}`}>{c.nao_lidas}</span>}
+                <span className="cv-item-corpo">
+                  <span className="cv-item-l1">
+                    <b>{nome}</b>
+                    <span className="cv-item-dir"><time>{horaLista(c.ultima_em)}</time>{tem && <span className="cv-badge">{c.nao_lidas}</span>}</span>
                   </span>
-                  {(ehAdmin && escopo === 'todas' && c.responsavel_id) || (c.etiquetas ?? []).length ? (
-                    <span className="wz-item-l3">
-                      {ehAdmin && escopo === 'todas' && c.responsavel_id && <em className="wz-tag-dono">{primeiro(nomePessoa(c.responsavel_id))}</em>}
-                      {(c.etiquetas ?? []).slice(0, 2).map((t) => <em key={t} className="wz-tag" style={{ background: corDe(t) }}>{t}</em>)}
-                    </span>
-                  ) : null}
+                  <span className="cv-previa">{c.modo === 'ia' && <Bot className="cv-mini" aria-label="IA atendendo" />}{c.ultima_mensagem || '—'}</span>
+                  <span className="cv-item-selos">
+                    <CanalSelo tipo={canal?.tipo} />
+                    {restante !== null && (restante > 0
+                      ? <em className={`cv-selo ${restante < 3600e3 ? 'ambar' : 'verde'}`}><Clock /> {restante >= 3600e3 ? `${Math.floor(restante / 3600e3)}h` : `${Math.floor(restante / 60e3)}min`}</em>
+                      : <em className="cv-selo cinza"><Lock /> Fechada</em>)}
+                    {ehAdmin && (dono
+                      ? <em className="cv-selo cinza" title="WhatsApp desta conversa"><Smartphone /> {nomePessoa(dono)}</em>
+                      : <em className="cv-selo cinza" title="Responsável"><UserCircle2 /> {c.responsavel_id ? nomePessoa(c.responsavel_id) : 'Sem responsável'}</em>)}
+                    {(c.etiquetas ?? []).slice(0, 2).map((t) => <em key={t} className="cv-selo" style={{ background: corDe(t), color: '#fff' }}>{t}</em>)}
+                  </span>
                 </span>
               </button>
             );
@@ -485,184 +467,292 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
       </aside>
 
       {/* ============================================================ CONVERSA */}
-      <section className="wz-conversa" aria-label="Conversa">
+      <section className="cv-cartao cv-conversa" aria-label="Conversa">
         {!mostrarConversa ? (
-          <div className="wz-nada">
-            <MessageCirclePlus aria-hidden="true" />
-            <h2>{tituloCaixa}</h2>
-            <p>Escolha uma conversa à esquerda, ou clique em <b>Nova conversa</b>.<br />Clique com o botão direito numa conversa para arquivar, fixar, silenciar ou favoritar.</p>
-          </div>
+          <div className="cv-nada"><MessageCircle aria-hidden="true" /><p>Selecione uma conversa para visualizar.</p></div>
         ) : (
           <>
-            <header className="wz-conv-topo">
-              <button type="button" className="wz-ico-btn wz-voltar" aria-label="Voltar para a lista" onClick={() => { setNovoContato(null); setPainel(false); setParams({}); }}><ArrowLeft /></button>
-              <button type="button" className="wz-conv-quem" onClick={() => setPainel(true)}>
-                <Avatar nome={titulo} tam={40} />
-                <span><b>{titulo}</b><small>{aberta ? `${telefoneBonito(aberta.telefone)}${aberta.contato?.crianca_nome ? ` · ${aberta.contato.crianca_nome}` : ''}` : 'nova conversa'}</small></span>
-              </button>
-              {aberta?.modo === 'ia' && <span className="wz-pilula ia"><Bot /> IA atendendo</span>}
-              {aberta?.situacao === 'resolvida' && <span className="wz-pilula">Resolvida</span>}
-              <button type="button" className="wz-ico-btn" title="Dados da conversa" aria-label="Dados da conversa" onClick={() => setPainel((v) => !v)}><EllipsisVertical /></button>
+            <header className="cv-conv-topo">
+              <button type="button" className="cv-ico-btn cv-so-celular" aria-label="Voltar para a lista" onClick={() => { setNovoContato(null); setParams({}); }}><ChevronLeft /></button>
+              <Avatar nome={titulo} tam={36} />
+              <span className="cv-conv-quem"><b>{titulo}</b><small>{aberta ? telefoneBonito(aberta.telefone) : 'nova conversa'}</small></span>
+              {aberta?.modo === 'ia' && <em className="cv-selo verde grande"><Bot /> IA atendendo</em>}
+              {foraDaJanela && <em className="cv-selo cinza grande"><Lock /> Janela encerrada</em>}
+              {!largo && <button type="button" className="cv-ico-btn borda" aria-label="Controle da conversa" title="Controle da conversa" onClick={() => setGaveta(true)}><PanelRight /></button>}
             </header>
 
-            <div className="wz-msgs" ref={msgsRef} onScroll={aoRolar}>
-              {novoContato && !aberta && <p className="wz-aviso-msg">Nova conversa com {novoContato.nome}. A primeira mensagem sai {canalId ? 'por este número' : 'pelo seu número (ou o padrão da clínica)'}.</p>}
-              {blocos.map((b, i) => ('dia' in b ? <p key={`d${i}`} className="wz-dia"><span>{b.dia}</span></p> : (
-                <div key={b.m.id} className={`wz-bolha ${b.m.direcao === 'saida' ? 'eu' : 'ela'} ${b.m.origem === 'ia' ? 'ia' : ''}`}>
-                  {b.m.direcao === 'saida' && <span className="wz-autor">{b.m.origem === 'ia' && <Bot className="wz-mini" />}{autoria(b.m)}</span>}
+            <div className="cv-msgs" ref={msgsRef} onScroll={aoRolar}>
+              {novoContato && !aberta && <p className="cv-dia"><span>Nova conversa com {novoContato.nome}. A primeira mensagem sai {canalId ? 'por este número' : 'pelo seu número (ou o padrão da clínica)'}.</span></p>}
+              {aberta && mensagens.length === 0 && <p className="cv-dia"><span>Sem mensagens ainda.</span></p>}
+              {blocos.map((b, i) => ('dia' in b ? <p key={`d${i}`} className="cv-dia"><span>{b.dia}</span></p> : (
+                <div key={b.m.id} className={`cv-bolha ${b.m.direcao === 'saida' ? 'eu' : 'ela'}`}>
+                  {b.m.direcao === 'saida' && <span className="cv-autor">{autoria(b.m)}</span>}
                   <Midia m={b.m} url={b.m.midia_path ? urls[b.m.midia_path] : undefined} />
-                  {b.m.texto && <span className="wz-texto">{formatar(b.m.texto)}</span>}
-                  <span className="wz-pe">{horaMsg(b.m.criado_em_whatsapp ?? b.m.created_at)}{b.m.direcao === 'saida' && <Tique s={b.m.status} />}</span>
-                  {b.m.status === 'erro' && b.m.erro && <span className="wz-msg-erro">{b.m.erro}</span>}
+                  {b.m.texto && <span className="cv-texto">{formatar(b.m.texto)}</span>}
+                  <span className="cv-pe">{horaMsg(b.m.criado_em_whatsapp ?? b.m.created_at)}{b.m.direcao === 'saida' && <Tique s={b.m.status} />}</span>
+                  {b.m.status === 'erro' && b.m.erro && <span className="cv-msg-erro">{b.m.erro}</span>}
                 </div>
               )))}
             </div>
             {(longe || novas > 0) && (
-              <button type="button" className="wz-fim" onClick={irProFim} aria-label="Ir para o fim">
-                <ArrowDown />{novas > 0 && <span>{novas}</span>}
-              </button>
+              <button type="button" className="cv-fim" onClick={irProFim} aria-label="Ir para o fim"><ArrowDown />{novas > 0 && <span>{novas}</span>}</button>
             )}
 
             {aberta && naEntrada(aberta) && (
-              <div className="wz-faixa azul">
+              <div className="cv-faixa azul">
                 <span>Conversa na <b>Entrada</b> (sem responsável). Responder ou assumir passa ela para você.</span>
-                <button type="button" className="wz-btn" onClick={() => void transferir(aberta, eu)}>Assumir</button>
+                <button type="button" className="cv-btn" onClick={() => void transferir(aberta, eu)}>Assumir</button>
               </div>
             )}
             {aberta?.modo === 'ia' && (
-              <div className="wz-faixa verde">
-                <span><Bot className="wz-mini" /> A <b>IA</b> está atendendo esta conversa.</span>
-                <button type="button" className="wz-btn" onClick={() => void mudar(aberta, { modo: 'humano' }, 'IA desligada nesta conversa.')}>Assumir eu</button>
+              <div className="cv-faixa verde">
+                <span><Bot className="cv-mini" /> A <b>IA</b> está atendendo esta conversa.</span>
+                <button type="button" className="cv-btn" onClick={() => void mudar(aberta, { modo: 'humano' }, 'IA desligada nesta conversa.')}>Assumir eu</button>
               </div>
             )}
-            {desconectado && <div className="wz-faixa ambar"><span>O número <b>{canalAberta?.nome}</b> não está conectado: as mensagens não vão sair até reconectar.</span></div>}
-            {foraDaJanela && <div className="wz-faixa ambar"><span>Pela API oficial, texto livre só até 24 h depois da última mensagem da família. Fora disso a Meta exige um modelo aprovado.</span></div>}
-            {erro && <p className="wz-erro" role="alert">{erro}</p>}
+            {foraDaJanela && <div className="cv-faixa ambar"><span>Pela API oficial, texto livre só até 24 h depois da última mensagem da família. Fora disso a Meta exige um modelo aprovado.</span></div>}
+            {canalAberta && (
+              <p className={`cv-saindo ${desconectado ? 'off' : ''}`} title={desconectado ? 'Este número não está conectado: as mensagens não vão sair até reconectar.' : undefined}>
+                <KeyRound aria-hidden="true" />
+                <span>Saindo pelo número de <b>{donoCanal ?? 'Clínica'} · {canalAberta.nome}{canalAberta.telefone ? ` · ${telefoneBonito(canalAberta.telefone)}` : ''}</b></span>
+                {desconectado && <em>desconectado</em>}
+              </p>
+            )}
+            {erro && <p className="cv-erro" role="alert">{erro}</p>}
 
-            <form className="wz-compor" onSubmit={enviar}>
-              <div className="wz-menu-ancora">
-                <button type="button" className="wz-ico-btn" aria-label="Emojis" aria-expanded={emojis} onClick={(e) => { e.stopPropagation(); setEmojis((v) => !v); }}><Smile /></button>
+            <form className="cv-compor" onSubmit={enviar}>
+              <div className="cv-ancora">
+                <button type="button" className="cv-ico-btn" aria-label="Emojis" aria-expanded={emojis} onClick={(e) => { e.stopPropagation(); setEmojis((v) => !v); }}><Smile /></button>
                 {emojis && (
-                  <div className="wz-emojis" onClick={(e) => e.stopPropagation()}>
+                  <div className="cv-emojis" onClick={(e) => e.stopPropagation()}>
                     {EMOJIS.map((em) => <button key={em} type="button" onClick={() => { setTexto((t) => t + em); campo.current?.focus(); }}>{em}</button>)}
                   </div>
                 )}
               </div>
-              <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar}
-                placeholder="Digite uma mensagem" aria-label="Mensagem" />
-              <button type="submit" className="wz-enviar" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal /></button>
+              <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar} placeholder="Escreva uma mensagem…" aria-label="Mensagem" />
+              <button type="submit" className="cv-enviar" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal /></button>
             </form>
           </>
         )}
       </section>
 
-      {/* ============================================================ DADOS DA CONVERSA */}
-      {painel && mostrarConversa && (
-        <>
-          <div className="wz-painel-fundo" onClick={() => setPainel(false)} aria-hidden="true" />
-          <aside className="wz-painel" aria-label="Dados da conversa">
-            <header className="wz-painel-topo">
-              <button type="button" className="wz-ico-btn" aria-label="Fechar" onClick={() => setPainel(false)}><X /></button>
-              <b>Dados da conversa</b>
-            </header>
-            <div className="wz-painel-corpo">
-              <div className="wz-painel-quem">
-                <Avatar nome={titulo} tam={88} />
-                <h3>{titulo}</h3>
-                {aberta && <p>{telefoneBonito(aberta.telefone)}</p>}
-                {aberta?.contato?.crianca_nome && <p className="wz-sub">Criança: {aberta.contato.crianca_nome}</p>}
-                <div className="wz-painel-botoes">
-                  {(aberta?.contato_id || novoContato) ? (
-                    <Link className="wz-btn" to={`/crm/contatos/${aberta?.contato_id ?? novoContato?.id}`}><UserRound className="wz-mini" /> Abrir ficha</Link>
-                  ) : aberta && <button type="button" className="wz-btn" onClick={() => void criarContato()}><UserRound className="wz-mini" /> Cadastrar contato</button>}
-                </div>
-              </div>
-
-              {aberta && (
-                <>
-                  <section className="wz-secao">
-                    <h4>Ações da conversa</h4>
-                    <button type="button" className="wz-btn largo" onClick={() => void mudar(aberta, aberta.situacao === 'resolvida' ? { situacao: 'aberta' } : { situacao: 'resolvida', transferida_em: null }, aberta.situacao === 'resolvida' ? 'Conversa reaberta.' : 'Conversa resolvida.')}>
-                      {aberta.situacao === 'resolvida' ? 'Reabrir conversa' : '✓ Resolver conversa'}
-                    </button>
-                    <label className="wz-campo"><span>Responsável (transferir)</span>
-                      <select value={aberta.responsavel_id ?? ''} onChange={(e) => void transferir(aberta, e.target.value || null)}>
-                        <option value="">Sem responsável (Entrada)</option>
-                        {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === eu ? `${p.nome} (eu)` : p.nome} · {p.papel === 'admin' ? 'administração' : p.papel === 'profissional' ? 'nutricionista' : 'atendente'}</option>)}
-                      </select>
-                    </label>
-                    {aberta.responsavel_id !== eu && <button type="button" className="wz-link" onClick={() => void transferir(aberta, eu)}>Atribuir para mim</button>}
-                    <Etiquetas valor={aberta.etiquetas ?? []} mudar={(etiquetas) => void mudar(aberta, { etiquetas })} />
-                  </section>
-
-                  <section className="wz-secao">
-                    <h4>Agente IA</h4>
-                    <div className="wz-linha">
-                      <span><b>{aberta.modo === 'ia' ? 'Ativado nesta conversa' : 'Desativado nesta conversa'}</b><small>O comportamento é definido por número em Equipe › WhatsApp › IA (públicos Leads e Outros).</small></span>
-                      <label className="eqw-chave"><input type="checkbox" checked={aberta.modo === 'ia'} onChange={(e) => void mudar(aberta, { modo: e.target.checked ? 'ia' : 'humano' }, e.target.checked ? 'IA ligada nesta conversa.' : 'IA desligada nesta conversa.')} /><i aria-hidden="true" /></label>
-                    </div>
-                    <Link className="wz-link" to={`/crm/simulador-ia?canal=${aberta.canal_id}`}><FlaskConical className="wz-mini" /> Testar a IA no simulador</Link>
-                  </section>
-
-                  <section className="wz-secao">
-                    <h4>Informação da conversa</h4>
-                    <dl className="wz-info">
-                      <dt>Telefone</dt><dd>{telefoneBonito(aberta.telefone)}</dd>
-                      <dt>Número</dt><dd>{canalAberta?.nome ?? '—'}{canalAberta?.tipo === 'meta' ? ' (oficial)' : ''}</dd>
-                      <dt>Responsável</dt><dd>{aberta.responsavel_id ? nomePessoa(aberta.responsavel_id) : 'Ninguém (Entrada)'}</dd>
-                      <dt>Situação</dt><dd>{aberta.situacao === 'resolvida' ? 'Resolvida' : aberta.transferida_em ? `Transferida por ${primeiro(nomePessoa(aberta.transferida_por))}` : 'Aberta'}</dd>
-                      <dt>Agente IA</dt><dd>{aberta.modo === 'ia' ? 'Ligado' : 'Desligado'}</dd>
-                      {aberta.created_at && <><dt>Criada em</dt><dd>{new Date(aberta.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd></>}
-                    </dl>
-                  </section>
-                </>
-              )}
-            </div>
+      {/* ============================================================ CONTROLE DA CONVERSA */}
+      {largo && mostrarConversa && <aside className="cv-cartao cv-painel" aria-label="Controle da conversa">{painel}</aside>}
+      {!largo && gaveta && mostrarConversa && (
+        <div className="cv-gaveta-fundo" onClick={() => setGaveta(false)}>
+          <aside className="cv-gaveta" aria-label="Controle da conversa" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="cv-ico-btn cv-gaveta-x" aria-label="Fechar" onClick={() => setGaveta(false)}><X /></button>
+            {painel}
           </aside>
-        </>
-      )}
-
-      {/* ============================================================ MENU DE CLIQUE DIREITO */}
-      {menu && (
-        <div className="wz-menu" role="menu" style={{ position: 'fixed', left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
-          <button type="button" role="menuitem" onClick={() => { abrir(menu.c.id); setPainel(true); setMenu(null); }}><UserRound /> Dados da conversa</button>
-          <button type="button" role="menuitem" onClick={() => { void mudar(menu.c, menu.c.arquivada ? { arquivada: false } : { arquivada: true, fixada_em: null }, menu.c.arquivada ? 'Desarquivada.' : 'Arquivada.'); setMenu(null); }}><Archive /> {menu.c.arquivada ? 'Desarquivar' : 'Arquivar'}</button>
-          {silenciada(menu.c) ? (
-            <button type="button" role="menuitem" onClick={() => { void mudar(menu.c, { silenciada_ate: null }, 'Notificações reativadas.'); setMenu(null); }}><BellOff /> Reativar notificações</button>
-          ) : (
-            <div className="wz-menu-grupo"><span><BellOff /> Silenciar</span>
-              {([['8 horas', 8 * 3600e3], ['1 semana', 7 * 24 * 3600e3], ['Sempre', 0]] as [string, number][]).map(([r, ms]) => (
-                <button key={r} type="button" role="menuitem" onClick={() => { void mudar(menu.c, { silenciada_ate: ms ? new Date(Date.now() + ms).toISOString() : SEMPRE }, 'Conversa silenciada.'); setMenu(null); }}>{r}</button>
-              ))}
-            </div>
-          )}
-          <button type="button" role="menuitem" onClick={() => { fixar(menu.c); setMenu(null); }}><Pin /> {menu.c.fixada_em ? 'Desafixar' : 'Fixar conversa'}</button>
-          <button type="button" role="menuitem" onClick={() => { void mudar(menu.c, { nao_lidas: menu.c.nao_lidas > 0 ? 0 : 1 }); setMenu(null); }}><CheckCheck /> {menu.c.nao_lidas > 0 ? 'Marcar como lida' : 'Marcar como não lida'}</button>
-          <button type="button" role="menuitem" onClick={() => { void mudar(menu.c, { favorita: !menu.c.favorita }, menu.c.favorita ? 'Removida das favoritas.' : 'Adicionada às favoritas.'); setMenu(null); }}><Star /> {menu.c.favorita ? 'Desfavoritar' : 'Favoritar'}</button>
         </div>
       )}
 
-      {nova && <NovaConversa fechar={() => setNova(false)} escolher={(id) => { setNova(false); setPainel(false); setParams({ contato: id }); }} />}
-      {aviso && <p className="wz-toast" role="status">{aviso}</p>}
+      {nova && <NovaConversa fechar={() => setNova(false)} escolher={(id) => { setNova(false); setParams({ contato: id }); }} />}
+      {aviso && <p className="cv-toast" role="status">{aviso}</p>}
     </div>
   );
 };
 
-// ------------------------------------------------------------------ etiquetas
-const Etiquetas = ({ valor, mudar }: { valor: string[]; mudar: (v: string[]) => void }) => {
-  const [nova, setNova] = useState('');
-  const add = () => { const t = nova.trim().slice(0, 24); if (t && !valor.includes(t)) mudar([...valor, t]); setNova(''); };
+// ------------------------------------------------------------------ painel "Controle da conversa"
+type Evento = { id: string; tipo: string; texto: string | null; autor_id: string | null; created_at: string };
+type Tarefa = { id: string; titulo: string; prazo: string | null; concluida_em: string | null };
+type Consulta = { id: string; inicio: string; tipo: string; status: string };
+
+const Secao = ({ titulo, icone, aberta = false, children, n }: { titulo: string; icone: ReactNode; aberta?: boolean; children: ReactNode; n?: number }) => {
+  const [a, setA] = useState(aberta);
   return (
-    <div className="wz-campo"><span>Etiquetas</span>
-      {valor.length > 0 && (
-        <div className="wz-etiquetas">
-          {valor.map((t) => <em key={t} className="wz-tag" style={{ background: corDe(t) }}>{t}<button type="button" aria-label={`Remover ${t}`} onClick={() => mudar(valor.filter((x) => x !== t))}>×</button></em>)}
+    <section className={`cv-secao ${a ? 'aberta' : ''}`}>
+      <button type="button" className="cv-secao-topo" aria-expanded={a} onClick={() => setA(!a)}>
+        {icone}<span>{titulo}{n ? <em>{n}</em> : null}</span><ChevronDown className="cv-seta" />
+      </button>
+      {a && <div className="cv-secao-corpo">{children}</div>}
+    </section>
+  );
+};
+
+const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePessoa, mudar, transferir, criarContato, avisar }: {
+  conversa: WaConversa | null; contatoNovo: CrmContato | null; titulo: string; canal: WaCanal | null; pessoas: CrmPessoa[]; eu: string;
+  nomePessoa: (id: string | null | undefined) => string;
+  mudar: (c: WaConversa, p: Partial<WaConversa>, ok?: string) => Promise<void>;
+  transferir: (c: WaConversa, para: string | null) => Promise<void>;
+  criarContato: () => Promise<void>; avisar: (s: string) => void;
+}) => {
+  const contatoId = conversa?.contato_id ?? contatoNovo?.id ?? null;
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+  const [consultas, setConsultas] = useState<Consulta[]>([]);
+  const [nota, setNota] = useState('');
+  const [tarefa, setTarefa] = useState('');
+  const [prazo, setPrazo] = useState('');
+  const [etq, setEtq] = useState('');
+
+  const recarregar = useCallback(async () => {
+    if (!contatoId) { setEventos([]); setTarefas([]); setConsultas([]); return; }
+    const [e, t, c] = await Promise.all([
+      crm.from('crm_eventos').select('id, tipo, texto, autor_id, created_at').eq('contato_id', contatoId).order('created_at', { ascending: false }).limit(50),
+      crm.from('crm_tarefas').select('id, titulo, prazo, concluida_em').eq('contato_id', contatoId).order('concluida_em', { ascending: true, nullsFirst: true }).order('prazo', { ascending: true }).limit(30),
+      crm.from('crm_consultas').select('id, inicio, tipo, status').eq('contato_id', contatoId).order('inicio', { ascending: false }).limit(10),
+    ]);
+    setEventos((e.data ?? []) as Evento[]); setTarefas((t.data ?? []) as Tarefa[]); setConsultas((c.data ?? []) as Consulta[]);
+  }, [contatoId]);
+  useEffect(() => { void recarregar(); }, [recarregar]);
+
+  const salvarNota = async () => {
+    const t = nota.trim(); if (!t || !contatoId) return;
+    const { error } = await crm.from('crm_eventos').insert({ contato_id: contatoId, tipo: 'nota', texto: t, autor_id: eu });
+    if (error) { avisar('Não foi possível salvar a nota.'); return; }
+    setNota(''); avisar('Nota salva na ficha do contato.'); void recarregar();
+  };
+  const registrarContato = async () => {
+    if (!contatoId) return;
+    const { error } = await crm.from('crm_eventos').insert({ contato_id: contatoId, tipo: 'whatsapp', texto: 'Contato pelo WhatsApp', autor_id: eu });
+    if (error) { avisar('Não foi possível registrar.'); return; }
+    avisar('Contato registrado.'); void recarregar();
+  };
+  const criarTarefa = async () => {
+    const t = tarefa.trim(); if (!t || !contatoId) return;
+    const { error } = await crm.from('crm_tarefas').insert({ titulo: t, contato_id: contatoId, prazo: prazo ? new Date(prazo).toISOString() : null, responsavel_id: eu });
+    if (error) { avisar('Não foi possível criar a tarefa.'); return; }
+    setTarefa(''); setPrazo(''); avisar('Tarefa criada.'); void recarregar();
+  };
+  const concluir = async (t: Tarefa) => {
+    await crm.from('crm_tarefas').update({ concluida_em: t.concluida_em ? null : new Date().toISOString() }).eq('id', t.id);
+    void recarregar();
+  };
+  const addEtq = () => {
+    if (!conversa) return;
+    const t = etq.trim().slice(0, 24); const atual = conversa.etiquetas ?? [];
+    if (t && !atual.includes(t)) void mudar(conversa, { etiquetas: [...atual, t] });
+    setEtq('');
+  };
+
+  const notas = eventos.filter((e) => e.tipo === 'nota');
+  const registros = eventos.filter((e) => e.tipo !== 'nota');
+  const resolvida = conversa?.situacao === 'resolvida';
+  const STATUS_CONSULTA: Record<string, string> = { agendada: 'Agendada', confirmada: 'Confirmada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Faltou' };
+
+  return (
+    <div className="cv-ctrl">
+      <div className="cv-ctrl-quem">
+        <Avatar nome={titulo} tam={44} />
+        <span><b>{titulo}</b><CanalSelo tipo={canal?.tipo} /></span>
+      </div>
+      {conversa && <p className="cv-ctrl-tel"><Phone aria-hidden="true" /> {telefoneBonito(conversa.telefone)}</p>}
+      {conversa?.contato?.crianca_nome && <p className="cv-ctrl-tel"><UserRound aria-hidden="true" /> Criança: {conversa.contato.crianca_nome}</p>}
+
+      <div className="cv-ctrl-botoes">
+        {contatoId && <Link className="cv-btn largo" to={`/crm/contatos/${contatoId}`}><UserRound /> Abrir ficha do contato</Link>}
+        <Link className="cv-btn largo" to="/gestao"><CalendarDays /> Agenda</Link>
+      </div>
+
+      {conversa && (
+        <Secao titulo="Ações da conversa" icone={<CircleCheck />} aberta>
+          <button type="button" className={`cv-btn largo ${resolvida ? '' : 'escuro'}`}
+            onClick={() => void mudar(conversa, resolvida ? { situacao: 'aberta' } : { situacao: 'resolvida', transferida_em: null }, resolvida ? 'Conversa reaberta.' : 'Conversa resolvida.')}>
+            <CircleCheck /> {resolvida ? 'Reabrir conversa' : 'Resolver conversa'}
+          </button>
+          {!conversa.contato_id && <button type="button" className="cv-btn largo" onClick={() => void criarContato()}><UserRound /> Cadastrar contato</button>}
+          <label className="cv-btn largo cv-select">
+            <UserCircle2 />
+            <select value={conversa.responsavel_id ?? ''} onChange={(e) => void transferir(conversa, e.target.value || null)} aria-label="Responsável (transferir)">
+              <option value="">Agente: sem responsável</option>
+              {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>Agente: {p.nome}{p.user_id === eu ? ' (eu)' : ''} · {PAPEL[p.papel] ?? p.papel}</option>)}
+            </select>
+          </label>
+          {conversa.responsavel_id !== eu && <button type="button" className="cv-link" onClick={() => void transferir(conversa, eu)}>Atribuir para mim</button>}
+          <div className="cv-etq">
+            <span className="cv-rotulo"><Tag /> Etiquetas</span>
+            {(conversa.etiquetas ?? []).length > 0 && (
+              <div className="cv-etq-lista">
+                {(conversa.etiquetas ?? []).map((t) => (
+                  <em key={t} className="cv-selo" style={{ background: corDe(t), color: '#fff' }}>{t}
+                    <button type="button" aria-label={`Remover ${t}`} onClick={() => void mudar(conversa, { etiquetas: (conversa.etiquetas ?? []).filter((x) => x !== t) })}>×</button>
+                  </em>
+                ))}
+              </div>
+            )}
+            <div className="cv-linha-add">
+              <input value={etq} onChange={(e) => setEtq(e.target.value)} placeholder="Nova etiqueta" aria-label="Nova etiqueta" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEtq(); } }} />
+              <button type="button" className="cv-ico-btn borda" aria-label="Adicionar etiqueta" onClick={addEtq} disabled={!etq.trim()}>+</button>
+            </div>
+          </div>
+        </Secao>
+      )}
+
+      <Secao titulo="Agenda" icone={<CalendarDays />} n={consultas.filter((c) => new Date(c.inicio) > new Date() && c.status !== 'cancelada').length}>
+        {!contatoId ? <p className="cv-dica">Cadastre o contato para ver as consultas.</p> : consultas.length === 0 ? <p className="cv-dica">Nenhuma consulta marcada.</p> : (
+          <ul className="cv-lista-mini">
+            {consultas.map((c) => <li key={c.id}><b>{quando(c.inicio)}</b><span>{c.tipo === 'primeira' ? '1ª consulta' : c.tipo} · {STATUS_CONSULTA[c.status] ?? c.status}</span></li>)}
+          </ul>
+        )}
+        <Link className="cv-link" to="/gestao"><CalendarDays className="cv-mini" /> Marcar na Agenda</Link>
+      </Secao>
+
+      <Secao titulo="Registros" icone={<ListTodo />} n={registros.length}>
+        {!contatoId ? <p className="cv-dica">Cadastre o contato para registrar.</p> : (
+          <>
+            <button type="button" className="cv-btn largo" onClick={() => void registrarContato()}>Registrar contato agora</button>
+            {registros.length === 0 ? <p className="cv-dica">Nenhum registro ainda.</p> : (
+              <ul className="cv-lista-mini">
+                {registros.slice(0, 15).map((e) => <li key={e.id}><span>{e.autor_id ? <b>{primeiro(nomePessoa(e.autor_id))}</b> : 'Sistema'} · {e.texto ?? e.tipo}</span><small>{quando(e.created_at)}</small></li>)}
+              </ul>
+            )}
+          </>
+        )}
+      </Secao>
+
+      <Secao titulo="Notas" icone={<NotebookPen />} n={notas.length}>
+        {!contatoId ? <p className="cv-dica">Cadastre o contato para anotar.</p> : (
+          <>
+            <textarea className="cv-area" rows={3} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Nota interna (a família não vê)…" aria-label="Nota interna" />
+            <button type="button" className="cv-btn largo" disabled={!nota.trim()} onClick={() => void salvarNota()}>Salvar nota</button>
+            <ul className="cv-lista-mini">
+              {notas.slice(0, 10).map((e) => <li key={e.id}><span>{e.texto}</span><small>{primeiro(nomePessoa(e.autor_id) || 'Equipe')} · {quando(e.created_at)}</small></li>)}
+            </ul>
+          </>
+        )}
+      </Secao>
+
+      <Secao titulo="Tarefas" icone={<ListTodo />} n={tarefas.filter((t) => !t.concluida_em).length}>
+        {!contatoId ? <p className="cv-dica">Cadastre o contato para criar tarefas.</p> : (
+          <>
+            <input className="cv-campo" value={tarefa} onChange={(e) => setTarefa(e.target.value)} placeholder="Ex.: ligar para confirmar a consulta" aria-label="Nova tarefa" />
+            <div className="cv-linha-add">
+              <input className="cv-campo" type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} aria-label="Prazo" />
+              <button type="button" className="cv-btn" disabled={!tarefa.trim()} onClick={() => void criarTarefa()}>Criar</button>
+            </div>
+            <ul className="cv-lista-mini">
+              {tarefas.map((t) => (
+                <li key={t.id} className={t.concluida_em ? 'feita' : ''}>
+                  <label className="cv-check"><input type="checkbox" checked={!!t.concluida_em} onChange={() => void concluir(t)} /> <span>{t.titulo}</span></label>
+                  {t.prazo && <small>{quando(t.prazo)}</small>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Secao>
+
+      {conversa && (
+        <Secao titulo="Informação da conversa" icone={<MessageCircle />}>
+          <dl className="cv-info">
+            <dt>Telefone</dt><dd>{telefoneBonito(conversa.telefone)}</dd>
+            <dt>Status</dt><dd>{resolvida ? 'Resolvida' : conversa.transferida_em ? `Transferida por ${primeiro(nomePessoa(conversa.transferida_por))}` : 'Aberta'}</dd>
+            <dt>Agente IA</dt><dd>{conversa.modo === 'ia' ? 'Ligado' : 'Desligado'}</dd>
+            <dt>Agente</dt><dd>{conversa.responsavel_id ? nomePessoa(conversa.responsavel_id) : 'Sem responsável'}</dd>
+            <dt>Conexão</dt><dd>{canal?.nome ?? '—'}</dd>
+            {conversa.created_at && <><dt>Criada em</dt><dd>{quando(conversa.created_at)}</dd></>}
+          </dl>
+        </Secao>
+      )}
+
+      {conversa && (
+        <div className="cv-ia">
+          <span><Bot /> <b>Agente IA</b><small>{conversa.modo === 'ia' ? 'Ativado nesta conversa' : 'Desativado'}</small></span>
+          <label className="eqw-chave"><input type="checkbox" checked={conversa.modo === 'ia'} onChange={(e) => void mudar(conversa, { modo: e.target.checked ? 'ia' : 'humano' }, e.target.checked ? 'IA ligada nesta conversa.' : 'IA desligada nesta conversa.')} /><i aria-hidden="true" /></label>
+          <p>O comportamento é definido por número em Equipe › WhatsApp › IA. <Link to={`/crm/simulador-ia?canal=${conversa.canal_id}`}>Testar no simulador</Link></p>
         </div>
       )}
-      <div className="wz-etq-add">
-        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Nova etiqueta (ex.: 1ª consulta)" aria-label="Nova etiqueta" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        <button type="button" className="wz-btn" onClick={add} disabled={!nova.trim()} aria-label="Adicionar etiqueta">+</button>
-      </div>
     </div>
   );
 };
@@ -683,15 +773,15 @@ const NovaConversa = ({ fechar, escolher }: { fechar: () => void; escolher: (con
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <div className="wz-modal-fundo" onClick={fechar}>
-      <div className="wz-modal" role="dialog" aria-modal="true" aria-label="Nova conversa" onClick={(e) => e.stopPropagation()}>
-        <header><b>Nova conversa</b><button type="button" className="wz-ico-btn" aria-label="Fechar" onClick={fechar}><X /></button></header>
-        <div className="wz-busca"><Search aria-hidden="true" /><input autoFocus type="search" placeholder="Nome, criança ou telefone do contato" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar contato" /></div>
-        <div className="wz-modal-lista">
-          {lista === null ? <p className="wz-vazio">Carregando…</p> : lista.length === 0 ? <p className="wz-vazio">Nenhum contato com telefone. Cadastre em Contatos.</p> : lista.map((c) => (
-            <button key={c.id} type="button" className="wz-item" onClick={() => escolher(c.id)}>
-              <Avatar nome={c.nome} tam={40} />
-              <span className="wz-item-corpo"><span className="wz-item-l1"><b>{c.nome}</b></span><span className="wz-item-l2"><span className="wz-previa">{telefoneBonito(c.telefone)}{c.crianca_nome ? ` · ${c.crianca_nome}` : ''}</span></span></span>
+    <div className="cv-gaveta-fundo centro" onClick={fechar}>
+      <div className="cv-modal" role="dialog" aria-modal="true" aria-label="Nova conversa" onClick={(e) => e.stopPropagation()}>
+        <header><b>Nova conversa</b><button type="button" className="cv-ico-btn" aria-label="Fechar" onClick={fechar}><X /></button></header>
+        <label className="cv-busca"><Search aria-hidden="true" /><input autoFocus type="search" placeholder="Nome, criança ou telefone do contato" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar contato" /></label>
+        <div className="cv-modal-lista">
+          {lista === null ? <p className="cv-vazio">Carregando…</p> : lista.length === 0 ? <p className="cv-vazio">Nenhum contato com telefone. Cadastre em Contatos.</p> : lista.map((c) => (
+            <button key={c.id} type="button" className="cv-item" onClick={() => escolher(c.id)}>
+              <Avatar nome={c.nome} />
+              <span className="cv-item-corpo"><span className="cv-item-l1"><b>{c.nome}</b></span><span className="cv-previa">{telefoneBonito(c.telefone)}{c.crianca_nome ? ` · ${c.crianca_nome}` : ''}</span></span>
             </button>
           ))}
         </div>

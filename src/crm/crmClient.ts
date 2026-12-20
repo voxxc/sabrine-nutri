@@ -227,6 +227,8 @@ export type WaCanal = {
   padrao: boolean;
   ultimo_erro: string | null;
   verificado_em: string | null;
+  /** titular do número (WhatsApp por pessoa) */
+  dono_id?: string | null;
 };
 export type WaConversa = {
   id: string;
