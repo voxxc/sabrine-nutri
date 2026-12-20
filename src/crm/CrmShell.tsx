@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { PAPEL_ROTULO } from '@/terapia/npClient';
+import { carregarMinhasCaixas, naoLidasPorCanal, type Caixa } from './waPessoa';
 import { contarNaoLidas } from './crmClient';
 import { AparenciaProvider, useAparencia } from './tema/aparencia';
 import './crm-temas.css';
@@ -136,6 +137,9 @@ const CrmShell = () => {
   const nav = useNavigate();
   const [aberto, setAberto] = useState(false);
   const [naoLidas, setNaoLidas] = useState(0);
+  // WhatsApp por pessoa: cada número da pessoa logada vira uma caixa de Conversas própria no menu
+  const [caixas, setCaixas] = useState<Caixa[]>([]);
+  const [naoLidasCaixa, setNaoLidasCaixa] = useState<Record<string, number>>({});
 
   useEffect(() => {
     document.title = 'CRM · Sabrine Nutri';
@@ -152,7 +156,13 @@ const CrmShell = () => {
   useEffect(() => setAberto(false), [loc.pathname]);
   useEffect(() => {
     if (!user || !ehCrm) return;
-    const contar = () => { void contarNaoLidas().then(setNaoLidas); };
+    const contar = () => {
+      void contarNaoLidas().then(setNaoLidas);
+      void carregarMinhasCaixas(user.id).then(async (cx) => {
+        setCaixas(cx);
+        setNaoLidasCaixa(await naoLidasPorCanal(cx.map((c) => c.id)));
+      });
+    };
     contar();
     const t = setInterval(() => { if (!document.hidden) contar(); }, 30000);
     return () => clearInterval(t);
@@ -176,7 +186,13 @@ const CrmShell = () => {
     { titulo: 'Dashboard', url: '/crm', icone: LayoutDashboard, fim: true },
     { titulo: 'Pipelines', url: '/crm/pipelines', icone: Columns3 },
     { titulo: 'Contatos', url: '/crm/contatos', icone: Contact },
-    { titulo: 'Conversas', url: '/crm/conversas', icone: MessageCircle, badge: naoLidas },
+    // sem número próprio: a caixa geral; com números: uma caixa por número (+ "Todas" para a administração)
+    ...(caixas.length === 0
+      ? [{ titulo: 'Conversas', url: '/crm/conversas', icone: MessageCircle, badge: naoLidas, fim: true }]
+      : [
+          ...(ehAdmin ? [{ titulo: 'Conversas — Todas', url: '/crm/conversas', icone: MessageCircle, badge: naoLidas, fim: true }] : []),
+          ...caixas.map((c) => ({ titulo: c.rotulo, url: `/crm/conversas/n/${c.id}`, icone: MessageCircle, badge: naoLidasCaixa[c.id] ?? 0 })),
+        ]),
     // quem não é admin não entra em Configurações: aqui só reconecta o WhatsApp quando ele cai
     ...(ehAdmin ? [] : [{ titulo: 'Conexão do WhatsApp', url: '/crm/whatsapp', icone: Smartphone }]),
     {

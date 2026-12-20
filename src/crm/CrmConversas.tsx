@@ -1,9 +1,10 @@
 // CRM · Conversas do WhatsApp (Evolution por QR code e API oficial da Meta, na mesma caixa).
 // Sem tempo real no servidor: a lista se atualiza a cada 8 s e a conversa aberta a cada 4 s.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
+import { carregarMinhasCaixas } from './waPessoa';
 import {
   carregarConfig, chamarFuncao, crm, dataHora, telefoneBonito,
   type CrmContato, type WaCanal, type WaConversa, type WaMensagem,
@@ -41,6 +42,9 @@ const LINK_CONFIG: Record<Filtro, [string, string]> = {
 
 const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) => {
   const { ehCrm, user } = useNpAuth();
+  // /crm/conversas/n/:canalId = caixa de um número só (WhatsApp por pessoa)
+  const { canalId } = useParams<{ canalId?: string }>();
+  const [caixaNome, setCaixaNome] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   const abertaId = params.get('c');
   const contatoParam = params.get('contato');
@@ -59,23 +63,32 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
   // ---------------------------------------------------------------- cargas
   const carregarLista = useCallback(async () => {
-    const { data } = await crm.from('wa_conversas').select(`${SELECT_CONV}, canal:wa_canais!inner(tipo)`).in('canal.tipo', TIPOS[tipoCanal])
-      .order('ultima_em', { ascending: false, nullsFirst: false }).limit(300);
+    let q = crm.from('wa_conversas').select(`${SELECT_CONV}, canal:wa_canais!inner(tipo)`).in('canal.tipo', TIPOS[tipoCanal]);
+    if (canalId) q = q.eq('canal_id', canalId);
+    const { data } = await q.order('ultima_em', { ascending: false, nullsFirst: false }).limit(300);
     setConversas((data ?? []) as WaConversa[]);
-  }, [tipoCanal]);
+  }, [tipoCanal, canalId]);
   useEffect(() => {
-    void crm.from('wa_canais').select('*').in('tipo', TIPOS[tipoCanal]).order('created_at').then(({ data }: { data: WaCanal[] | null }) => setCanais(data ?? []));
+    setConversas(null);
+    let qc = crm.from('wa_canais').select('*').in('tipo', TIPOS[tipoCanal]);
+    if (canalId) qc = qc.eq('id', canalId);
+    void qc.order('created_at').then(({ data }: { data: WaCanal[] | null }) => setCanais(data ?? []));
+    if (canalId && user) {
+      void carregarMinhasCaixas(user.id).then((cx) => setCaixaNome(cx.find((c) => c.id === canalId)?.rotulo ?? null));
+    } else setCaixaNome(null);
     void carregarLista();
     const t = setInterval(() => { if (!document.hidden) void carregarLista(); }, 8000);
     return () => clearInterval(t);
-  }, [carregarLista]);
+  }, [carregarLista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const carregarMensagens = useCallback(async (id: string) => {
     const { data } = await crm.from('wa_mensagens').select('*').eq('conversa_id', id).order('created_at', { ascending: false }).limit(300);
     const lista = ((data ?? []) as WaMensagem[]).reverse();
     setMensagens((atual) => {
       // mantém as provisórias que ainda não voltaram do servidor
-      const pendentes = atual.filter((m) => m.id.startsWith('tmp-') && m.conversa_id === id && !lista.some((x) => x.texto === m.texto && x.direcao === 'saida'));
+      // (com assinatura, o texto gravado é "*Nome:*\n" + o que foi digitado)
+      const pendentes = atual.filter((m) => m.id.startsWith('tmp-') && m.conversa_id === id
+        && !lista.some((x) => x.direcao === 'saida' && (x.texto === m.texto || !!x.texto?.endsWith(`\n${m.texto}`))));
       return [...lista, ...pendentes];
     });
     const faltam = lista.filter((m) => m.midia_path).map((m) => m.midia_path as string);
@@ -153,7 +166,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     };
     setMensagens((l) => [...l, tmp]);
     setTexto('');
-    const r = await chamarFuncao<{ conversa_id: string }>('wa-enviar', conversaId ? { conversa_id: conversaId, texto: msg } : { contato_id: novoContato?.id, texto: msg });
+    const r = await chamarFuncao<{ conversa_id: string }>('wa-enviar', conversaId ? { conversa_id: conversaId, texto: msg } : { contato_id: novoContato?.id, texto: msg, ...(canalId ? { canal_id: canalId } : {}) });
     if (r.error) {
       setMensagens((l) => l.map((m) => (m.id === tmp.id ? { ...m, status: 'erro', erro: r.error ?? null } : m)));
       setErro(r.error);
@@ -200,7 +213,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   if (canais && canais.length === 0) {
     return (
       <>
-        <CrmCabecalho titulo={TITULOS[tipoCanal][0]} enfase={TITULOS[tipoCanal][1]} />
+        <CrmCabecalho titulo={caixaNome ?? TITULOS[tipoCanal][0]} enfase={caixaNome ? `· ${canais?.[0]?.telefone ? telefoneBonito(canais[0].telefone) : canais?.[0]?.nome ?? ''}` : TITULOS[tipoCanal][1]} />
         <article className="cx-card">
           <h3>{tipoCanal === 'instagram' ? 'Nenhuma conta do Instagram conectada ainda' : tipoCanal === 'meta' ? 'Nenhum número da API oficial conectado ainda' : 'Nenhum WhatsApp conectado ainda'}</h3>
           <p>A administração conecta em <Link to={LINK_CONFIG[tipoCanal][0]}>{LINK_CONFIG[tipoCanal][1]}</Link>. Depois disso, as conversas aparecem aqui.</p>
@@ -214,7 +227,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
   return (
     <>
-      <CrmCabecalho titulo={TITULOS[tipoCanal][0]} enfase={TITULOS[tipoCanal][1]} />
+      <CrmCabecalho titulo={caixaNome ?? TITULOS[tipoCanal][0]} enfase={caixaNome ? `· ${canais?.[0]?.telefone ? telefoneBonito(canais[0].telefone) : canais?.[0]?.nome ?? ''}` : TITULOS[tipoCanal][1]} />
       <div className={`crm-chat ${mostrarPainel ? 'com-conversa' : ''}`}>
         <aside className="crm-chat-lista">
           <div className="crm-chat-filtros">

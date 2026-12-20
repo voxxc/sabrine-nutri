@@ -103,7 +103,7 @@ export const deBase64 = (b64: string) => {
 }
 
 // ------------------------------------------------------------------ conversa e mensagem
-type Canal = { id: string; tipo: string; criar_contato: boolean }
+type Canal = { id: string; tipo: string; criar_contato: boolean; dono_id?: string | null }
 
 /** Acha (ou cria) a conversa do número no canal e liga ao contato do CRM. */
 export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: string, nome: string | null, podeCriarContato: boolean, usuario?: string | null) {
@@ -123,7 +123,7 @@ export async function conversaDo(db: SupabaseClient, canal: Canal, telefone: str
     return atual
   }
   let contato = ig ? null : await acharContato(db, k)
-  if (!contato && podeCriarContato && canal.criar_contato) contato = await criarContato(db, ig ? null : tel, nome ?? (usuario ? `@${usuario}` : null), ig ? 'instagram' : 'whatsapp')
+  if (!contato && podeCriarContato && canal.criar_contato) contato = await criarContato(db, ig ? null : tel, nome ?? (usuario ? `@${usuario}` : null), ig ? 'instagram' : 'whatsapp', canal.dono_id ?? null)
   const { data: nova, error } = await db.from('wa_conversas')
     .insert({ canal_id: canal.id, telefone: tel, nome, usuario: usuario ?? null, contato_id: contato })
     .select('*').single()
@@ -144,7 +144,8 @@ async function acharContato(db: SupabaseClient, k: string) {
 }
 
 /** Número novo escrevendo: vira contato na 1ª etapa do funil padrão, origem WhatsApp. */
-async function criarContato(db: SupabaseClient, tel: string | null, nome: string | null, origemNome: 'whatsapp' | 'instagram' = 'whatsapp') {
+// Número com titular (WhatsApp por pessoa): o contato novo já entra com a titular como responsável.
+async function criarContato(db: SupabaseClient, tel: string | null, nome: string | null, origemNome: 'whatsapp' | 'instagram' = 'whatsapp', responsavel: string | null = null) {
   const { data: funil } = await db.from('crm_funis').select('id').eq('padrao', true).eq('arquivado', false).maybeSingle()
   if (!funil) return null
   const { data: etapa } = await db.from('crm_etapas').select('id').eq('funil_id', funil.id).order('ordem').limit(1).maybeSingle()
@@ -159,6 +160,7 @@ async function criarContato(db: SupabaseClient, tel: string | null, nome: string
     origem_id: origem?.id ?? null,
     posicao: ((ult?.[0]?.posicao as number | undefined) ?? 0) + 1000,
     criado_por: null,
+    responsavel_id: responsavel,
   }).select('id').single()
   if (error) { console.error('criarContato', error.message); return null }
   return data.id as string

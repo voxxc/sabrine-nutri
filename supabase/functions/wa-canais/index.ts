@@ -12,6 +12,15 @@ import {
 //  apagar            {canal_id}             apaga o canal, as conversas e as mensagens
 //  salvar_meta       {canal_id?, nome, app_id, waba_id, phone_number_id, app_secret?, token?}
 //  testar_meta       {canal_id}
+// WhatsApp por pessoa (Configurações › Equipe › WhatsApp, modelo do CRM Solvenza):
+//  pessoa_canais     {user_id}              números da pessoa: os dela (titular) + os compartilhados (vinculada)
+//                                           — admin, ou a própria pessoa
+//  criar_evolution   {nome, dono_id}        cria a instância já com titular
+//  definir_dono      {canal_id, user_id|null} passa o número (Evolution ou Meta) para a pessoa / tira o titular
+//  vincular          {canal_id, user_id}    número compartilhado: a pessoa passa a usar o número da titular
+//  desvincular       {canal_id, user_id}    tira só essa pessoa (o número continua no ar)
+//  config_pessoa     {canal_id, user_id, nav_label?, assinatura?, assinatura_ativa?}
+//                                           nome do botão no menu e assinatura — admin, ou a própria pessoa
 // Segredos da Meta vão para wa_segredos e nunca voltam ao navegador (campo vazio = mantém o atual).
 
 const novaInstancia = () => `sabrine-${crypto.randomUUID().slice(0, 8)}`
@@ -58,6 +67,31 @@ serve(async (req) => {
       return json({ perfil, midias: midias?.data ?? [] })
     }
 
+    // ---------------------------------------------------------------- WhatsApp por pessoa (leitura e config própria)
+    const pessoaAlvo = String(body.user_id ?? '')
+    if (acao === 'pessoa_canais') {
+      if (!pessoaAlvo) return json({ error: 'Falta a pessoa.' }, 400)
+      if (!eu.admin && pessoaAlvo !== eu.id) return json({ error: 'Só a administração vê os números de outra pessoa.' }, 403)
+      return json({ canais: await canaisDaPessoa(pessoaAlvo) })
+    }
+    if (acao === 'config_pessoa') {
+      if (!pessoaAlvo) return json({ error: 'Falta a pessoa.' }, 400)
+      if (!eu.admin && pessoaAlvo !== eu.id) return json({ error: 'Só a administração muda a configuração de outra pessoa.' }, 403)
+      const { data: c } = await db.from('wa_canais').select('id, dono_id').eq('id', String(body.canal_id ?? '')).maybeSingle()
+      if (!c) return json({ error: 'Número não encontrado.' }, 404)
+      const { data: lig } = await db.from('wa_canal_pessoas').select('vinculado').eq('canal_id', c.id).eq('user_id', pessoaAlvo).maybeSingle()
+      const titular = c.dono_id === pessoaAlvo
+      if (!titular && !lig?.vinculado) return json({ error: 'Esta pessoa não usa este número.' }, 400)
+      const texto = (v: unknown, max: number) => { const t = String(v ?? '').trim().replace(/[*_~`]/g, ''); return t ? t.slice(0, max) : null }
+      const linha: Record<string, unknown> = { canal_id: c.id, user_id: pessoaAlvo, vinculado: !titular }
+      if ('nav_label' in body) linha.nav_label = texto(body.nav_label, 40)
+      if ('assinatura' in body) linha.assinatura = texto(body.assinatura, 60)
+      if ('assinatura_ativa' in body) linha.assinatura_ativa = body.assinatura_ativa === null ? null : !!body.assinatura_ativa
+      const { error } = await db.from('wa_canal_pessoas').upsert(linha, { onConflict: 'canal_id,user_id' })
+      if (error) throw new Error(error.message)
+      return json({ ok: true })
+    }
+
     // Atendente/nutricionista: só reconectar um número que já existe (gerar QR de novo e conferir o status).
     // Criar, apagar, desconectar e mexer em chaves continua só para a administração.
     const RECONEXAO = ['qr', 'atualizar']
@@ -76,6 +110,8 @@ serve(async (req) => {
     // ---------------------------------------------------------------- Evolution (QR code)
     if (acao === 'criar_evolution') {
       const nome = String(body.nome ?? '').trim().slice(0, 60) || 'WhatsApp'
+      const dono = body.dono_id ? String(body.dono_id) : null
+      if (dono && !(await ehDaEquipe(dono))) return json({ error: 'Escolha uma pessoa da equipe do CRM.' }, 400)
       const instancia = novaInstancia()
       const webhook = await urlWebhookEvolution()
       const criado = await evo('/instance/create', {
@@ -98,7 +134,7 @@ serve(async (req) => {
       }).catch((e) => console.error('webhook/set', e.message))
       const qr = criado?.qrcode?.base64 ?? null
       const { data, error } = await db.from('wa_canais').insert({
-        tipo: 'evolution', nome, instancia, status: qr ? 'aguardando_qr' : 'desconectado', qrcode: qr, padrao: await primeiroCanal(),
+        tipo: 'evolution', nome, instancia, status: qr ? 'aguardando_qr' : 'desconectado', qrcode: qr, padrao: await primeiroCanal(), dono_id: dono,
       }).select('*').single()
       if (error) { await evo(`/instance/delete/${instancia}`, { method: 'DELETE' }).catch(() => {}); throw new Error(error.message) }
       return json({ canal: data })
@@ -154,6 +190,33 @@ serve(async (req) => {
         if (outro) await db.from('wa_canais').update({ padrao: true }).eq('id', outro.id)
       }
       return json({ ok: true })
+    }
+
+    // ---------------------------------------------------------------- WhatsApp por pessoa (admin)
+    if (acao === 'definir_dono') {
+      const c = await canalPorId()
+      if (c.tipo === 'instagram') return json({ error: 'O Instagram não tem titular.' }, 400)
+      const dono = body.user_id ? String(body.user_id) : null
+      if (dono && !(await ehDaEquipe(dono))) return json({ error: 'Escolha uma pessoa da equipe do CRM.' }, 400)
+      const { data, error } = await db.from('wa_canais').update({ dono_id: dono }).eq('id', c.id).select('*').single()
+      if (error) throw new Error(error.message)
+      // a nova titular deixa de ser "vinculada" (a configuração dela continua)
+      if (dono) await db.from('wa_canal_pessoas').update({ vinculado: false }).eq('canal_id', c.id).eq('user_id', dono)
+      return json({ canal: data })
+    }
+    if (acao === 'vincular' || acao === 'desvincular') {
+      const c = await canalPorId()
+      if (!pessoaAlvo || !(await ehDaEquipe(pessoaAlvo))) return json({ error: 'Escolha uma pessoa da equipe do CRM.' }, 400)
+      if (acao === 'vincular') {
+        if (c.tipo !== 'evolution' && c.tipo !== 'meta') return json({ error: 'Só números de WhatsApp podem ser compartilhados.' }, 400)
+        if (c.dono_id === pessoaAlvo) return json({ error: 'Esta pessoa já é a titular deste número.' }, 400)
+        const { error } = await db.from('wa_canal_pessoas').upsert({ canal_id: c.id, user_id: pessoaAlvo, vinculado: true }, { onConflict: 'canal_id,user_id' })
+        if (error) throw new Error(error.message)
+      } else {
+        const { error } = await db.from('wa_canal_pessoas').delete().eq('canal_id', c.id).eq('user_id', pessoaAlvo).eq('vinculado', true)
+        if (error) throw new Error(error.message)
+      }
+      return json({ canais: await canaisDaPessoa(pessoaAlvo) })
     }
 
     // ---------------------------------------------------------------- Meta (API oficial)
@@ -246,6 +309,44 @@ serve(async (req) => {
     const { data, error } = await db.from('wa_canais').update(patch).eq('id', c.id).select('*').single()
     if (error) throw new Error(error.code === '23505' ? 'Essa conta do Instagram já está em outro canal.' : error.message)
     return data
+  }
+
+  async function ehDaEquipe(uid: string) {
+    const { data } = await db.from('np_perfis').select('papel, status').eq('user_id', uid).maybeSingle()
+    return !!data && data.status === 'ativo' && ['admin', 'profissional', 'atendente'].includes(data.papel)
+  }
+
+  // Números da pessoa: os dela (titular) + os compartilhados em que ela está vinculada, com a configuração dela,
+  // quem mais usa cada número e quantas conversas ele tem.
+  async function canaisDaPessoa(uid: string) {
+    const campos = 'id, tipo, nome, status, telefone, qrcode, ultimo_erro, padrao, criar_contato, dono_id, created_at'
+    const { data: links } = await db.from('wa_canal_pessoas').select('canal_id, vinculado').eq('user_id', uid)
+    const vincIds = (links ?? []).filter((l: any) => l.vinculado).map((l: any) => l.canal_id)
+    const { data: meus } = await db.from('wa_canais').select(campos).eq('dono_id', uid).in('tipo', ['evolution', 'meta']).order('created_at')
+    const { data: vinc } = vincIds.length ? await db.from('wa_canais').select(campos).in('id', vincIds).order('created_at') : { data: [] }
+    const lista = [...(meus ?? []), ...(vinc ?? [])] as any[]
+    if (!lista.length) return []
+    const ids = lista.map((c) => c.id)
+    const { data: pessoas } = await db.from('wa_canal_pessoas').select('*').in('canal_id', ids)
+    const contagem: Record<string, number> = {}
+    await Promise.all(ids.map(async (id) => {
+      const { count } = await db.from('wa_conversas').select('id', { count: 'exact', head: true }).eq('canal_id', id)
+      contagem[id] = count ?? 0
+    }))
+    return lista.map((c) => {
+      const minha = (pessoas ?? []).find((p: any) => p.canal_id === c.id && p.user_id === uid)
+      const vinculados = (pessoas ?? []).filter((p: any) => p.canal_id === c.id && p.vinculado).map((p: any) => p.user_id)
+      return {
+        ...c,
+        vinculada: c.dono_id !== uid,
+        vinculados,
+        compartilhado: vinculados.length > 0,
+        conversas: contagem[c.id] ?? 0,
+        nav_label: minha?.nav_label ?? null,
+        assinatura: minha?.assinatura ?? null,
+        assinatura_ativa: minha?.assinatura_ativa ?? null,
+      }
+    })
   }
 
   // confere o token e o número na Graph API; assina o app no WABA para receber mensagens

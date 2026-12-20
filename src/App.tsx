@@ -121,6 +121,7 @@ export default function App() {
               <Route index element={<CrmDashboard />} />
               <Route path="pipelines" element={<CrmFunil />} />
               <Route path="conversas" element={<CrmConversas />} />
+              <Route path="conversas/n/:canalId" element={<CrmConversas />} />
               <Route path="whatsapp-meta" element={<CrmConversas filtro="meta" />} />
               <Route path="whatsapp-meta/disparos" element={<WaMetaDisparos />} />
               <Route path="whatsapp-meta/config" element={<WaMetaConfig />} />

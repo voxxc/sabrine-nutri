@@ -20,7 +20,7 @@ export const CrmCabecalho = ({ titulo, enfase, acoes, sub }: { titulo: string; e
 );
 
 /** Janela central (no celular sobe de baixo), fecha com Esc e clique fora. */
-export const CrmJanela = ({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: ReactNode }) => {
+export const CrmJanela = ({ titulo, aoFechar, children, classe }: { titulo: string; aoFechar: () => void; children: ReactNode; classe?: string }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
@@ -32,7 +32,7 @@ export const CrmJanela = ({ titulo, aoFechar, children }: { titulo: string; aoFe
   }, [aoFechar]);
   return (
     <div className="cx-janela-fundo" onClick={aoFechar}>
-      <div className="cx-janela" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
+      <div className={`cx-janela ${classe ?? ''}`} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
         <div className="cx-janela-cab">
           <h2>{titulo}</h2>
           <button type="button" className="cx-janela-x" onClick={aoFechar} aria-label="Fechar">

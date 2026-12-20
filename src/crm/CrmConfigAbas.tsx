@@ -8,7 +8,8 @@ import { CrmSecao } from './CrmConfigLayout';
 import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
 import { CrmMetaLeadsConfig } from './CrmMetaLeadsConfig';
 import { chamarFuncao, crm, dataHora } from './crmClient';
-import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Stethoscope, UserPlus, Users } from 'lucide-react';
+import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Smartphone, Stethoscope, UserPlus, Users } from 'lucide-react';
+import { CrmEquipeWhatsApp } from './CrmEquipeWhatsApp';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p> : null);
@@ -213,6 +214,10 @@ const EqPapel = ({ papel }: { papel: string }) => <span className={`eq-badge eq-
 const EqSituacao = ({ status }: { status: string }) => (
   <span className={`eq-badge ${status === 'ativo' ? 'eq-ativo' : 'eq-bloq'}`}><i />{status === 'ativo' ? 'Ativo' : 'Bloqueado'}</span>
 );
+const EqNumeros = ({ n }: { n?: { total: number; on: number } }) => (
+  !n ? <span className="eq-suave">—</span>
+    : <span className={`eq-badge ${n.on === n.total ? 'eq-ativo' : 'eq-bloq'}`}><i />{n.total} {n.total === 1 ? 'número' : 'números'}{n.on !== n.total ? ` · ${n.total - n.on} fora` : ''}</span>
+);
 const dataBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
 export const CrmConfigEquipe = () => {
@@ -223,6 +228,17 @@ export const CrmConfigEquipe = () => {
   const [ocupado, setOcupado] = useState(false);
   const [busca, setBusca] = useState('');
   const [selId, setSelId] = useState<string | null>(null);
+  const [waPessoa, setWaPessoa] = useState<Pessoa | null>(null);
+  const [numeros, setNumeros] = useState<Record<string, { total: number; on: number }>>({});
+  const carregarNumeros = useCallback(async () => {
+    const { data } = await crm.from('wa_canais').select('dono_id, status').not('dono_id', 'is', null).in('tipo', ['evolution', 'meta']);
+    const r: Record<string, { total: number; on: number }> = {};
+    for (const c of (data ?? []) as { dono_id: string; status: string }[]) {
+      const x = (r[c.dono_id] ??= { total: 0, on: 0 }); x.total++; if (c.status === 'conectado') x.on++;
+    }
+    setNumeros(r);
+  }, []);
+  useEffect(() => { void carregarNumeros(); }, [carregarNumeros]);
   const carregar = useCallback(async () => {
     const { data } = await crm.from('np_perfis').select('user_id, nome, email, papel, status, created_at').in('papel', ['admin', 'profissional', 'atendente']).order('nome');
     setPessoas((data ?? []) as Pessoa[]);
@@ -321,7 +337,7 @@ export const CrmConfigEquipe = () => {
           </div>
           <div className="eq-rolagem">
             <table className="eq-tabela">
-              <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th>Cadastro</th></tr></thead>
+              <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>WhatsApp</th><th>Situação</th><th>Cadastro</th><th /></tr></thead>
               <tbody>
                 {visiveis.map((p) => (
                   <tr key={p.user_id} className={sel?.user_id === p.user_id ? 'sel' : ''} onClick={() => setSelId(p.user_id)}
@@ -334,8 +350,10 @@ export const CrmConfigEquipe = () => {
                     </td>
                     <td className="eq-suave">{p.email ?? '—'}</td>
                     <td><EqPapel papel={p.papel} /></td>
+                    <td><EqNumeros n={numeros[p.user_id]} /></td>
                     <td><EqSituacao status={p.status} /></td>
                     <td className="eq-suave eq-num">{dataBr(p.created_at)}</td>
+                    <td className="eq-acao"><button type="button" className="eq-btn-ico" title={`WhatsApp de ${p.nome}`} aria-label={`WhatsApp de ${p.nome}`} onClick={(e) => { e.stopPropagation(); setWaPessoa(p); }}><Smartphone /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -354,8 +372,9 @@ export const CrmConfigEquipe = () => {
                 <b>{sel.nome}{sel.user_id === user?.id && <small> (você)</small>}</b>
                 <EqPapel papel={sel.papel} />
               </div>
-              <div className="eq-atalhos">
+              <div className="eq-atalhos tres">
                 <button type="button" disabled={ocupado} onClick={() => trocarSenha(sel)}><KeyRound /> Trocar senha</button>
+                <button type="button" onClick={() => setWaPessoa(sel)}><Smartphone /> WhatsApp</button>
                 {sel.user_id !== user?.id
                   ? <button type="button" disabled={ocupado} onClick={() => alternar(sel)}>{sel.status === 'ativo' ? <><Lock /> Bloquear</> : <><LockOpen /> Liberar</>}</button>
                   : <button type="button" disabled title="Você não pode bloquear a própria conta"><Lock /> Bloquear</button>}
@@ -366,11 +385,13 @@ export const CrmConfigEquipe = () => {
               <div className="eq-info"><CalendarDays /><span>Na equipe desde {dataBr(sel.created_at)}</span></div>
               <hr />
               <div className="eq-linha"><span>Situação</span><EqSituacao status={sel.status} /></div>
+              <button type="button" className="eq-linha eq-linha-btn" onClick={() => setWaPessoa(sel)}><span>WhatsApp</span><EqNumeros n={numeros[sel.user_id]} /></button>
               <div className="eq-linha eq-linha-col"><span>O que acessa</span><small>{PAPEL_ACESSO[sel.papel] ?? '—'}</small></div>
             </>
           ) : <p className="eq-vazio">Selecione uma pessoa.</p>}
         </aside>
       </div>
+      {waPessoa && <CrmEquipeWhatsApp pessoa={waPessoa} equipe={todos} aoFechar={() => { setWaPessoa(null); void carregarNumeros(); }} />}
     </div>
   );
 };
