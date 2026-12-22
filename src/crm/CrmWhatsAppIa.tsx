@@ -12,10 +12,12 @@ export type Publico = 'lead' | 'outros';
 export type PerfilIa = {
   ligada: boolean; persona: string; objetivo: string; passar_humano: string; fora_horario_msg: string;
   sempre: boolean; hora_ini: string; hora_fim: string; dias: number[];
+  agendar: boolean; confirmar_vespera: boolean; lembrete_horas: number | null; lembrete_msg: string;
 };
 export const perfilVazio = (): PerfilIa => ({
   ligada: false, persona: '', objetivo: '', passar_humano: '', fora_horario_msg: '',
   sempre: false, hora_ini: '08:00', hora_fim: '18:00', dias: [1, 2, 3, 4, 5],
+  agendar: true, confirmar_vespera: true, lembrete_horas: null, lembrete_msg: '',
 });
 export const PUBLICO_DICA: Record<Publico, string> = {
   lead: 'Contatos que estão no funil do CRM (vieram de anúncio, site, indicação…).',
@@ -42,6 +44,7 @@ export const CrmWhatsAppIa = ({ canais }: { canais: WaCanalPessoa[] }) => {
         base[r.canal_id][r.publico] = {
           ligada: r.ligada, persona: r.persona, objetivo: r.objetivo, passar_humano: r.passar_humano, fora_horario_msg: r.fora_horario_msg,
           sempre: r.sempre, hora_ini: r.hora_ini, hora_fim: r.hora_fim, dias: (r.dias ?? []).map(Number),
+          agendar: r.agendar ?? true, confirmar_vespera: r.confirmar_vespera ?? true, lembrete_horas: r.lembrete_horas ?? null, lembrete_msg: r.lembrete_msg ?? '',
         };
       }
       setCfg({ ...base });
@@ -133,6 +136,29 @@ export const CrmWhatsAppIa = ({ canais }: { canais: WaCanalPessoa[] }) => {
           <textarea className="cx-input" rows={2} value={p.fora_horario_msg} onChange={(e) => mudar({ fora_horario_msg: e.target.value })}
             placeholder={p.sempre ? '(24 h ligado — sem mensagem de fora do horário)' : 'Ex.: Nosso horário é de segunda a sexta, das 8h às 18h. Respondemos assim que voltarmos! 💚'} />
         </label>
+      </div>
+
+      <div className="eqw-caixa">
+        <div className="eqw-linha eqw-sem-borda"><span><b>Marcar consulta na agenda</b><br /><small>A IA oferece os horários livres da Agenda (Gestão) e marca quando a família escolhe.</small></span>
+          <label className="eqw-chave"><input type="checkbox" checked={p.agendar} onChange={(e) => mudar({ agendar: e.target.checked })} /><i aria-hidden="true" /></label>
+        </div>
+        {publico === 'lead' && (
+          <div className="eqw-linha eqw-sem-borda"><span><b>Confirmar a consulta na véspera</b><br /><small>Mensagem automática no dia anterior, entre 9h e 19h. A resposta da família marca a consulta como confirmada.</small></span>
+            <label className="eqw-chave"><input type="checkbox" checked={p.confirmar_vespera} onChange={(e) => mudar({ confirmar_vespera: e.target.checked })} /><i aria-hidden="true" /></label>
+          </div>
+        )}
+        <div className="eqw-linha eqw-sem-borda"><span><b>Lembrar quem parou de responder</b><br /><small>Uma vez por silêncio, dentro do horário da IA. Em branco = não lembra.</small></span>
+          <label className="cx-campo eqw-lembrete-horas"><span>Depois de (horas)</span>
+            <input className="cx-input" type="number" min={2} max={720} value={p.lembrete_horas ?? ''} placeholder="Ex.: 24"
+              onChange={(e) => mudar({ lembrete_horas: e.target.value === '' ? null : Math.max(2, Math.min(720, Number(e.target.value) || 2)) })} />
+          </label>
+        </div>
+        {p.lembrete_horas != null && (
+          <label className="cx-campo"><span>Mensagem do lembrete</span>
+            <textarea className="cx-input" rows={2} value={p.lembrete_msg} onChange={(e) => mudar({ lembrete_msg: e.target.value })}
+              placeholder="Ex.: Oi! Ficou alguma dúvida sobre a consulta? Se quiser, vejo um horário para vocês." />
+          </label>
+        )}
       </div>
 
       {msg && <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}

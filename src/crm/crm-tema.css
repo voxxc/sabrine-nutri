@@ -962,3 +962,14 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .cv-faixa .cv-btn { min-height: 26px; padding: 3px 10px; font-size: 12px; }
 @media (min-width: 1700px) { .cv-bolha { max-width: 65%; } }
+
+/* simulador · triagem que a IA preencheria */
+.sim-triagem { margin-top: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 12.5px; }
+.sim-triagem dl { display: grid; gap: 6px; margin: 8px 0 0; }
+.sim-triagem dl div { display: grid; grid-template-columns: 92px 1fr; gap: 6px; }
+.sim-triagem dt { color: var(--muted-foreground); }
+.sim-triagem dd { margin: 0; }
+/* conversas · transcrição do áudio */
+.cv-transcricao { display: block; margin-top: 4px; font-size: 12.5px; font-style: italic; opacity: .85; white-space: pre-wrap; }
+.eqw-linha small { color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+.eqw-lembrete-horas { width: 130px; flex-shrink: 0; }

@@ -60,3 +60,4 @@
   .ges-horarios li { grid-template-columns: 1fr; gap: 6px; }
   .ges-detalhe div { grid-template-columns: 1fr; gap: 2px; }
 }
+.ges-link { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; text-decoration: underline; cursor: pointer; }

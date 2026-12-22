@@ -1,4 +1,5 @@
 import { atenderComIa } from '../_shared/ia.ts'
+import { transcrever } from '../_shared/stt.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { admin, conversaDo, deBase64, gravarMensagem, iguais, salvarMidia, segredoWebhookEvolution, telefoneCanonico } from '../_shared/wa.ts'
 
@@ -112,9 +113,10 @@ serve(async (req) => {
         const conversa = await conversaDo(db, canal, numero, saida ? null : d.pushName ?? null, !saida)
 
         let midia_path: string | null = null
+        let bytes: Uint8Array | null = null
         const b64 = d.message?.base64 ?? (ev.data?.message?.base64)
         if (b64 && ['imagem', 'video', 'audio', 'documento', 'figurinha'].includes(tipo)) {
-          try { midia_path = await salvarMidia(db, canal.id, conversa.id, deBase64(b64), mime ?? 'application/octet-stream', nome) }
+          try { bytes = deBase64(b64); midia_path = await salvarMidia(db, canal.id, conversa.id, bytes, mime ?? 'application/octet-stream', nome) }
           catch (e) { console.error('mídia', (e as Error).message) }
         }
         const ts = Number(d.messageTimestamp ?? 0)
@@ -124,8 +126,16 @@ serve(async (req) => {
           externo_id: d.key?.id ?? null,
           quando: ts ? new Date(ts * 1000) : null,
         })
-        // Atendimento IA: só mensagem nova de texto da família, conversa 1:1, número conectado
-        if (!saida && !g.repetida && tipo === 'texto' && texto?.trim()) {
+        // Áudio da família: transcreve (Gemini por padrão) e a transcrição fica na mensagem
+        let ouviu = false
+        if (!saida && !g.repetida && g.id && tipo === 'audio' && bytes) {
+          try {
+            const t = await transcrever(db, bytes, mime ?? 'audio/ogg')
+            if (t) { await db.from('wa_mensagens').update({ transcricao: t }).eq('id', g.id); ouviu = true }
+          } catch (e) { console.error('transcrição', (e as Error).message) }
+        }
+        // Atendimento IA: mensagem nova da família (texto, ou áudio transcrito), conversa 1:1, número conectado
+        if (!saida && !g.repetida && ((tipo === 'texto' && texto?.trim()) || ouviu)) {
           try { await atenderComIa(db, canal, conversa.id) } catch (e) { console.error('ia', (e as Error).message) }
         }
       }

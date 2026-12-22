@@ -165,7 +165,7 @@ const GesAgenda = () => {
                     <button key={k.id} type="button" className={`ges-evento ges-consulta ${k.status} t-${k.tipo}`}
                       style={{ top: topo(m), height: Math.max(26, (k.duracao_min / 60) * PX_HORA - 2) }} onClick={() => setAberta(k)}>
                       <b>{horaTxt(k.inicio)} · {k.crm_contatos?.crianca_nome || k.crm_contatos?.nome || 'Contato'}</b>
-                      <small>{nomeTipo(k.tipo)}{k.status !== 'agendada' ? ` · ${STATUS_CONSULTA[k.status]}` : ''}</small>
+                      <small>{nomeTipo(k.tipo)}{k.status !== 'agendada' ? ` · ${STATUS_CONSULTA[k.status]}` : k.confirmada_em ? ' · Confirmada' : ''}{k.marcada_por === 'ia' ? ' · pela IA' : ''}</small>
                     </button>
                   );
                 })}
@@ -238,7 +238,7 @@ const NovaConsulta = ({ inicial, tipos, pessoas, userId, aoFechar, aoCriar }: {
     if (!contato) { setErro('Escolha o paciente.'); return; }
     setSalvando(true); setErro('');
     const { data, error } = await crm.from('crm_consultas').insert({
-      contato_id: contato.id, profissional_id: f.profissional || null, tipo: f.tipo,
+      contato_id: contato.id, profissional_id: f.profissional || null, tipo: f.tipo, marcada_por: 'equipe',
       inicio: new Date(`${f.data}T${f.hora}:00`).toISOString(), duracao_min: tipo?.duracao_min ?? 60,
     }).select('*, crm_contatos(id, nome, crianca_nome, crianca_nascimento, telefone, objetivo)').single();
     setSalvando(false);
@@ -324,6 +324,14 @@ const DetalheConsulta = ({ consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, ao
         {c?.crianca_nascimento && <div><dt>Idade</dt><dd>{idadeTexto(c.crianca_nascimento)}</dd></div>}
         {c?.objetivo && <div><dt>Objetivo</dt><dd>{OBJETIVO_ROTULO[c.objetivo]}</dd></div>}
         <div><dt>Com</dt><dd>{pessoas.find((p) => p.user_id === k.profissional_id)?.nome ?? '—'}</dd></div>
+        {k.marcada_por === 'ia' && <div><dt>Marcada</dt><dd>Pela IA de atendimento</dd></div>}
+        {k.status === 'agendada' && (
+          <div><dt>Confirmação</dt><dd>
+            {k.confirmada_em ? `Confirmada em ${new Date(k.confirmada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`
+              : k.confirmacao_enviada_em ? 'Mensagem da véspera enviada, aguardando resposta' : 'Ainda não confirmada'}
+            {!k.confirmada_em && <> · <button type="button" className="ges-link" onClick={() => void gravar({ confirmada_em: new Date().toISOString() })}>Marcar como confirmada</button></>}
+          </dd></div>
+        )}
       </dl>
       <label className="cx-campo"><span>Situação</span>
         <select className="cx-input" value={k.status} onChange={(e) => void gravar({ status: e.target.value as ConsultaStatus })}>
@@ -333,7 +341,7 @@ const DetalheConsulta = ({ consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, ao
       {remarcar ? (
         <form className="cx-form-grade" onSubmit={async (e) => {
           e.preventDefault();
-          if (await gravar({ inicio: new Date(`${remarcar.data}T${remarcar.hora}:00`).toISOString() })) setRemarcar(null);
+          if (await gravar({ inicio: new Date(`${remarcar.data}T${remarcar.hora}:00`).toISOString(), confirmada_em: null, confirmacao_enviada_em: null })) setRemarcar(null);
         }}>
           <label className="cx-campo"><span>Novo dia</span><input className="cx-input" type="date" value={remarcar.data} onChange={(e) => setRemarcar({ ...remarcar, data: e.target.value })} required /></label>
           <label className="cx-campo"><span>Nova hora</span><input className="cx-input" type="time" step={900} value={remarcar.hora} onChange={(e) => setRemarcar({ ...remarcar, hora: e.target.value })} required /></label>

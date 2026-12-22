@@ -85,6 +85,7 @@ const Passo = ({ n, titulo, sub, children }: { n: number; titulo: string; sub: s
 const MODELOS: Record<string, string[]> = {
   deepgram: ['nova-3', 'nova-2'],
   'openai-stt': ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'],
+  'gemini-stt': ['gemini-2.5-flash', 'gemini-2.5-pro'],
   gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
   openai: ['gpt-4.1-mini', 'gpt-4.1'],
   deepseek: ['deepseek-chat', 'deepseek-reasoner'],
@@ -96,7 +97,7 @@ export const CrmConfigIA = () => {
   const [salvo, setSalvo] = useState('');
   if (!aj) return <p className="cx-lead">Carregando…</p>;
   const mudar = async (patch: Partial<Ajustes>) => { if (await salvar(patch)) { setSalvo('Salvo.'); setTimeout(() => setSalvo(''), 1500); } };
-  const sttLista = MODELOS[aj.stt_provedor === 'openai' ? 'openai-stt' : 'deepgram'];
+  const sttLista = MODELOS[aj.stt_provedor === 'openai' ? 'openai-stt' : aj.stt_provedor === 'gemini' ? 'gemini-stt' : 'deepgram'];
   const iaLista = MODELOS[aj.ia_provedor];
   return (
     <>
@@ -105,8 +106,8 @@ export const CrmConfigIA = () => {
         <section className="cx-bloco">
           <h3 className="cx-bloco-titulo">Transcrição (STT)</h3>
           <Passo n={1} titulo="Provedor (API)" sub="Qual serviço transcreve o áudio das consultas, ligações e mensagens de voz.">
-            <select className="cx-input cx-curto" value={aj.stt_provedor} onChange={(e) => void mudar({ stt_provedor: e.target.value, stt_modelo: e.target.value === 'openai' ? 'gpt-4o-transcribe' : 'nova-3' })}>
-              <option value="deepgram">Deepgram</option><option value="openai">OpenAI</option>
+            <select className="cx-input cx-curto" value={aj.stt_provedor} onChange={(e) => void mudar({ stt_provedor: e.target.value, stt_modelo: e.target.value === 'openai' ? 'gpt-4o-transcribe' : e.target.value === 'gemini' ? 'gemini-2.5-flash' : 'nova-3' })}>
+              <option value="gemini">Google Gemini</option><option value="deepgram">Deepgram</option><option value="openai">OpenAI</option>
             </select>
           </Passo>
           <Passo n={2} titulo="Modelo" sub="Modelos mais novos erram menos nomes de alimentos e termos clínicos.">

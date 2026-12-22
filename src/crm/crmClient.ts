@@ -270,6 +270,7 @@ export type WaMensagem = {
   criado_em_whatsapp: string | null;
   created_at: string;
   origem?: 'crm' | 'celular' | 'ia' | null;
+  transcricao?: string | null;
 };
 export const STATUS_CANAL: Record<WaCanal['status'], string> = {
   desconectado: 'Desconectado', aguardando_qr: 'Aguardando leitura do QR', conectado: 'Conectado', erro: 'Com erro',
@@ -312,6 +313,7 @@ export type CrmConsulta = {
   id: string; contato_id: string; profissional_id: string | null; inicio: string; duracao_min: number;
   tipo: 'primeira' | 'retorno' | 'avaliacao' | 'outra'; status: ConsultaStatus; observacao: string | null; created_at: string;
   valor?: number | null;
+  marcada_por?: 'ia' | 'equipe' | null; confirmacao_enviada_em?: string | null; confirmada_em?: string | null;
 };
 export const TIPO_CONSULTA: Record<CrmConsulta['tipo'], string> = { primeira: 'Primeira consulta', retorno: 'Retorno', avaliacao: 'Avaliação', outra: 'Outra' };
 export const STATUS_CONSULTA: Record<ConsultaStatus, string> = { agendada: 'Agendada', realizada: 'Realizada', faltou: 'Não compareceu', cancelada: 'Cancelada' };

@@ -489,6 +489,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
                   {b.m.direcao === 'saida' && <span className="cv-autor">{autoria(b.m)}</span>}
                   <Midia m={b.m} url={b.m.midia_path ? urls[b.m.midia_path] : undefined} />
                   {b.m.texto && <span className="cv-texto">{formatar(b.m.texto)}</span>}
+                  {b.m.transcricao && <span className="cv-transcricao" title="Transcrição automática do áudio">“{b.m.transcricao}”</span>}
                   <span className="cv-pe">{horaMsg(b.m.criado_em_whatsapp ?? b.m.created_at)}{b.m.direcao === 'saida' && <Tique s={b.m.status} />}</span>
                   {b.m.status === 'erro' && b.m.erro && <span className="cv-msg-erro">{b.m.erro}</span>}
                 </div>

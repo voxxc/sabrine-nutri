@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bot, FlaskConical, RotateCcw, SendHorizontal, UserRound } from 'lucide-react';
-import { chamarFuncao, crm } from './crmClient';
+import { chamarFuncao, crm, OBJETIVO_ROTULO, type CrmObjetivo } from './crmClient';
 
 type Canal = { id: string; nome: string; telefone: string | null; tipo: string };
 type Fala = { de: 'cliente' | 'ia' | 'aviso'; texto: string; em: Date };
-type Resp = { texto: string | null; humano: boolean; fora_horario: boolean; aviso: string | null; provedor?: string; modelo?: string };
+type Triagem = { parentesco: string | null; crianca_nome: string | null; crianca_idade: string | null; cidade: string | null; objetivo: CrmObjetivo | null; objetivo_detalhe: string | null; encaminhado_por: string | null; modalidade: string | null; resumo: string | null };
+type Resp = { texto: string | null; humano: boolean; fora_horario: boolean; aviso: string | null; triagem?: Triagem | null; provedor?: string; modelo?: string };
 
 const hora = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -22,6 +23,7 @@ export const CrmSimuladorIa = () => {
   const [pensando, setPensando] = useState(false);
   const [passou, setPassou] = useState(false);
   const [info, setInfo] = useState('');
+  const [triagem, setTriagem] = useState<Triagem | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export const CrmSimuladorIa = () => {
   useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [falas, pensando]);
 
   const canal = useMemo(() => canais?.find((c) => c.id === canalId) ?? null, [canais, canalId]);
-  const recomecar = () => { setFalas([]); setPassou(false); setInfo(''); setTexto(''); };
+  const recomecar = () => { setFalas([]); setPassou(false); setInfo(''); setTexto(''); setTriagem(null); };
 
   const enviar = async () => {
     const t = texto.trim();
@@ -47,7 +49,7 @@ export const CrmSimuladorIa = () => {
     }
     setPensando(true);
     const historico = novas.filter((f) => f.de !== 'aviso').map((f) => ({ de: f.de, texto: f.texto }));
-    const { data, error } = await chamarFuncao<Resp>('ia-atendente', { action: 'simular', canal_id: canalId, publico, historico, ignorar_horario: ignorarHorario });
+    const { data, error } = await chamarFuncao<Resp>('ia-atendente', { action: 'simular', canal_id: canalId, publico, historico, ignorar_horario: ignorarHorario, com_triagem: true });
     setPensando(false);
     if (error || !data) { setFalas([...novas, { de: 'aviso', texto: error ?? 'Sem resposta.', em: new Date() }]); return; }
     const extra: Fala[] = [];
@@ -56,6 +58,7 @@ export const CrmSimuladorIa = () => {
     if (data.humano) { setPassou(true); extra.push({ de: 'aviso', texto: '👤 Passou para a equipe. Na vida real a conversa sai do modo IA e aparece para a pessoa responsável.', em: new Date() }); }
     setFalas([...novas, ...extra]);
     if (data.provedor) setInfo(`${data.provedor} · ${data.modelo}`);
+    if (data.triagem) setTriagem(data.triagem);
   };
 
   return (
@@ -87,7 +90,19 @@ export const CrmSimuladorIa = () => {
           <p className="sim-dica">Desmarque para ver o que acontece agora, de verdade: fora do horário a IA só manda a mensagem de fora do horário.</p>
           <button type="button" className="cx-btn vazado" onClick={recomecar}><RotateCcw className="eqw-ico" /> Recomeçar conversa</button>
           {info && <p className="sim-dica">Respondendo com: {info}</p>}
-          <p className="sim-dica">Ideias de teste: “Quanto custa a consulta?”, “Meu filho de 3 anos só come arroz”, “Tem horário sábado?”, “Quero falar com a Sabrine”.</p>
+          <p className="sim-dica">Ideias de teste: “Quanto custa a consulta?”, “Meu filho de 3 anos só come arroz”, “Quero marcar para a semana que vem”, “Quero falar com a Sabrine”.</p>
+          {triagem && (
+            <div className="sim-triagem">
+              <b>Triagem que a IA preencheria</b>
+              <dl>
+                {([
+                  ['Quem fala', triagem.parentesco], ['Criança', [triagem.crianca_nome, triagem.crianca_idade].filter(Boolean).join(', ') || null],
+                  ['Objetivo', triagem.objetivo ? OBJETIVO_ROTULO[triagem.objetivo] : null], ['Detalhe', triagem.objetivo_detalhe],
+                  ['Encaminhado por', triagem.encaminhado_por], ['Cidade', triagem.cidade], ['Atendimento', triagem.modalidade], ['Resumo', triagem.resumo],
+                ] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </div>
+          )}
         </aside>
 
         <section className="sim-fone" aria-label="Conversa simulada">

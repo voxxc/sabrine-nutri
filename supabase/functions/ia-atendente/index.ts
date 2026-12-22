@@ -1,11 +1,12 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { admin, corsHeaders, json, quemChama } from '../_shared/wa.ts'
-import { carregarPerfil, dentroDoHorario, preenchido, responder, type Fala } from '../_shared/ia.ts'
+import { carregarPerfil, contextoAgenda, dentroDoHorario, descreverAcao, extrairTriagem, preenchido, registrarUso, responder, type Fala } from '../_shared/ia.ts'
 
 // Atendimento IA — simulador (CRM › Simulador da IA): a pessoa da equipe finge ser o cliente e vê
 // como a IA responderia naquele número × público. NÃO manda nada pelo WhatsApp e não grava conversa.
 //  simular {canal_id, publico: 'lead'|'outros', historico: [{de:'cliente'|'ia', texto}], ignorar_horario?}
-//   → { texto, humano, fora_horario, aviso?, provedor, modelo }
+//   → { texto, humano, fora_horario, aviso?, triagem?, provedor, modelo }
+// Marcar consulta: o simulador mostra o que a IA faria na agenda, mas NÃO marca nada.
 // Avisos dizem o que aconteceria de verdade (ex.: público desligado = na vida real ela não responderia).
 
 serve(async (req) => {
@@ -41,10 +42,16 @@ serve(async (req) => {
       })
     }
 
-    const r = await responder(db, p, historico)
-    await db.from('crm_ia_uso').insert({ provedor: r.provedor, tipo: 'atendimento_simulador', modelo: r.modelo, tokens_entrada: r.tokens_entrada, tokens_saida: r.tokens_saida, user_id: eu.id })
+    const r = await responder(db, p, historico, await contextoAgenda(db, p, null))
+    await registrarUso(db, r, 'atendimento_simulador', eu.id)
+    for (const a of r.acoes) avisos.push(`Na vida real a IA iria ${descreverAcao(a)} na agenda (o simulador não marca nada).`)
     if (r.humano) avisos.push('Aqui a IA passaria a conversa para uma pessoa da equipe (e pararia de responder).')
-    return json({ texto: r.texto, humano: r.humano, fora_horario: false, aviso: avisos.join(' ') || null, provedor: r.provedor, modelo: r.modelo })
+    let triagem = null
+    if (body.com_triagem) {
+      try { const t = await extrairTriagem(db, [...historico, { de: 'ia', texto: r.texto }]); if (t) { triagem = t.triagem; await registrarUso(db, t.uso, 'triagem_simulador', eu.id) } }
+      catch (e) { console.error('triagem simulador', (e as Error).message) }
+    }
+    return json({ texto: r.texto, humano: r.humano, fora_horario: false, aviso: avisos.join(' ') || null, triagem, provedor: r.provedor, modelo: r.modelo })
   } catch (e) {
     console.error('ia-atendente', e)
     return json({ error: (e as Error).message ?? 'Erro inesperado.' }, 400)
