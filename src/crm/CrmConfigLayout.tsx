@@ -4,10 +4,9 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { Settings } from 'lucide-react';
 
 const ABAS = [
-  { para: 'ia', rot: 'IA & Transcrição' },
+  { para: 'integracoes', rot: 'Integrações' },
   { para: 'uso-da-api', rot: 'Uso da API' },
   { para: 'kanban', rot: 'Kanban' },
-  { para: 'integracoes', rot: 'Integrações' },
   { para: 'equipe', rot: 'Equipe' },
   { para: 'email', rot: 'Resend / E-mail' },
   { para: 'seguranca', rot: 'Segurança' },

@@ -1,5 +1,5 @@
 // Transcrição de áudio (mensagens de voz do WhatsApp). Usa o provedor escolhido em CRM › Configurações ›
-// IA & Transcrição (Gemini, Deepgram ou OpenAI); se faltar a chave dele, tenta o Gemini.
+// Integrações (Gemini, Deepgram ou OpenAI); se faltar a chave dele, tenta o Gemini.
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { encode as paraBase64 } from 'https://deno.land/std@0.168.0/encoding/base64.ts'
 

@@ -61,11 +61,10 @@ const CrmWhatsAppConexao = pagina(() => import('@/crm/CrmWhatsAppConfig').then((
 const CrmSimuladorIa = pagina(() => import('@/crm/CrmSimuladorIa').then((m) => ({ default: m.CrmSimuladorIa })));
 const CrmConfigLayout = pagina(() => import('@/crm/CrmConfigLayout'));
 const CrmConfigKanban = pagina(() => import('@/crm/CrmConfigKanban'));
-const aba = (nome: 'CrmConfigIA' | 'CrmConfigUso' | 'CrmConfigIntegracoes' | 'CrmConfigEquipe' | 'CrmConfigEmail' | 'CrmConfigSeguranca') =>
+const aba = (nome: 'CrmConfigUso' | 'CrmConfigEquipe' | 'CrmConfigEmail' | 'CrmConfigSeguranca') =>
   pagina(() => import('@/crm/CrmConfigAbas').then((m) => ({ default: m[nome] })));
-const CrmConfigIA = aba('CrmConfigIA');
 const CrmConfigUso = aba('CrmConfigUso');
-const CrmConfigIntegracoes = aba('CrmConfigIntegracoes');
+const CrmConfigIntegracoes = pagina(() => import('@/crm/CrmIntegracoes').then((m) => ({ default: m.CrmIntegracoes })));
 const CrmConfigEquipe = aba('CrmConfigEquipe');
 const CrmConfigEmail = aba('CrmConfigEmail');
 const CrmConfigSeguranca = aba('CrmConfigSeguranca');
@@ -144,8 +143,8 @@ export default function App() {
               <Route path="whatsapp" element={<CrmWhatsAppConexao />} />
               <Route path="simulador-ia" element={<CrmSimuladorIa />} />
               <Route path="config" element={<CrmConfigLayout />}>
-                <Route index element={<Navigate to="ia" replace />} />
-                <Route path="ia" element={<CrmConfigIA />} />
+                <Route index element={<Navigate to="integracoes" replace />} />
+                <Route path="ia" element={<Navigate to="/crm/config/integracoes?aba=gemini" replace />} />
                 <Route path="uso-da-api" element={<CrmConfigUso />} />
                 <Route path="kanban" element={<CrmConfigKanban />} />
                 <Route path="integracoes" element={<CrmConfigIntegracoes />} />

@@ -1,6 +1,6 @@
 // Cérebro do Atendimento IA (modelo do ai-autoreply do CRM Solvenza): monta as instruções a partir da
 // configuração do número × público (wa_ia), confere o horário e chama o provedor escolhido em
-// CRM › Configurações › IA & Transcrição (DeepSeek, OpenAI ou Gemini; chave em crm_chaves).
+// CRM › Configurações › Integrações (DeepSeek, OpenAI ou Gemini; chave em crm_chaves).
 // Usado pelo simulador (ia-atendente) e, quando ligado, pelo atendimento de verdade.
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { evo, gravarMensagem } from './wa.ts'
@@ -161,7 +161,7 @@ async function chamar(db: SupabaseClient, sistema: string, falas: { papel: 'user
   const provedor = (aj?.ia_provedor ?? 'gemini') as 'gemini' | 'openai' | 'deepseek'
   const modelo = aj?.ia_modelo || (provedor === 'deepseek' ? 'deepseek-chat' : provedor === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash')
   const { data: k } = await db.from('crm_chaves').select('valor').eq('nome', provedor).maybeSingle()
-  if (!k?.valor) throw new Error(`Falta a chave da ${provedor === 'deepseek' ? 'DeepSeek' : provedor === 'openai' ? 'OpenAI' : 'Gemini'}: cadastre em Configurações › IA & Transcrição.`)
+  if (!k?.valor) throw new Error(`Falta a chave da ${provedor === 'deepseek' ? 'DeepSeek' : provedor === 'openai' ? 'OpenAI' : 'Gemini'}: cadastre em Configurações › Integrações.`)
   const max = opt.max ?? 600, temp = opt.temp ?? 0.6
   let texto = ''; let te: number | null = null; let ts: number | null = null
 
@@ -268,7 +268,7 @@ export async function gravarTriagem(db: SupabaseClient, contatoId: string, t: Tr
 }
 
 function erroProvedor(nome: string, status: number) {
-  if (status === 401 || status === 403) return `A ${nome} recusou a chave. Confira em Configurações › IA & Transcrição.`
+  if (status === 401 || status === 403) return `A ${nome} recusou a chave. Confira em Configurações › Integrações.`
   if (status === 402 || status === 429) return `A ${nome} recusou por falta de crédito ou limite de uso.`
   return `A ${nome} respondeu com erro (código ${status}). Tente de novo em instantes.`
 }

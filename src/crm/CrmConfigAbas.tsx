@@ -1,12 +1,10 @@
-// CRM · abas das Configurações: IA & Transcrição, Uso da API, Integrações, Equipe, Resend / E-mail, Segurança.
-// (Kanban fica em CrmConfigKanban.tsx.)
+// CRM · abas das Configurações: Uso da API, Equipe, Resend / E-mail, Segurança.
+// (Kanban fica em CrmConfigKanban.tsx; Integrações, com as chaves de IA, em CrmIntegracoes.tsx.)
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { supabase } from '@/lib/supabase';
 import { CrmSecao } from './CrmConfigLayout';
-import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
-import { CrmMetaLeadsConfig } from './CrmMetaLeadsConfig';
 import { chamarFuncao, crm, dataHora } from './crmClient';
 import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Smartphone, Stethoscope, UserPlus, Users } from 'lucide-react';
 import { CrmEquipeWhatsApp } from './CrmEquipeWhatsApp';
@@ -17,7 +15,7 @@ const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro
 type ChaveInfo = { nome: string; final: string; testada_em: string | null; teste_ok: boolean | null; teste_msg: string | null };
 type Ajustes = { stt_provedor: string; stt_modelo: string; stt_idioma: string; ia_provedor: string; ia_modelo: string; email_remetente: string | null; email_nome: string | null };
 
-const useChaves = () => {
+export const useChaves = () => {
   const [chaves, setChaves] = useState<Record<string, ChaveInfo>>({});
   const recarregar = useCallback(async () => {
     const r = await chamarFuncao<{ chaves: ChaveInfo[] }>('crm-ajustes', { action: 'chaves' });
@@ -26,7 +24,7 @@ const useChaves = () => {
   useEffect(() => { void recarregar(); }, [recarregar]);
   return { chaves, recarregar };
 };
-const useAjustes = () => {
+export const useAjustes = () => {
   const [aj, setAj] = useState<Ajustes | null>(null);
   useEffect(() => { void crm.from('crm_ajustes').select('*').maybeSingle().then(({ data }: { data: Ajustes | null }) => setAj(data)); }, []);
   const salvar = async (patch: Partial<Ajustes>) => {
@@ -40,7 +38,7 @@ const useAjustes = () => {
 const ROTULO_SERVICO: Record<string, string> = { deepgram: 'Deepgram', openai: 'OpenAI', gemini: 'Google Gemini', deepseek: 'DeepSeek', resend: 'Resend' };
 
 /** Campo de chave de API: mostra só o final, salva e testa no servidor. */
-const ChaveCampo = ({ nome, info, aoMudar }: { nome: string; info?: ChaveInfo; aoMudar: () => void }) => {
+export const ChaveCampo = ({ nome, info, aoMudar }: { nome: string; info?: ChaveInfo; aoMudar: () => void }) => {
   const [valor, setValor] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -81,63 +79,14 @@ const Passo = ({ n, titulo, sub, children }: { n: number; titulo: string; sub: s
   </div>
 );
 
-// ------------------------------------------------------------------ IA & Transcrição
-const MODELOS: Record<string, string[]> = {
+// Modelos de cada provedor (escolhidos em Integrações › Gemini / DeepSeek / OpenAI)
+export const MODELOS: Record<string, string[]> = {
   deepgram: ['nova-3', 'nova-2'],
   'openai-stt': ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'],
   'gemini-stt': ['gemini-2.5-flash', 'gemini-2.5-pro'],
   gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
   openai: ['gpt-4.1-mini', 'gpt-4.1'],
   deepseek: ['deepseek-chat', 'deepseek-reasoner'],
-};
-
-export const CrmConfigIA = () => {
-  const { aj, salvar } = useAjustes();
-  const { chaves, recarregar } = useChaves();
-  const [salvo, setSalvo] = useState('');
-  if (!aj) return <p className="cx-lead">Carregando…</p>;
-  const mudar = async (patch: Partial<Ajustes>) => { if (await salvar(patch)) { setSalvo('Salvo.'); setTimeout(() => setSalvo(''), 1500); } };
-  const sttLista = MODELOS[aj.stt_provedor === 'openai' ? 'openai-stt' : aj.stt_provedor === 'gemini' ? 'gemini-stt' : 'deepgram'];
-  const iaLista = MODELOS[aj.ia_provedor];
-  return (
-    <>
-      <CrmSecao titulo="IA & Transcrição" sub={<>Para cada função, três coisas <b>independentes</b>: ① escolha a <b>API</b>, ② o <b>modelo</b> e ③ cadastre a <b>chave</b>. Tudo é salvo automaticamente.{salvo && <span className="cx-salvo"> {salvo}</span>}</>} />
-      <div className="cx-pilha">
-        <section className="cx-bloco">
-          <h3 className="cx-bloco-titulo">Transcrição (STT)</h3>
-          <Passo n={1} titulo="Provedor (API)" sub="Qual serviço transcreve o áudio das consultas, ligações e mensagens de voz.">
-            <select className="cx-input cx-curto" value={aj.stt_provedor} onChange={(e) => void mudar({ stt_provedor: e.target.value, stt_modelo: e.target.value === 'openai' ? 'gpt-4o-transcribe' : e.target.value === 'gemini' ? 'gemini-2.5-flash' : 'nova-3' })}>
-              <option value="gemini">Google Gemini</option><option value="deepgram">Deepgram</option><option value="openai">OpenAI</option>
-            </select>
-          </Passo>
-          <Passo n={2} titulo="Modelo" sub="Modelos mais novos erram menos nomes de alimentos e termos clínicos.">
-            <select className="cx-input cx-curto" value={aj.stt_modelo} onChange={(e) => void mudar({ stt_modelo: e.target.value })}>
-              {[...new Set([aj.stt_modelo, ...sttLista])].map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </Passo>
-          <Passo n={3} titulo="Chave" sub="Fica guardada no servidor; aqui aparecem só os 4 últimos caracteres.">
-            <ChaveCampo nome={aj.stt_provedor} info={chaves[aj.stt_provedor]} aoMudar={() => void recarregar()} />
-          </Passo>
-        </section>
-        <section className="cx-bloco">
-          <h3 className="cx-bloco-titulo">Inteligência (resumos e sugestões)</h3>
-          <Passo n={1} titulo="Provedor (API)" sub="Usado para resumir conversas e consultas e sugerir respostas.">
-            <select className="cx-input cx-curto" value={aj.ia_provedor} onChange={(e) => void mudar({ ia_provedor: e.target.value, ia_modelo: MODELOS[e.target.value][0] })}>
-              <option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option>
-            </select>
-          </Passo>
-          <Passo n={2} titulo="Modelo" sub="Os mais rápidos custam menos; os maiores escrevem melhor.">
-            <select className="cx-input cx-curto" value={aj.ia_modelo} onChange={(e) => void mudar({ ia_modelo: e.target.value })}>
-              {[...new Set([aj.ia_modelo, ...iaLista])].map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </Passo>
-          <Passo n={3} titulo="Chave" sub="Fica guardada no servidor; aqui aparecem só os 4 últimos caracteres.">
-            <ChaveCampo nome={aj.ia_provedor} info={chaves[aj.ia_provedor]} aoMudar={() => void recarregar()} />
-          </Passo>
-        </section>
-      </div>
-    </>
-  );
 };
 
 // ------------------------------------------------------------------ Uso da API
@@ -182,16 +131,6 @@ export const CrmConfigUso = () => {
 };
 
 // ------------------------------------------------------------------ Integrações
-export const CrmConfigIntegracoes = () => (
-  <>
-    <CrmSecao titulo="Integrações" sub="WhatsApp da clínica e anúncios da Meta. As contas são ligadas aqui quando a Sabrine quiser." />
-    <div className="cx-pilha">
-      <CrmWhatsAppConfig />
-      <CrmMetaLeadsConfig />
-    </div>
-  </>
-);
-
 // ------------------------------------------------------------------ Equipe
 // Visual no modelo da tela "Usuários e Equipes" do CRM Solvenza (hero, métricas, tabela + painel
 // de detalhes), nas cores da Sabrine. Sem "equipes"/permissões por grupo: aqui o papel já define o acesso.
