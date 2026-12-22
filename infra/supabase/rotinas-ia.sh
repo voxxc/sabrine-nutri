@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cron da VPS (a cada 15 min): roda as rotinas da IA de atendimento da Sabrine (confirmação de véspera e lembretes).
+# Cron da VPS (a cada 5 min): roda as rotinas da IA de atendimento da Sabrine (confirmação de véspera e lembretes).
 # Instalado em /etc/cron.d/sabrine-ia-rotinas. A chave fica só na VPS (lida do .env da stack, nunca no repositório).
 set -euo pipefail
 SR=$(grep '^SERVICE_ROLE_KEY=' /root/supabase-sabrine/.env | cut -d= -f2-)

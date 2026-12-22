@@ -90,7 +90,7 @@
 .cx-caminho a { text-decoration: none; }
 .cx-caminho a:hover { color: var(--foreground); }
 .cx-caminho b { color: var(--foreground); font-weight: 600; }
-.cx-conteudo { padding: 24px 28px 64px; max-width: 1480px; width: 100%; }
+.cx-conteudo { padding: 24px 28px 64px; width: 100%; min-width: 0; } /* sem largura máxima: ocupa a tela toda em qualquer zoom, como o CRM Solvenza */
 .cx-so-celular { display: none; }
 .cx-fundo-menu { display: none; }
 .cx-carregando { display: grid; place-items: center; min-height: 100vh; }
@@ -768,14 +768,14 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* ── Conversas no visual padrão do CRM Solvenza (cores do tema da clínica) ── */
 .cv { --cv-verde: #059669; --cv-verde-claro: #ecfdf5; --cv-papel: #0b141a;
-  display: flex; gap: 14px; height: calc(100dvh - 160px); min-height: 480px; color: var(--foreground); font-size: 14px; }
+  display: flex; gap: 16px; height: calc(100dvh - 160px); min-height: 480px; color: var(--foreground); font-size: 14px; }
 .cv button { font: inherit; }
 .cv svg { flex-shrink: 0; }
 .cv .cv-mini, .cv .cv-faixa svg { display: inline-block; }
 .cv-cartao { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); }
-.cv-lista { width: clamp(280px, 28%, 340px); flex-shrink: 0; }
+.cv-lista { width: 320px; flex-shrink: 0; }
 .cv-conversa { position: relative; flex: 1; min-width: 0; }
-.cv-painel { width: clamp(300px, 26%, 360px); flex-shrink: 0; overflow-y: auto; }
+.cv-painel { width: 320px; flex-shrink: 0; overflow-y: auto; }
 .cv-mini { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; }
 .cv-ico-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted-foreground); cursor: pointer; }
 .cv-ico-btn:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
@@ -973,3 +973,31 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 .cv-transcricao { display: block; margin-top: 4px; font-size: 12.5px; font-style: italic; opacity: .85; white-space: pre-wrap; }
 .eqw-linha small { color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
 .eqw-lembrete-horas { width: 130px; flex-shrink: 0; }
+
+/* Conversas · painel "Controle da conversa" no modelo do CRM Solvenza (sem o Pulse) */
+.cv-ctrl { padding: 0 16px 16px; }
+.cv-ctrl-cab { display: flex; flex-direction: column; gap: 6px; margin: 0 -16px; padding: 16px; border-bottom: 1px solid var(--border); }
+.cv-ctrl-selos { display: flex; flex-wrap: wrap; gap: 5px; }
+.cv-selo-etapa { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 600; }
+.cv-ctrl-botoes { margin: 6px 0 0; }
+.cv-ctrl-botoes .cv-btn svg, .cv-ctrl .cv-btn.largo svg { width: 16px; height: 16px; color: var(--primary); }
+.cv-ctrl .cv-btn.escuro svg { color: inherit; }
+.cv-btn.centro { justify-content: center; }
+.cv-dir { margin-left: auto; width: 14px !important; height: 14px !important; color: var(--muted-foreground) !important; }
+.cv-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; display: flex; flex-direction: column; width: 224px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
+.cv-menu button { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 0; border-radius: calc(var(--radius) - 2px); background: none; color: var(--foreground); font-size: 13px; text-align: left; cursor: pointer; }
+.cv-menu button:hover { background: var(--muted); }
+.cv-menu svg { width: 15px; height: 15px; }
+.cv-mini-form { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.cv-mini-form .cv-linha-add { justify-content: flex-end; }
+.cv-caixa { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 12.5px; }
+.cv-caixa .cv-check span { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.cv-prog { flex-direction: row !important; align-items: flex-start; gap: 7px !important; }
+.cv-prog > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cv-prog .cv-ico-btn { width: 24px; height: 24px; }
+.cv-prog .cv-ico-btn svg { width: 14px; height: 14px; }
+.cv-link.centro { justify-content: center; width: 100%; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 11.5px; }
+.cv-form-resp { display: flex; flex-direction: column; gap: 6px; }
+.cv-form-resp small { color: var(--muted-foreground); font-size: 11px; }
+.cv-form-resp .cv-info dd { text-align: left; }
+

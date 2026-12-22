@@ -5,18 +5,18 @@
 //  * Agente IA por conversa; autoria das mensagens (IA / Nome · CRM / Celular)
 //  * painel: ficha, Agenda (consultas do contato), registros, notas e tarefas do contato
 // Sem tempo real no servidor: a lista se atualiza a cada 8 s e a conversa aberta a cada 4 s.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle, ArrowDown, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, Clock, KeyRound,
-  ListTodo, Lock, MessageCircle, MessageCirclePlus, NotebookPen, PanelRight, Phone, Search, SendHorizontal, Smartphone,
-  Smile, Tag, UserCircle2, UserRound, X,
+  AlertCircle, ArrowDown, Bot, CalendarCheck, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, ClipboardList, Clock,
+  Columns3, History, Info, KeyRound, ListTodo, Lock, Mail, MessageCircle, MessageCirclePlus, NotebookPen, PanelRight, Phone, PhoneCall,
+  RotateCcw, Search, Send, SendHorizontal, Smartphone, Smile, Tag, Trash2, UserCircle2, UserCog, UserPlus, UserRound, X,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarMinhasCaixas } from './waPessoa';
 import {
-  carregarConfig, carregarPessoas, chamarFuncao, crm, telefoneBonito,
-  type CrmContato, type CrmPessoa, type WaCanal, type WaConversa, type WaMensagem,
+  avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
+  type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
 } from './crmClient';
 
 const SELECT_CONV = '*, contato:crm_contatos(id, nome, crianca_nome)';
@@ -126,15 +126,15 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const [nova, setNova] = useState(false);
   const [novas, setNovas] = useState(0);
   const [longe, setLonge] = useState(false);
-  // painel fixo só quando a ÁREA da tela (não a janela) comporta as 3 colunas com folga; senão vira gaveta
-  const [largo, setLargo] = useState(false);
-  const observador = useRef<ResizeObserver | null>(null);
-  const medir = useCallback((el: HTMLDivElement | null) => {
-    observador.current?.disconnect();
-    if (!el) return;
-    observador.current = new ResizeObserver(([e]) => setLargo(e.contentRect.width >= 1180));
-    observador.current.observe(el);
+  // painel fixo a partir de 1280 px de janela (mesma regra do CRM Solvenza, "xl"); abaixo disso vira gaveta
+  const [largo, setLargo] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const on = () => setLargo(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
   }, []);
+  const medir = useCallback((_el: HTMLDivElement | null) => {}, []);
   const msgsRef = useRef<HTMLDivElement>(null);
   const pertoDoFim = useRef(true);
   const ultimaQtd = useRef(0);
@@ -557,12 +557,15 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 // ------------------------------------------------------------------ painel "Controle da conversa"
 type Evento = { id: string; tipo: string; texto: string | null; autor_id: string | null; created_at: string };
 type Tarefa = { id: string; titulo: string; prazo: string | null; concluida_em: string | null };
-type Consulta = { id: string; inicio: string; tipo: string; status: string };
+type Consulta = { id: string; inicio: string; tipo: string; status: string; confirmada_em: string | null; marcada_por: string | null };
+type Programada = { id: string; texto: string; enviar_em: string; status: 'pendente' | 'enviada' | 'cancelada' | 'erro'; erro: string | null };
 
-const Secao = ({ titulo, icone, aberta = false, children, n }: { titulo: string; icone: ReactNode; aberta?: boolean; children: ReactNode; n?: number }) => {
+const Secao = ({ titulo, icone, aberta = false, children, n, abrir }: { titulo: string; icone: ReactNode; aberta?: boolean; children: ReactNode; n?: number; abrir?: number }) => {
   const [a, setA] = useState(aberta);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (abrir) { setA(true); setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50); } }, [abrir]);
   return (
-    <section className={`cv-secao ${a ? 'aberta' : ''}`}>
+    <section ref={ref} className={`cv-secao ${a ? 'aberta' : ''}`}>
       <button type="button" className="cv-secao-topo" aria-expanded={a} onClick={() => setA(!a)}>
         {icone}<span>{titulo}{n ? <em>{n}</em> : null}</span><ChevronDown className="cv-seta" />
       </button>
@@ -579,24 +582,58 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
   criarContato: () => Promise<void>; avisar: (s: string) => void;
 }) => {
   const contatoId = conversa?.contato_id ?? contatoNovo?.id ?? null;
+  const [contato, setContato] = useState<CrmContato | null>(null);
+  const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
+  const [origens, setOrigens] = useState<CrmOrigem[]>([]);
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [consultas, setConsultas] = useState<Consulta[]>([]);
+  const [leads, setLeads] = useState<MetaLead[]>([]);
+  const [programadas, setProgramadas] = useState<Programada[]>([]);
+  const [audios, setAudios] = useState<{ id: string; transcricao: string | null; created_at: string; direcao: string }[]>([]);
+  const [tipos, setTipos] = useState<GesTipoConsulta[]>([]);
   const [nota, setNota] = useState('');
   const [tarefa, setTarefa] = useState('');
   const [prazo, setPrazo] = useState('');
   const [etq, setEtq] = useState('');
+  const [menuConsulta, setMenuConsulta] = useState(false);
+  const [agendar, setAgendar] = useState<{ data: string; hora: string; tipo: string } | null>(null);
+  const [verConsultas, setVerConsultas] = useState(0);
+  const [progOn, setProgOn] = useState(false);
+  const [progTexto, setProgTexto] = useState('');
+  const [progQuando, setProgQuando] = useState('');
+  const [verHistProg, setVerHistProg] = useState(false);
 
   const recarregar = useCallback(async () => {
-    if (!contatoId) { setEventos([]); setTarefas([]); setConsultas([]); return; }
-    const [e, t, c] = await Promise.all([
+    if (!contatoId) { setContato(null); setEventos([]); setTarefas([]); setConsultas([]); setLeads([]); }
+    const [ct, e, t, c, l] = contatoId ? await Promise.all([
+      crm.from('crm_contatos').select('*').eq('id', contatoId).maybeSingle(),
       crm.from('crm_eventos').select('id, tipo, texto, autor_id, created_at').eq('contato_id', contatoId).order('created_at', { ascending: false }).limit(50),
       crm.from('crm_tarefas').select('id, titulo, prazo, concluida_em').eq('contato_id', contatoId).order('concluida_em', { ascending: true, nullsFirst: true }).order('prazo', { ascending: true }).limit(30),
-      crm.from('crm_consultas').select('id, inicio, tipo, status').eq('contato_id', contatoId).order('inicio', { ascending: false }).limit(10),
-    ]);
-    setEventos((e.data ?? []) as Evento[]); setTarefas((t.data ?? []) as Tarefa[]); setConsultas((c.data ?? []) as Consulta[]);
-  }, [contatoId]);
+      crm.from('crm_consultas').select('id, inicio, tipo, status, confirmada_em, marcada_por').eq('contato_id', contatoId).order('inicio', { ascending: false }).limit(10),
+      crm.from('meta_leads').select('*').eq('contato_id', contatoId).order('created_at', { ascending: false }),
+    ]) : [{ data: null }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    setContato((ct.data ?? null) as CrmContato | null);
+    setEventos((e.data ?? []) as Evento[]); setTarefas((t.data ?? []) as Tarefa[]); setConsultas((c.data ?? []) as Consulta[]); setLeads((l.data ?? []) as MetaLead[]);
+    if (conversa) {
+      const [p, a] = await Promise.all([
+        crm.from('wa_programadas').select('id, texto, enviar_em, status, erro').eq('conversa_id', conversa.id).order('enviar_em', { ascending: false }).limit(30),
+        crm.from('wa_mensagens').select('id, transcricao, created_at, direcao').eq('conversa_id', conversa.id).eq('tipo', 'audio').order('created_at', { ascending: false }).limit(20),
+      ]);
+      setProgramadas((p.data ?? []) as Programada[]); setAudios(a.data ?? []);
+    } else { setProgramadas([]); setAudios([]); }
+  }, [contatoId, conversa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void recarregar(); }, [recarregar]);
+  useEffect(() => {
+    void carregarConfig().then((cfg) => { setEtapas(cfg.etapas); setOrigens(cfg.origens); });
+    void carregarTiposConsulta().then(setTipos);
+  }, []);
+  useEffect(() => {
+    if (!menuConsulta) return;
+    const f = () => setMenuConsulta(false);
+    document.addEventListener('click', f);
+    return () => document.removeEventListener('click', f);
+  }, [menuConsulta]);
 
   const salvarNota = async () => {
     const t = nota.trim(); if (!t || !contatoId) return;
@@ -611,12 +648,13 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
     avisar('Contato registrado.'); void recarregar();
   };
   const criarTarefa = async () => {
-    const t = tarefa.trim(); if (!t || !contatoId) return;
+    const t = tarefa.trim() || 'Tarefa'; if (!contatoId) return;
     const { error } = await crm.from('crm_tarefas').insert({ titulo: t, contato_id: contatoId, prazo: prazo ? new Date(prazo).toISOString() : null, responsavel_id: eu });
     if (error) { avisar('Não foi possível criar a tarefa.'); return; }
     setTarefa(''); setPrazo(''); avisar('Tarefa criada.'); void recarregar();
   };
   const concluir = async (t: Tarefa) => {
+    setTarefas((l) => l.map((x) => (x.id === t.id ? { ...x, concluida_em: t.concluida_em ? null : new Date().toISOString() } : x)));
     await crm.from('crm_tarefas').update({ concluida_em: t.concluida_em ? null : new Date().toISOString() }).eq('id', t.id);
     void recarregar();
   };
@@ -626,41 +664,134 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
     if (t && !atual.includes(t)) void mudar(conversa, { etiquetas: [...atual, t] });
     setEtq('');
   };
+  const moverEtapa = async (etapaId: string) => {
+    if (!contato || etapaId === contato.etapa_id) return;
+    const antes = contato;
+    setContato({ ...contato, etapa_id: etapaId });
+    const { error } = await crm.from('crm_contatos').update({ etapa_id: etapaId }).eq('id', contato.id);
+    if (error) { setContato(antes); avisar('Não foi possível mudar a etapa.'); return; }
+    avisar(`Etapa: ${etapas.find((x) => x.id === etapaId)?.nome ?? ''}`); void recarregar();
+  };
+  const abrirAgendar = () => {
+    const d = new Date(Date.now() + 86_400_000);
+    const ja = consultas.some((c) => c.status === 'realizada');
+    setAgendar({ data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hora: '09:00', tipo: ja ? 'retorno' : 'primeira' });
+  };
+  const salvarConsulta = async () => {
+    if (!agendar || !contatoId) return;
+    const t = tipos.find((x) => x.codigo === agendar.tipo);
+    const prof = pessoas.find((p) => p.papel === 'admin' && /sabrine/i.test(p.nome))?.user_id ?? eu;
+    const { error } = await crm.from('crm_consultas').insert({
+      contato_id: contatoId, profissional_id: prof, tipo: agendar.tipo, duracao_min: t?.duracao_min ?? 60, marcada_por: 'equipe',
+      inicio: new Date(`${agendar.data}T${agendar.hora}:00`).toISOString(),
+    });
+    if (error) { avisar('Não foi possível marcar a consulta.'); return; }
+    await avancarEtapaPara(contatoId, /consulta agendada/i);
+    setAgendar(null); setVerConsultas((n) => n + 1); avisar('Consulta marcada na Agenda.'); void recarregar();
+  };
+  const programar = async () => {
+    if (!conversa || !progTexto.trim() || !progQuando) return;
+    const quandoD = new Date(progQuando);
+    if (quandoD.getTime() < Date.now()) { avisar('Escolha um horário no futuro.'); return; }
+    const { error } = await crm.from('wa_programadas').insert({ conversa_id: conversa.id, contato_id: contatoId, texto: progTexto.trim(), enviar_em: quandoD.toISOString(), criado_por: eu });
+    if (error) { avisar('Não foi possível programar a mensagem.'); return; }
+    setProgTexto(''); setProgQuando(''); setProgOn(false); avisar('Mensagem programada.'); void recarregar();
+  };
+  const cancelarProg = async (p: Programada) => {
+    setProgramadas((l) => l.map((x) => (x.id === p.id ? { ...x, status: 'cancelada' } : x)));
+    const { error } = await crm.from('wa_programadas').update({ status: 'cancelada' }).eq('id', p.id);
+    if (error) { avisar('Não foi possível cancelar.'); void recarregar(); }
+  };
 
   const notas = eventos.filter((e) => e.tipo === 'nota');
   const registros = eventos.filter((e) => e.tipo !== 'nota');
   const resolvida = conversa?.situacao === 'resolvida';
-  const STATUS_CONSULTA: Record<string, string> = { agendada: 'Agendada', confirmada: 'Confirmada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Faltou' };
+  const etapa = etapas.find((x) => x.id === contato?.etapa_id);
+  const etapasDoFunil = etapas.filter((x) => x.funil_id === contato?.funil_id).sort((a, b) => a.ordem - b.ordem);
+  const origem = origens.find((o) => o.id === contato?.origem_id)?.nome ?? null;
+  const pendentes = programadas.filter((p) => p.status === 'pendente');
+  const nomeTipo = (t: string) => tipos.find((x) => x.codigo === t)?.nome ?? (t === 'primeira' ? 'Primeira consulta' : t);
+  const STATUS_C: Record<string, string> = { agendada: 'Agendada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Não compareceu' };
+  const tel = contato?.telefone || conversa?.telefone || null;
 
   return (
     <div className="cv-ctrl">
-      <div className="cv-ctrl-quem">
-        <Avatar nome={titulo} tam={44} />
-        <span><b>{titulo}</b><CanalSelo tipo={canal?.tipo} /></span>
-      </div>
-      {conversa && <p className="cv-ctrl-tel"><Phone aria-hidden="true" /> {telefoneBonito(conversa.telefone)}</p>}
-      {conversa?.contato?.crianca_nome && <p className="cv-ctrl-tel"><UserRound aria-hidden="true" /> Criança: {conversa.contato.crianca_nome}</p>}
+      <div className="cv-ctrl-cab">
+        <div className="cv-ctrl-quem">
+          <Avatar nome={titulo} tam={44} />
+          <span>
+            <b>{titulo}</b>
+            <span className="cv-ctrl-selos">
+              {etapa && <em className="cv-selo cv-selo-etapa">{etapa.nome}</em>}
+              <CanalSelo tipo={canal?.tipo} />
+              {origem && <em className="cv-selo azul">{origem}</em>}
+            </span>
+          </span>
+        </div>
+        {tel && <p className="cv-ctrl-tel"><Phone aria-hidden="true" /> {telefoneBonito(tel)}</p>}
+        {contato?.email && <p className="cv-ctrl-tel"><Mail aria-hidden="true" /> {contato.email}</p>}
+        {contato?.crianca_nome && <p className="cv-ctrl-tel"><UserRound aria-hidden="true" /> Criança: {contato.crianca_nome}</p>}
 
-      <div className="cv-ctrl-botoes">
-        {contatoId && <Link className="cv-btn largo" to={`/crm/contatos/${contatoId}`}><UserRound /> Abrir ficha do contato</Link>}
-        <Link className="cv-btn largo" to="/gestao"><CalendarDays /> Agenda</Link>
+        {contatoId && (
+          <div className="cv-ctrl-botoes">
+            <Link className="cv-btn largo" to={`/crm/contatos/${contatoId}`}><UserRound /> Abrir ficha do lead</Link>
+            {tel && <a className="cv-btn largo" href={`tel:+${String(tel).replace(/\D/g, '')}`}><PhoneCall /> Iniciar ligação</a>}
+            <div className="cv-ancora" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="cv-btn largo" aria-expanded={menuConsulta} onClick={() => setMenuConsulta((v) => !v)}>
+                <CalendarCheck /> Consulta <ChevronDown className="cv-dir" />
+              </button>
+              {menuConsulta && (
+                <div className="cv-menu">
+                  <button type="button" onClick={() => { setMenuConsulta(false); abrirAgendar(); }}><CalendarCheck /> Agendar consulta</button>
+                  <button type="button" onClick={() => { setMenuConsulta(false); setVerConsultas((n) => n + 1); }}><CalendarDays /> Ver consultas</button>
+                </div>
+              )}
+            </div>
+            {agendar && (
+              <div className="cv-mini-form">
+                <div className="cv-linha-add">
+                  <input className="cv-campo" type="date" value={agendar.data} onChange={(e) => setAgendar({ ...agendar, data: e.target.value })} aria-label="Dia" />
+                  <input className="cv-campo" type="time" step={900} value={agendar.hora} onChange={(e) => setAgendar({ ...agendar, hora: e.target.value })} aria-label="Hora" />
+                </div>
+                <select className="cv-campo" value={agendar.tipo} onChange={(e) => setAgendar({ ...agendar, tipo: e.target.value })} aria-label="Tipo de consulta">
+                  {(tipos.length ? tipos.filter((x) => x.ativo) : [{ codigo: 'primeira', nome: 'Primeira consulta' }, { codigo: 'retorno', nome: 'Retorno' }] as GesTipoConsulta[])
+                    .map((x) => <option key={x.codigo} value={x.codigo}>{x.nome}{x.valor != null ? ` · R$ ${Number(x.valor).toLocaleString('pt-BR')}` : ''}</option>)}
+                </select>
+                <div className="cv-linha-add">
+                  <button type="button" className="cv-btn" onClick={() => setAgendar(null)}>Cancelar</button>
+                  <button type="button" className="cv-btn escuro" onClick={() => void salvarConsulta()}>Marcar</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {conversa && (
         <Secao titulo="Ações da conversa" icone={<CircleCheck />} aberta>
           <button type="button" className={`cv-btn largo ${resolvida ? '' : 'escuro'}`}
             onClick={() => void mudar(conversa, resolvida ? { situacao: 'aberta' } : { situacao: 'resolvida', transferida_em: null }, resolvida ? 'Conversa reaberta.' : 'Conversa resolvida.')}>
-            <CircleCheck /> {resolvida ? 'Reabrir conversa' : 'Resolver conversa'}
+            {resolvida ? <RotateCcw /> : <CircleCheck />} {resolvida ? 'Reabrir conversa' : 'Resolver conversa'}
           </button>
-          {!conversa.contato_id && <button type="button" className="cv-btn largo" onClick={() => void criarContato()}><UserRound /> Cadastrar contato</button>}
+          {conversa.contato_id
+            ? <Link className="cv-btn largo" to={`/crm/contatos/${conversa.contato_id}`}><UserPlus /> Editar contato</Link>
+            : <button type="button" className="cv-btn largo" onClick={() => void criarContato()}><UserPlus /> Cadastrar contato</button>}
           <label className="cv-btn largo cv-select">
-            <UserCircle2 />
-            <select value={conversa.responsavel_id ?? ''} onChange={(e) => void transferir(conversa, e.target.value || null)} aria-label="Responsável (transferir)">
-              <option value="">Agente: sem responsável</option>
+            <UserCog />
+            <select value={conversa.responsavel_id ?? ''} onChange={(e) => void transferir(conversa, e.target.value || null)} aria-label="Agente (transferir)">
+              <option value="">Transferir para um agente</option>
               {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>Agente: {p.nome}{p.user_id === eu ? ' (eu)' : ''} · {PAPEL[p.papel] ?? p.papel}</option>)}
             </select>
           </label>
           {conversa.responsavel_id !== eu && <button type="button" className="cv-link" onClick={() => void transferir(conversa, eu)}>Atribuir para mim</button>}
+          {contato && etapasDoFunil.length > 0 && (
+            <label className="cv-btn largo cv-select">
+              <Columns3 />
+              <select value={contato.etapa_id} onChange={(e) => void moverEtapa(e.target.value)} aria-label="Funil (mover etapa)">
+                {etapasDoFunil.map((x) => <option key={x.id} value={x.id}>Funil: {x.nome}</option>)}
+              </select>
+            </label>
+          )}
           <div className="cv-etq">
             <span className="cv-rotulo"><Tag /> Etiquetas</span>
             {(conversa.etiquetas ?? []).length > 0 && (
@@ -680,20 +811,24 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
         </Secao>
       )}
 
-      <Secao titulo="Agenda" icone={<CalendarDays />} n={consultas.filter((c) => new Date(c.inicio) > new Date() && c.status !== 'cancelada').length}>
+      <Secao titulo="Agenda" icone={<CalendarDays />} abrir={verConsultas} n={consultas.filter((c) => new Date(c.inicio) > new Date() && c.status !== 'cancelada').length}>
         {!contatoId ? <p className="cv-dica">Cadastre o contato para ver as consultas.</p> : consultas.length === 0 ? <p className="cv-dica">Nenhuma consulta marcada.</p> : (
           <ul className="cv-lista-mini">
-            {consultas.map((c) => <li key={c.id}><b>{quando(c.inicio)}</b><span>{c.tipo === 'primeira' ? '1ª consulta' : c.tipo} · {STATUS_CONSULTA[c.status] ?? c.status}</span></li>)}
+            {consultas.map((c) => (
+              <li key={c.id}><b>{quando(c.inicio)}</b>
+                <span>{nomeTipo(c.tipo)} · {c.status === 'agendada' && c.confirmada_em ? 'Confirmada' : STATUS_C[c.status] ?? c.status}{c.marcada_por === 'ia' ? ' · pela IA' : ''}</span>
+              </li>
+            ))}
           </ul>
         )}
-        <Link className="cv-link" to="/gestao"><CalendarDays className="cv-mini" /> Marcar na Agenda</Link>
+        <Link className="cv-link" to="/gestao"><CalendarDays className="cv-mini" /> Abrir a Agenda</Link>
       </Secao>
 
-      <Secao titulo="Registros" icone={<ListTodo />} n={registros.length}>
-        {!contatoId ? <p className="cv-dica">Cadastre o contato para registrar.</p> : (
+      <Secao titulo="Registros" icone={<PhoneCall />} n={registros.length}>
+        {!contatoId ? <p className="cv-dica">Vincule um contato para registrar.</p> : (
           <>
-            <button type="button" className="cv-btn largo" onClick={() => void registrarContato()}>Registrar contato agora</button>
-            {registros.length === 0 ? <p className="cv-dica">Nenhum registro ainda.</p> : (
+            <button type="button" className="cv-btn largo escuro centro" onClick={() => void registrarContato()}><PhoneCall /> Registrar contato agora</button>
+            {registros.length === 0 ? <p className="cv-dica">Nenhum registro ainda. Clique quando falar com o lead.</p> : (
               <ul className="cv-lista-mini">
                 {registros.slice(0, 15).map((e) => <li key={e.id}><span>{e.autor_id ? <b>{primeiro(nomePessoa(e.autor_id))}</b> : 'Sistema'} · {e.texto ?? e.tipo}</span><small>{quando(e.created_at)}</small></li>)}
               </ul>
@@ -702,11 +837,20 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
         )}
       </Secao>
 
+      <Secao titulo="Formulário" icone={<ClipboardList />} n={leads.length}>
+        {!contatoId ? <p className="cv-dica">Conversa sem contato vinculado.</p> : leads.length === 0 ? <p className="cv-dica">Este contato não veio de um formulário de anúncio.</p> : leads.map((l) => (
+          <div key={l.id} className="cv-form-resp">
+            <small>{quando(l.criado_em_meta ?? l.created_at)}{l.form_nome ? ` · ${l.form_nome}` : ''}{l.campanha_nome ? ` · ${l.campanha_nome}` : ''}</small>
+            <dl className="cv-info">{l.respostas.map((r, i) => <Fragment key={i}><dt>{r.campo}</dt><dd>{r.valor}</dd></Fragment>)}</dl>
+          </div>
+        ))}
+      </Secao>
+
       <Secao titulo="Notas" icone={<NotebookPen />} n={notas.length}>
-        {!contatoId ? <p className="cv-dica">Cadastre o contato para anotar.</p> : (
+        {!contatoId ? <p className="cv-dica">Vincule um contato para adicionar notas.</p> : (
           <>
-            <textarea className="cv-area" rows={3} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Nota interna (a família não vê)…" aria-label="Nota interna" />
-            <button type="button" className="cv-btn largo" disabled={!nota.trim()} onClick={() => void salvarNota()}>Salvar nota</button>
+            <textarea className="cv-area" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Escreva uma nota interna…" aria-label="Nota interna" />
+            <button type="button" className="cv-btn largo centro" disabled={!nota.trim()} onClick={() => void salvarNota()}>Adicionar nota</button>
             <ul className="cv-lista-mini">
               {notas.slice(0, 10).map((e) => <li key={e.id}><span>{e.texto}</span><small>{primeiro(nomePessoa(e.autor_id) || 'Equipe')} · {quando(e.created_at)}</small></li>)}
             </ul>
@@ -714,19 +858,53 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
         )}
       </Secao>
 
-      <Secao titulo="Tarefas" icone={<ListTodo />} n={tarefas.filter((t) => !t.concluida_em).length}>
-        {!contatoId ? <p className="cv-dica">Cadastre o contato para criar tarefas.</p> : (
+      {conversa && (
+        <Secao titulo="Follow-up" icone={<Send />} n={pendentes.length}>
+          <div className="cv-caixa">
+            <label className="cv-check"><input type="checkbox" checked={progOn} onChange={(e) => setProgOn(e.target.checked)} /> <span><Send className="cv-mini" /> Mandar mensagem programada</span></label>
+            {progOn && (
+              <>
+                <textarea className="cv-area" rows={3} value={progTexto} onChange={(e) => setProgTexto(e.target.value)} placeholder="Mensagem que será enviada ao contato…" aria-label="Mensagem programada" />
+                <span className="cv-dica">Enviar em:</span>
+                <input className="cv-campo" type="datetime-local" value={progQuando} onChange={(e) => setProgQuando(e.target.value)} aria-label="Enviar em" />
+                <button type="button" className="cv-btn largo escuro centro" disabled={!progTexto.trim() || !progQuando} onClick={() => void programar()}><Send /> Agendar envio</button>
+              </>
+            )}
+            {pendentes.length > 0 && (
+              <ul className="cv-lista-mini">
+                <li className="cv-dica">Programadas</li>
+                {pendentes.map((p) => (
+                  <li key={p.id} className="cv-prog"><Clock className="cv-mini" /><span>{p.texto}<small>{quando(p.enviar_em)}</small></span>
+                    <button type="button" className="cv-ico-btn" aria-label="Cancelar" onClick={() => void cancelarProg(p)}><Trash2 /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="cv-link centro" onClick={() => setVerHistProg((v) => !v)}><History className="cv-mini" /> {verHistProg ? 'Esconder histórico' : 'Ver histórico de programadas'}</button>
+            {verHistProg && (programadas.filter((p) => p.status !== 'pendente').length === 0 ? <p className="cv-dica">Nada no histórico.</p> : (
+              <ul className="cv-lista-mini">
+                {programadas.filter((p) => p.status !== 'pendente').map((p) => (
+                  <li key={p.id}><span>{p.texto}</span><small>{quando(p.enviar_em)} · {p.status === 'enviada' ? 'enviada' : p.status === 'cancelada' ? 'cancelada' : `erro: ${p.erro ?? ''}`}</small></li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </Secao>
+      )}
+
+      <Secao titulo="Tarefas" icone={<CircleCheck />} n={tarefas.filter((t) => !t.concluida_em).length}>
+        {!contatoId ? <p className="cv-dica">Vincule um contato para criar tarefas.</p> : (
           <>
-            <input className="cv-campo" value={tarefa} onChange={(e) => setTarefa(e.target.value)} placeholder="Ex.: ligar para confirmar a consulta" aria-label="Nova tarefa" />
+            <input className="cv-campo" value={tarefa} onChange={(e) => setTarefa(e.target.value)} placeholder="Título (opcional)" aria-label="Nova tarefa" />
             <div className="cv-linha-add">
               <input className="cv-campo" type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} aria-label="Prazo" />
-              <button type="button" className="cv-btn" disabled={!tarefa.trim()} onClick={() => void criarTarefa()}>Criar</button>
+              <button type="button" className="cv-btn" onClick={() => void criarTarefa()}>Adicionar</button>
             </div>
             <ul className="cv-lista-mini">
               {tarefas.map((t) => (
                 <li key={t.id} className={t.concluida_em ? 'feita' : ''}>
                   <label className="cv-check"><input type="checkbox" checked={!!t.concluida_em} onChange={() => void concluir(t)} /> <span>{t.titulo}</span></label>
-                  {t.prazo && <small>{quando(t.prazo)}</small>}
+                  {t.prazo && <small>Prazo: {quando(t.prazo)}</small>}
                 </li>
               ))}
             </ul>
@@ -735,11 +913,25 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
       </Secao>
 
       {conversa && (
-        <Secao titulo="Informação da conversa" icone={<MessageCircle />}>
+        <Secao titulo="Ligações & transcrições" icone={<PhoneCall />} n={audios.length}>
+          {audios.length === 0 ? <p className="cv-dica">Nenhum áudio nesta conversa ainda. Os áudios da família são transcritos sozinhos e aparecem aqui.</p> : (
+            <ul className="cv-lista-mini">
+              {audios.map((a) => (
+                <li key={a.id}><span><b>{a.direcao === 'entrada' ? 'Família' : 'Clínica'}</b> · {a.transcricao ? `“${a.transcricao}”` : 'áudio sem transcrição'}</span><small>{quando(a.created_at)}</small></li>
+              ))}
+            </ul>
+          )}
+          {tel && <a className="cv-btn largo centro" href={`tel:+${String(tel).replace(/\D/g, '')}`}><PhoneCall /> Iniciar ligação</a>}
+        </Secao>
+      )}
+
+      {conversa && (
+        <Secao titulo="Informação da conversa" icone={<Info />}>
           <dl className="cv-info">
             <dt>Telefone</dt><dd>{telefoneBonito(conversa.telefone)}</dd>
+            <dt>Origem</dt><dd>{origem ?? '—'}</dd>
             <dt>Status</dt><dd>{resolvida ? 'Resolvida' : conversa.transferida_em ? `Transferida por ${primeiro(nomePessoa(conversa.transferida_por))}` : 'Aberta'}</dd>
-            <dt>Agente IA</dt><dd>{conversa.modo === 'ia' ? 'Ligado' : 'Desligado'}</dd>
+            <dt>Agente IA</dt><dd>{conversa.modo === 'ia' ? 'Ativado' : 'Desativado'}</dd>
             <dt>Agente</dt><dd>{conversa.responsavel_id ? nomePessoa(conversa.responsavel_id) : 'Sem responsável'}</dd>
             <dt>Conexão</dt><dd>{canal?.nome ?? '—'}</dd>
             {conversa.created_at && <><dt>Criada em</dt><dd>{quando(conversa.created_at)}</dd></>}
@@ -750,8 +942,8 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
       {conversa && (
         <div className="cv-ia">
           <span><Bot /> <b>Agente IA</b><small>{conversa.modo === 'ia' ? 'Ativado nesta conversa' : 'Desativado'}</small></span>
-          <label className="eqw-chave"><input type="checkbox" checked={conversa.modo === 'ia'} onChange={(e) => void mudar(conversa, { modo: e.target.checked ? 'ia' : 'humano' }, e.target.checked ? 'IA ligada nesta conversa.' : 'IA desligada nesta conversa.')} /><i aria-hidden="true" /></label>
-          <p>O comportamento é definido por número em Equipe › WhatsApp › IA. <Link to={`/crm/simulador-ia?canal=${conversa.canal_id}`}>Testar no simulador</Link></p>
+          <label className="eqw-chave"><input type="checkbox" checked={conversa.modo === 'ia'} onChange={(e) => void mudar(conversa, { modo: e.target.checked ? 'ia' : 'humano' }, e.target.checked ? 'Agente IA ativado.' : 'Agente IA desativado.')} /><i aria-hidden="true" /></label>
+          <p>Ligar aqui ativa a IA nesta conversa. O comportamento é definido por número em Equipe › WhatsApp › IA. <Link to={`/crm/simulador-ia?canal=${conversa.canal_id}`}>Testar no simulador</Link></p>
         </div>
       )}
     </div>

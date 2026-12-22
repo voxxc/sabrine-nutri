@@ -1,14 +1,15 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { admin, iguais } from '../_shared/wa.ts'
+import { admin, evo, gravarMensagem, iguais } from '../_shared/wa.ts'
 import { carregarPerfil, dentroDoHorario, enviarDaIa } from '../_shared/ia.ts'
 import { deSp, sp, textoLongo } from '../_shared/agenda.ts'
 
-// Rotinas da IA de atendimento, chamadas pelo cron da VPS a cada 15 min (infra/supabase/rotinas-ia.sh),
+// Rotinas da IA de atendimento, chamadas pelo cron da VPS a cada 5 min (infra/supabase/rotinas-ia.sh),
 // com a service role no Authorization. Só age em número de WhatsApp (Evolution) conectado.
 //  1) véspera: consulta agendada para amanhã → "Podemos confirmar?" (uma vez, das 9h às 19h);
 //     a resposta da família a IA lê e marca como confirmada (##CONFIRMOU##) — ou a equipe marca na Agenda.
 //  2) lembrete: família parou de responder há N horas (configurado por número em Equipe › WhatsApp › IA)
 //     → manda a mensagem de lembrete uma vez por silêncio, dentro do horário da IA.
+//  0) follow-up: mensagens programadas pela equipe (wa_programadas) que chegaram no horário.
 
 type Canal = { id: string; tipo: string; status: string; instancia: string | null }
 
@@ -16,11 +17,33 @@ serve(async (req) => {
   const tok = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   if (!tok || !iguais(tok, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')) return new Response('não autorizado', { status: 401 })
   const db = admin()
-  const feito = { vespera: 0, lembretes: 0, erros: 0 }
+  const feito = { programadas: 0, vespera: 0, lembretes: 0, erros: 0 }
   const { data: cs } = await db.from('wa_canais').select('id, tipo, status, instancia').eq('tipo', 'evolution').eq('status', 'conectado')
   const canais = (cs ?? []) as Canal[]
   if (!canais.length) return Response.json(feito)
   const porId = new Map(canais.map((c) => [c.id, c]))
+
+  // ---------------------------------------------------------------- 0) follow-up programado
+  const { data: progs } = await db.from('wa_programadas').select('id, texto, criado_por, conversa_id, wa_conversas(id, telefone, nao_lidas, canal_id)')
+    .eq('status', 'pendente').lte('enviar_em', new Date().toISOString()).order('enviar_em').limit(50)
+  for (const pg of progs ?? []) {
+    const conv = (pg as any).wa_conversas
+    const canal = conv ? porId.get(conv.canal_id) : null
+    if (!conv || !canal) {
+      await db.from('wa_programadas').update({ status: 'erro', erro: 'O número desta conversa não está conectado (só número por QR envia programada).' }).eq('id', pg.id)
+      feito.erros++; continue
+    }
+    try {
+      await db.from('wa_programadas').update({ status: 'enviada', enviada_em: new Date().toISOString() }).eq('id', pg.id).eq('status', 'pendente')
+      const r = await evo(`/message/sendText/${canal.instancia}`, { method: 'POST', body: JSON.stringify({ number: conv.telefone, text: pg.texto }) })
+      const g = await gravarMensagem(db, canal.id, conv, { direcao: 'saida', tipo: 'texto', texto: pg.texto, externo_id: r?.key?.id ?? null, status: 'enviada', origem: 'crm', enviado_por: pg.criado_por })
+      if (g.repetida && g.id) await db.from('wa_mensagens').update({ origem: 'crm', enviado_por: pg.criado_por }).eq('id', g.id)
+      feito.programadas++
+    } catch (e) {
+      await db.from('wa_programadas').update({ status: 'erro', erro: String((e as Error).message).slice(0, 300) }).eq('id', pg.id)
+      feito.erros++
+    }
+  }
 
   // ---------------------------------------------------------------- 1) véspera
   const agora = new Date(); const s = sp(agora)
