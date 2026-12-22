@@ -83,8 +83,8 @@ const Passo = ({ n, titulo, sub, children }: { n: number; titulo: string; sub: s
 export const MODELOS: Record<string, string[]> = {
   deepgram: ['nova-3', 'nova-2'],
   'openai-stt': ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'],
-  'gemini-stt': ['gemini-2.5-flash', 'gemini-2.5-pro'],
-  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  'gemini-stt': ['gemini-flash-latest', 'gemini-pro-latest'],
+  gemini: ['gemini-flash-latest', 'gemini-pro-latest'],
   openai: ['gpt-4.1-mini', 'gpt-4.1'],
   deepseek: ['deepseek-chat', 'deepseek-reasoner'],
 };

@@ -167,7 +167,7 @@ type Chamada = { texto: string; provedor: string; modelo: string; tokens_entrada
 async function chamar(db: SupabaseClient, sistema: string, falas: { papel: 'user' | 'assistant'; texto: string }[], opt: { json?: boolean; max?: number; temp?: number } = {}): Promise<Chamada> {
   const { data: aj } = await db.from('crm_ajustes').select('ia_provedor, ia_modelo').maybeSingle()
   const provedor = (aj?.ia_provedor ?? 'gemini') as 'gemini' | 'openai' | 'deepseek'
-  const modelo = aj?.ia_modelo || (provedor === 'deepseek' ? 'deepseek-chat' : provedor === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash')
+  const modelo = aj?.ia_modelo || (provedor === 'deepseek' ? 'deepseek-chat' : provedor === 'openai' ? 'gpt-4o-mini' : 'gemini-flash-latest')
   const { data: k } = await db.from('crm_chaves').select('valor').eq('nome', provedor).maybeSingle()
   if (!k?.valor) throw new Error(`Falta a chave da ${provedor === 'deepseek' ? 'DeepSeek' : provedor === 'openai' ? 'OpenAI' : 'Gemini'}: cadastre em Configurações › Integrações.`)
   const max = opt.max ?? 600, temp = opt.temp ?? 0.6
@@ -179,7 +179,8 @@ async function chamar(db: SupabaseClient, sistema: string, falas: { papel: 'user
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sistema }] },
         contents: falas.map((f) => ({ role: f.papel === 'user' ? 'user' : 'model', parts: [{ text: f.texto }] })),
-        generationConfig: { temperature: temp, maxOutputTokens: max, ...(opt.json ? { responseMimeType: 'application/json' } : {}), ...(/flash/.test(modelo) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
+        generationConfig: { temperature: temp, maxOutputTokens: /2\.5-flash/.test(modelo) ? max : max * 4, // modelos que pensam gastam tokens antes de responder
+           ...(opt.json ? { responseMimeType: 'application/json' } : {}), ...(/2\.5-flash/.test(modelo) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
       }),
     })
     const d = await r.json().catch(() => ({}))

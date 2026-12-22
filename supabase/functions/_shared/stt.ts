@@ -14,7 +14,7 @@ export async function transcrever(db: SupabaseClient, bytes: Uint8Array, mime: s
   let texto = ''
 
   if (prov === 'gemini') {
-    modelo = /^gemini/.test(modelo) ? modelo : 'gemini-2.5-flash'
+    modelo = /^gemini/.test(modelo) ? modelo : 'gemini-flash-latest'
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(chave('gemini')!)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
