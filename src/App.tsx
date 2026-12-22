@@ -58,7 +58,7 @@ const MetaPublicos = meta('MetaPublicos');
 const MetaAnalise = meta('MetaAnalise');
 const MetaGtm = meta('MetaGtm');
 const MetaCriativos = pagina(() => import('@/crm/CrmMetaCriativos'));
-const GoogleAds = pagina(() => import('@/crm/CrmAds').then((m) => ({ default: m.CrmGoogleAds })));
+const GoogleAds = pagina(() => import('@/crm/CrmGoogleAds'));
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));

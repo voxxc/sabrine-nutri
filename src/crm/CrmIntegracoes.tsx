@@ -16,6 +16,7 @@ import {
   carregarConfig, carregarPessoas, chamarFuncao, crm, dataHora,
   type CrmEtapa, type CrmFunil, type CrmPessoa, type MetaConexao, type MetaLead,
 } from './crmClient';
+import './google-ads.css';
 
 type Aba = 'meta' | 'whatsapp' | 'google' | 'gemini' | 'deepseek' | 'openai';
 const ABAS: { id: Aba; rot: string }[] = [
@@ -288,18 +289,99 @@ const ConexoesMeta = ({ aoContar }: { aoContar: (n: number) => void }) => {
 };
 
 // ------------------------------------------------------------------ Google Ads
-const GoogleAdsCard = () => (
-  <div className="ig-estreito">
-    <article className="ig-card">
-      <header className="ig-card-cab">
-        <div><h3>Google Ads</h3><p className="ig-sub">Investimento, cliques e conversões das campanhas do Google ao lado dos contatos do CRM.</p></div>
-        <span className="ig-status pendente"><KeyRound /> Não conectado</span>
-      </header>
-      <p className="ig-sub">Para ligar são necessários: o ID de cliente da conta de anúncios da Sabrine (10 dígitos), acesso de leitura liberado para o CRM e um token de desenvolvedor aprovado pelo Google. Quando a conta existir, a conexão é feita aqui.</p>
-      <div className="ig-botoes"><Link className="ig-btn" to="/crm/google-ads"><BarChart3 /> Abrir Google Ads</Link></div>
-    </article>
-  </div>
-);
+type GadsEstado = { clientId: string; temSecret: boolean; conta: string; conectado: boolean; conectadoEm: string | null; conectadoPor: string | null; redirectUri: string; ultimoSync: string | null; desconectadoEm: string | null; erroSync: string | null };
+type GadsTeste = { ok: boolean; nome?: string | null; id?: string; moeda?: string | null; fuso?: string | null; error?: string };
+const contaFmt = (c: string) => (c.length === 10 ? `${c.slice(0, 3)}-${c.slice(3, 6)}-${c.slice(6)}` : c);
+
+/** Google Ads: conexão em 3 passos (credenciais do Google Cloud, autorizar com a conta Google, testar). */
+const GoogleAdsCard = () => {
+  const { ehAdmin } = useNpAuth();
+  const [params, setParams] = useSearchParams();
+  const [info, setInfo] = useState<GadsEstado | null>(null);
+  const [form, setForm] = useState({ clientId: '', clientSecret: '', conta: '' });
+  const [ocupado, setOcupado] = useState('');
+  const [teste, setTeste] = useState<GadsTeste | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; t: string } | null>(null);
+  const carregar = useCallback(async () => {
+    const r = await chamarFuncao<GadsEstado>('google-ads', { action: 'estado' });
+    if (r.data) { setInfo(r.data); setForm((f) => ({ clientId: f.clientId || r.data!.clientId, clientSecret: '', conta: f.conta || contaFmt(r.data!.conta) })); }
+  }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
+  // volta da tela do Google: ?google_ads=ok|erro&msg=
+  useEffect(() => {
+    const st = params.get('google_ads'); if (!st) return;
+    setAviso(st === 'ok' ? { ok: true, t: 'Google Ads conectado. Os últimos 90 dias já foram trazidos; clique em "Testar conexão" para conferir.' } : { ok: false, t: params.get('msg') || 'Falha na autorização.' });
+    const n = new URLSearchParams(params); n.delete('google_ads'); n.delete('msg'); setParams(n, { replace: true });
+  }, [params, setParams]);
+  const acao = async <T,>(nome: string, extra: Record<string, unknown> = {}) => {
+    setOcupado(nome);
+    const r = await chamarFuncao<T>('google-ads', { action: nome, ...extra });
+    setOcupado('');
+    return r;
+  };
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault(); setAviso(null);
+    const r = await acao('salvar', { clientId: form.clientId.trim(), clientSecret: form.clientSecret.trim(), conta: form.conta });
+    setAviso(r.error ? { ok: false, t: r.error } : { ok: true, t: 'Credenciais salvas.' }); setTeste(null); await carregar();
+  };
+  const conectar = async () => {
+    const r = await acao<{ url: string }>('url_login');
+    if (r.error || !r.data?.url) { setAviso({ ok: false, t: r.error ?? 'Não foi possível abrir o login do Google.' }); return; }
+    window.location.href = r.data.url; // vai para o login do Google e volta para esta tela
+  };
+  const testar = async () => { const r = await acao<GadsTeste>('testar'); setTeste(r.error ? { ok: false, error: r.error } : r.data ?? null); };
+  const desconectar = async () => {
+    if (!window.confirm('Desconectar o Google Ads? O CRM para de atualizar os números até conectar de novo (os já trazidos continuam salvos).')) return;
+    const r = await acao('desconectar'); setTeste(null); await carregar();
+    setAviso(r.error ? { ok: false, t: r.error } : { ok: true, t: 'Google Ads desconectado.' });
+  };
+  const credOk = !!info?.clientId && !!info?.temSecret && !!info?.conta;
+  return (
+    <div className="ig-estreito ig-pilha">
+      <article className="ig-card">
+        <header className="ig-card-cab">
+          <div><h3>Google Ads</h3><p className="ig-sub">Investimento, cliques, conversões, anúncios e palavras-chave das campanhas do Google (somente leitura).</p></div>
+          {info && (info.desconectadoEm ? <span className="ig-status erro"><AlertTriangle /> Desconectado</span>
+            : info.conectado ? <span className="ig-status ok"><CheckCircle2 /> Conectado</span> : <span className="ig-status pendente"><KeyRound /> Não conectado</span>)}
+        </header>
+        {aviso && <p className={aviso.ok ? 'ig-sub' : 'ig-erro'} role="status">{aviso.t}</p>}
+        {info?.desconectadoEm && <p className="ig-erro">O Google cortou a autorização em {dataHora(info.desconectadoEm)}. Os dados já trazidos continuam salvos. Clique em Reconectar (passo 2): ao voltar, o CRM busca o que ficou para trás.</p>}
+        {!ehAdmin ? <p className="ig-sub">{info?.conectado ? 'Conta conectada.' : 'Só a administração configura.'}</p> : (
+          <>
+            <form className="ga-passo" onSubmit={(e) => void salvar(e)}>
+              <p className="ga-passo-tit">1. Credenciais do Google Cloud</p>
+              <p className="ig-sub">No Google Cloud da clínica, crie um cliente OAuth do tipo "Aplicativo da Web", ative a Google Ads API e cadastre este endereço em "URIs de redirecionamento autorizados":</p>
+              <CopiarLinha rot="URI de redirecionamento" valor={info?.redirectUri ?? ''} />
+              <label className="cx-campo"><span>ID do cliente (Client ID)</span><input className="cx-input" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} placeholder="….apps.googleusercontent.com" autoComplete="off" spellCheck={false} /></label>
+              <label className="cx-campo"><span>Chave secreta do cliente (Client Secret)</span><input className="cx-input" type="password" value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} placeholder={info?.temSecret ? 'Salva: preencha só para trocar' : 'Cole a chave secreta'} autoComplete="new-password" spellCheck={false} /></label>
+              <label className="cx-campo"><span>ID da conta de anúncios</span><input className="cx-input ga-conta" value={form.conta} onChange={(e) => setForm({ ...form, conta: e.target.value })} placeholder="123-456-7890" autoComplete="off" inputMode="numeric" /></label>
+              <div className="ig-botoes"><button type="submit" className="ig-btn cheio" disabled={ocupado !== '' || !form.clientId.trim() || (!form.clientSecret.trim() && !info?.temSecret)}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar credenciais'}</button></div>
+            </form>
+            <div className="ga-passo">
+              <p className="ga-passo-tit">2. Autorizar com a conta Google</p>
+              <p className="ig-sub">{info?.conectado ? <>Autorizado{info.conectadoPor ? <> por <b>{info.conectadoPor}</b></> : null}{info.conectadoEm ? <> em {dataHora(info.conectadoEm)}</> : null}.</> : 'Entre com a conta do Google que administra os anúncios da Sabrine e autorize o acesso ao Google Ads.'}</p>
+              <div className="ig-botoes">
+                <button type="button" className={`ig-btn${info?.conectado ? '' : ' cheio'}`} onClick={() => void conectar()} disabled={ocupado !== '' || !credOk} title={credOk ? '' : 'Salve as credenciais primeiro'}><Plug /> {ocupado === 'url_login' ? 'Abrindo o Google…' : info?.conectado ? 'Reconectar' : 'Conectar Google Ads'}</button>
+                {info?.conectado && <button type="button" className="ig-btn fantasma perigo" onClick={() => void desconectar()} disabled={ocupado !== ''}>Desconectar</button>}
+              </div>
+            </div>
+            <div className="ga-passo">
+              <p className="ga-passo-tit">3. Testar conexão</p>
+              <div className="ig-botoes">
+                <button type="button" className="ig-btn" onClick={() => void testar()} disabled={ocupado !== '' || !info?.conectado}><RefreshCw /> {ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button>
+                <Link className="ig-btn" to="/crm/google-ads"><BarChart3 /> Abrir Google Ads</Link>
+              </div>
+              {teste && (teste.ok
+                ? <p className="ig-sub"><CheckCircle2 className="ga-ok-ico" /> Funcionando. Conta <b>{teste.nome || '—'}</b> ({contaFmt(String(teste.id ?? ''))}){teste.moeda ? ` · moeda ${teste.moeda}` : ''}{teste.fuso ? ` · fuso ${teste.fuso}` : ''}.</p>
+                : <p className="ig-erro">{teste.error}</p>)}
+              {info?.erroSync && <p className="ig-erro">Última atualização falhou: {info.erroSync}</p>}
+            </div>
+          </>
+        )}
+      </article>
+    </div>
+  );
+};
 
 // ------------------------------------------------------------------ provedores de IA (chave + onde usa)
 const INFO: Record<'gemini' | 'deepseek' | 'openai', { nome: string; descricao: string; site: string; ia: boolean; stt: boolean }> = {
