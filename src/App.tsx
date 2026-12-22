@@ -50,10 +50,15 @@ const IgNotificacoes = canal('CrmInstagramNotificacoes');
 const IgPainel = canal('CrmInstagramPainel');
 const IgConfig = canal('CrmInstagramConfig');
 const IgInfo = canal('CrmInstagramInfo');
-const ads = (nome: 'CrmMetaAdsLayout' | 'CrmMetaAdsVisao' | 'CrmGoogleAds') => pagina(() => import('@/crm/CrmAds').then((m) => ({ default: m[nome] })));
-const MetaAdsLayout = ads('CrmMetaAdsLayout');
-const MetaAdsVisao = ads('CrmMetaAdsVisao');
-const GoogleAds = ads('CrmGoogleAds');
+const meta = (nome: 'CrmMetaAdsLayout' | 'MetaVisao' | 'MetaCampanhas' | 'MetaPublicos' | 'MetaAnalise' | 'MetaGtm') => pagina(() => import('@/crm/CrmMetaAds').then((m) => ({ default: m[nome] })));
+const MetaAdsLayout = meta('CrmMetaAdsLayout');
+const MetaVisao = meta('MetaVisao');
+const MetaCampanhas = meta('MetaCampanhas');
+const MetaPublicos = meta('MetaPublicos');
+const MetaAnalise = meta('MetaAnalise');
+const MetaGtm = meta('MetaGtm');
+const MetaCriativos = pagina(() => import('@/crm/CrmMetaCriativos'));
+const GoogleAds = pagina(() => import('@/crm/CrmAds').then((m) => ({ default: m.CrmGoogleAds })));
 const CrmContatos = pagina(() => import('@/crm/CrmContatos'));
 const CrmContato = pagina(() => import('@/crm/CrmContato'));
 const CrmTarefas = pagina(() => import('@/crm/CrmTarefas'));
@@ -131,8 +136,13 @@ export default function App() {
               <Route path="instagram/config" element={<IgConfig />} />
               <Route path="instagram/info" element={<IgInfo />} />
               <Route path="meta-ads" element={<MetaAdsLayout />}>
-                <Route index element={<MetaAdsVisao />} />
+                <Route index element={<MetaVisao />} />
+                <Route path="campanhas" element={<MetaCampanhas />} />
+                <Route path="criativos" element={<MetaCriativos />} />
+                <Route path="publicos" element={<MetaPublicos />} />
+                <Route path="analise" element={<MetaAnalise />} />
                 <Route path="leads" element={<CrmLeads embutido />} />
+                <Route path="gtm" element={<MetaGtm />} />
               </Route>
               <Route path="google-ads" element={<GoogleAds />} />
               <Route path="perfil" element={<CrmPerfil />} />

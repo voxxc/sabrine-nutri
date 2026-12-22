@@ -301,7 +301,7 @@ export type MetaConexao = {
   ad_account_id?: string | null;
 };
 export type MetaLead = {
-  id: string; conexao_id: string | null; leadgen_id: string; form_nome: string | null; ad_nome: string | null; campanha_nome: string | null;
+  id: string; conexao_id: string | null; leadgen_id: string; form_nome: string | null; ad_nome: string | null; campanha_id: string | null; campanha_nome: string | null;
   respostas: { campo: string; valor: string }[]; nome: string | null; telefone: string | null; email: string | null;
   contato_id: string | null; contato_novo: boolean; recebido_por: 'webhook' | 'sincronizacao' | 'teste'; erro: string | null;
   criado_em_meta: string | null; created_at: string;

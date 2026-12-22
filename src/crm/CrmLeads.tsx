@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm, dataHora, telefoneBonito, type MetaConexao, type MetaLead } from './crmClient';
+import { janelaDoPeriodo, rotuloPeriodo, useFiltrosOpcional } from './CrmMetaAds';
 
 const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
   const { ehCrm } = useNpAuth();
@@ -22,11 +23,21 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
     void crm.from('meta_conexoes').select('*').order('created_at').then(({ data }: { data: MetaConexao[] | null }) => setConexoes(data ?? []));
   }, []);
 
+  // dentro do Meta Ads vale o filtro do topo (período e campanha)
+  const filtros = useFiltrosOpcional();
+  const lista = useMemo(() => {
+    if (!leads || !filtros) return leads;
+    const [desde, ate] = janelaDoPeriodo(filtros.periodo);
+    return leads.filter((l) => {
+      const t = new Date(l.criado_em_meta ?? l.created_at).getTime();
+      return t >= desde.getTime() && (!ate || t < ate.getTime()) && (filtros.campanha === 'todas' || l.campanha_id === filtros.campanha);
+    });
+  }, [leads, filtros]);
   const porCampanha = useMemo(() => {
     const m = new Map<string, number>();
-    for (const l of leads ?? []) if (l.recebido_por !== 'teste') m.set(l.campanha_nome ?? 'Sem campanha', (m.get(l.campanha_nome ?? 'Sem campanha') ?? 0) + 1);
+    for (const l of lista ?? []) if (l.recebido_por !== 'teste') m.set(l.campanha_nome ?? 'Sem campanha', (m.get(l.campanha_nome ?? 'Sem campanha') ?? 0) + 1);
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  }, [leads]);
+  }, [lista]);
 
   if (!ehCrm) return <Navigate to="/app" replace />;
 
@@ -43,7 +54,7 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
     void carregar();
   };
 
-  const ultimos7 = (leads ?? []).filter((l) => l.recebido_por !== 'teste' && Date.now() - new Date(l.created_at).getTime() < 7 * 86_400_000).length;
+  const ultimos7 = (lista ?? []).filter((l) => l.recebido_por !== 'teste' && (filtros || Date.now() - new Date(l.created_at).getTime() < 7 * 86_400_000)).length;
 
   return (
     <>
@@ -59,18 +70,18 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
         </article>
       )}
 
-      {leads && leads.length > 0 && (
+      {lista && lista.length > 0 && (
         <>
           <div className="crm-resumo">
-            <div><b>{ultimos7}</b><span>leads nos últimos 7 dias</span></div>
-            <div><b>{(leads ?? []).filter((l) => l.contato_novo && l.recebido_por !== 'teste').length}</b><span>viraram contato novo</span></div>
+            <div><b>{ultimos7}</b><span>{filtros ? `leads · ${rotuloPeriodo(filtros.periodo).toLowerCase()}` : 'leads nos últimos 7 dias'}</span></div>
+            <div><b>{(lista ?? []).filter((l) => l.contato_novo && l.recebido_por !== 'teste').length}</b><span>viraram contato novo</span></div>
             {porCampanha.slice(0, 2).map(([nome, n]) => <div key={nome}><b>{n}</b><span>{nome}</span></div>)}
           </div>
           <div className="cx-card crm-tabela-wrap">
             <table className="cx-tabela crm-tabela">
               <thead><tr><th>Quando</th><th>Nome</th><th>Telefone</th><th>Formulário / campanha</th><th>No CRM</th></tr></thead>
               <tbody>
-                {leads.map((l) => (
+                {lista.map((l) => (
                   <Fragment key={l.id}>
                     <tr className="crm-lead-linha" onClick={() => setAberto((a) => (a === l.id ? null : l.id))}>
                       <td>{dataHora(l.criado_em_meta ?? l.created_at)}{l.recebido_por === 'teste' && <span className="cx-tag info"> teste</span>}</td>
@@ -98,8 +109,8 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
           </div>
         </>
       )}
-      {leads && leads.length === 0 && conexoes.length > 0 && (
-        <article className="cx-card"><h3>Nenhum lead ainda</h3><p>Quando alguém preencher um formulário de anúncio, ele aparece aqui e no funil.</p></article>
+      {lista && lista.length === 0 && conexoes.length > 0 && (
+        <article className="cx-card"><h3>{leads?.length ? 'Nenhum lead neste período ou campanha' : 'Nenhum lead ainda'}</h3><p>Quando alguém preencher um formulário de anúncio, ele aparece aqui e no funil.</p></article>
       )}
     </>
   );

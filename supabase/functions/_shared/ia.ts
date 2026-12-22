@@ -284,7 +284,7 @@ function erroProvedor(nome: string, status: number) {
 
 const registrarUso = (db: SupabaseClient, c: Chamada, tipo: string, userId: string | null = null) =>
   db.from('crm_ia_uso').insert({ provedor: c.provedor, tipo, modelo: c.modelo, tokens_entrada: c.tokens_entrada, tokens_saida: c.tokens_saida, user_id: userId })
-export { registrarUso }
+export { registrarUso, chamar as chamarIa }
 
 /** Histórico da conversa para a IA (áudio entra pela transcrição). */
 export async function historicoDa(db: SupabaseClient, conversaId: string, limite = 20): Promise<Fala[]> {
