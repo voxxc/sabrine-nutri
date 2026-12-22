@@ -139,6 +139,7 @@ export default function App() {
               <Route path="leads" element={<Navigate to="/crm/meta-ads/leads" replace />} />
               <Route path="contatos" element={<CrmContatos />} />
               <Route path="contatos/:id" element={<CrmContato />} />
+              <Route path="agenda" element={<GesAgenda sistema="crm" />} />
               <Route path="tarefas" element={<CrmTarefas />} />
               <Route path="whatsapp" element={<CrmWhatsAppConexao />} />
               <Route path="simulador-ia" element={<CrmSimuladorIa />} />

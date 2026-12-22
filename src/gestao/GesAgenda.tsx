@@ -1,7 +1,8 @@
-// Gestão · Agenda da clínica: semana ou dia, com as consultas (as mesmas do CRM), os horários de atendimento
+// Agenda da clínica, usada nos dois sistemas com os MESMOS dados: dentro da Gestão (/gestao) e dentro do CRM
+// (/crm/agenda, sistema="crm"). Quem está no CRM não sai do CRM para ver a agenda. Semana ou dia, com as consultas (as mesmas do CRM), os horários de atendimento
 // e os bloqueios. Clicar num horário vazio marca consulta; clicar numa consulta abre os detalhes.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho, CrmJanela } from '@/crm/CrmUi';
@@ -9,9 +10,12 @@ import {
   avancarEtapaPara, carregarPessoas, telefoneBonito, carregarTiposConsulta, crm, dinheiro, idadeTexto, OBJETIVO_ROTULO, STATUS_CONSULTA,
   type ConsultaStatus, type CrmConsulta, type CrmContato, type CrmPessoa, type GesBloqueio, type GesHorario, type GesTipoConsulta,
 } from '@/crm/crmClient';
+import './gestao.css';
 
-type ContatoMini = Pick<CrmContato, 'id' | 'nome' | 'crianca_nome' | 'crianca_nascimento' | 'telefone' | 'objetivo'>;
-type Consulta = CrmConsulta & { crm_contatos: ContatoMini | null };
+type Sistema = 'crm' | 'gestao';
+type ContatoMini = Pick<CrmContato, 'id' | 'nome' | 'crianca_nome' | 'crianca_nascimento' | 'telefone' | 'objetivo' | 'parentesco' | 'cidade' | 'modalidade' | 'encaminhado_por' | 'triagem_resumo'>;
+type Consulta = CrmConsulta & { criado_por?: string | null; crm_contatos: ContatoMini | null };
+const CONTATO = 'id, nome, crianca_nome, crianca_nascimento, telefone, objetivo, parentesco, cidade, modalidade, encaminhado_por, triagem_resumo';
 
 const PX_HORA = 56;
 const dia0 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -24,10 +28,17 @@ const paraData = (d: Date) => `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-$
 const paraHora = (d: Date) => `${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`;
 const horaTxt = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-const GesAgenda = () => {
-  const { user } = useNpAuth();
+/** ?dia=AAAA-MM-DD abre a agenda já naquele dia (vindo de uma conversa, por exemplo). */
+const diaDoLink = (v: string | null) => {
+  const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+};
+
+const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
+  const { user, ehAdmin } = useNpAuth();
+  const [params] = useSearchParams();
   const [modo, setModo] = useState<'semana' | 'dia'>(() => (window.innerWidth < 760 ? 'dia' : 'semana'));
-  const [ref, setRef] = useState(() => dia0(new Date()));
+  const [ref, setRef] = useState(() => diaDoLink(params.get('dia')) ?? dia0(new Date()));
   const [consultas, setConsultas] = useState<Consulta[] | null>(null);
   const [horarios, setHorarios] = useState<GesHorario[]>([]);
   const [bloqueios, setBloqueios] = useState<GesBloqueio[]>([]);
@@ -44,7 +55,7 @@ const GesAgenda = () => {
 
   const carregar = useCallback(async () => {
     const [c, b] = await Promise.all([
-      crm.from('crm_consultas').select('*, crm_contatos(id, nome, crianca_nome, crianca_nascimento, telefone, objetivo)')
+      crm.from('crm_consultas').select(`*, crm_contatos(${CONTATO})`)
         .gte('inicio', ini.toISOString()).lt('inicio', fim.toISOString()).order('inicio'),
       crm.from('ges_bloqueios').select('*').lt('inicio', fim.toISOString()).gt('fim', ini.toISOString()),
     ]);
@@ -53,6 +64,12 @@ const GesAgenda = () => {
   }, [ini.getTime(), fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void carregar(); }, [carregar]);
+  // a mesma agenda aparece no CRM e na Gestão (e a IA também marca): ao voltar para a aba, busca de novo
+  useEffect(() => {
+    const f = () => { void carregar(); };
+    window.addEventListener('focus', f);
+    return () => window.removeEventListener('focus', f);
+  }, [carregar]);
   useEffect(() => {
     void crm.from('ges_horarios').select('*').order('dia_semana').order('inicio').then(({ data }: { data: GesHorario[] | null }) => setHorarios(data ?? []));
     void carregarTiposConsulta().then(setTipos);
@@ -120,7 +137,7 @@ const GesAgenda = () => {
       </div>
 
       {horarios.length === 0 && (
-        <p className="cx-aviso">Os horários de atendimento ainda não foram cadastrados. <Link to="/gestao/config">Cadastrar em Configurações</Link> (a IA só oferece horários dentro deles).</p>
+        <p className="cx-aviso">Os horários de atendimento ainda não foram cadastrados. {ehAdmin && <Link to="/gestao/config">{sistema === 'crm' ? 'Cadastrar na Gestão' : 'Cadastrar em Configurações'}</Link>} (a IA só oferece horários dentro deles).</p>
       )}
 
       <div className="cx-card ges-agenda" style={{ '--ges-dias': dias.length } as React.CSSProperties}>
@@ -162,9 +179,12 @@ const GesAgenda = () => {
                   const ini2 = new Date(k.inicio);
                   const m = ini2.getHours() * 60 + ini2.getMinutes();
                   return (
-                    <button key={k.id} type="button" className={`ges-evento ges-consulta ${k.status} t-${k.tipo}`}
-                      style={{ top: topo(m), height: Math.max(26, (k.duracao_min / 60) * PX_HORA - 2) }} onClick={() => setAberta(k)}>
-                      <b>{horaTxt(k.inicio)} · {k.crm_contatos?.crianca_nome || k.crm_contatos?.nome || 'Contato'}</b>
+                    <button key={k.id} type="button" className={`ges-evento ges-consulta ${k.status} t-${k.tipo} ${k.duracao_min <= 60 ? 'curta' : ''}`}
+                      style={{ top: topo(m), height: Math.max(26, (k.duracao_min / 60) * PX_HORA - 2) }} onClick={() => setAberta(k)}
+                      title={`${horaTxt(k.inicio)} · ${[k.crm_contatos?.crianca_nome, k.crm_contatos?.nome].filter(Boolean).join(' · ') || 'Contato'}`}>
+                      <b>{horaTxt(k.inicio)}</b>
+                      <b className="ges-quem">{k.crm_contatos?.crianca_nome || k.crm_contatos?.nome || 'Contato'}</b>
+                      {k.crm_contatos?.crianca_nome && modo === 'dia' && <small>{k.crm_contatos.nome}{k.crm_contatos.telefone ? ` · ${telefoneBonito(k.crm_contatos.telefone)}` : ''}</small>}
                       <small>{nomeTipo(k.tipo)}{k.status !== 'agendada' ? ` · ${STATUS_CONSULTA[k.status]}` : k.confirmada_em ? ' · Confirmada' : ''}{k.marcada_por === 'ia' ? ' · pela IA' : ''}</small>
                     </button>
                   );
@@ -183,7 +203,7 @@ const GesAgenda = () => {
           aoCriar={(k) => { setNova(null); setConsultas((l) => [...(l ?? []), k]); }} />
       )}
       {aberta && (
-        <DetalheConsulta consulta={aberta} nomeTipo={nomeTipo} pessoas={pessoas} aoFechar={() => setAberta(null)}
+        <DetalheConsulta sistema={sistema} consulta={aberta} nomeTipo={nomeTipo} pessoas={pessoas} aoFechar={() => setAberta(null)}
           aoMudar={(k) => { setConsultas((l) => (l ?? []).map((x) => (x.id === k.id ? k : x))); setAberta(k); }}
           aoApagar={(id) => { setConsultas((l) => (l ?? []).filter((x) => x.id !== id)); setAberta(null); }} />
       )}
@@ -225,7 +245,7 @@ const NovaConsulta = ({ inicial, tipos, pessoas, userId, aoFechar, aoCriar }: {
     if (q.length < 2 || contato) { setAchados([]); return; }
     const t = setTimeout(() => {
       const termo = q.replace(/[%,()]/g, ' ');
-      void crm.from('crm_contatos').select('id, nome, crianca_nome, crianca_nascimento, telefone, objetivo')
+      void crm.from('crm_contatos').select(CONTATO)
         .or(`nome.ilike.%${termo}%,crianca_nome.ilike.%${termo}%,telefone.ilike.%${termo}%`).is('arquivado_em', null).limit(8)
         .then(({ data }: { data: ContatoMini[] | null }) => setAchados(data ?? []));
     }, 200);
@@ -240,7 +260,7 @@ const NovaConsulta = ({ inicial, tipos, pessoas, userId, aoFechar, aoCriar }: {
     const { data, error } = await crm.from('crm_consultas').insert({
       contato_id: contato.id, profissional_id: f.profissional || null, tipo: f.tipo, marcada_por: 'equipe',
       inicio: new Date(`${f.data}T${f.hora}:00`).toISOString(), duracao_min: tipo?.duracao_min ?? 60,
-    }).select('*, crm_contatos(id, nome, crianca_nome, crianca_nascimento, telefone, objetivo)').single();
+    }).select(`*, crm_contatos(${CONTATO})`).single();
     setSalvando(false);
     if (error || !data) { setErro('Não foi possível marcar a consulta.'); return; }
     void avancarEtapaPara(contato.id, /consulta agendada/i);
@@ -296,14 +316,15 @@ const NovaConsulta = ({ inicial, tipos, pessoas, userId, aoFechar, aoCriar }: {
 };
 
 // ------------------------------------------------------------------ detalhes da consulta
-const DetalheConsulta = ({ consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, aoApagar }: {
-  consulta: Consulta; nomeTipo: (t: CrmConsulta['tipo']) => string; pessoas: CrmPessoa[];
+const DetalheConsulta = ({ sistema, consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, aoApagar }: {
+  sistema: Sistema; consulta: Consulta; nomeTipo: (t: CrmConsulta['tipo']) => string; pessoas: CrmPessoa[];
   aoFechar: () => void; aoMudar: (k: Consulta) => void; aoApagar: (id: string) => void;
 }) => {
   const d = new Date(k.inicio);
   const [remarcar, setRemarcar] = useState<{ data: string; hora: string } | null>(null);
   const [erro, setErro] = useState('');
   const c = k.crm_contatos;
+  const quemMarcou = pessoas.find((p) => p.user_id === k.criado_por)?.nome;
 
   const gravar = async (patch: Partial<CrmConsulta>) => {
     setErro('');
@@ -320,11 +341,16 @@ const DetalheConsulta = ({ consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, ao
       <dl className="ges-detalhe">
         <div><dt>Quando</dt><dd>{d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} às {horaTxt(k.inicio)} ({k.duracao_min} min)</dd></div>
         <div><dt>Tipo</dt><dd>{nomeTipo(k.tipo)}{k.valor != null ? ` · ${dinheiro(Number(k.valor))}` : ''}</dd></div>
-        {c && <div><dt>Responsável</dt><dd>{c.nome}{c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ''}</dd></div>}
+        {c && <div><dt>Responsável</dt><dd>{c.nome}{c.parentesco ? ` (${c.parentesco.toLowerCase()})` : ''}{c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ''}</dd></div>}
         {c?.crianca_nascimento && <div><dt>Idade</dt><dd>{idadeTexto(c.crianca_nascimento)}</dd></div>}
-        {c?.objetivo && <div><dt>Objetivo</dt><dd>{OBJETIVO_ROTULO[c.objetivo]}</dd></div>}
+        {(c?.cidade || c?.modalidade) && <div><dt>Atendimento</dt><dd>{[c.modalidade === 'online' ? 'Online' : c.modalidade === 'presencial' ? 'Presencial' : null, c.cidade].filter(Boolean).join(' · ')}</dd></div>}
+        {c?.objetivo && <div><dt>Objetivo</dt><dd>{OBJETIVO_ROTULO[c.objetivo]}{c.encaminhado_por ? ` · por ${c.encaminhado_por}` : ''}</dd></div>}
+        {c?.triagem_resumo && <div><dt>Resumo</dt><dd>{c.triagem_resumo}</dd></div>}
         <div><dt>Com</dt><dd>{pessoas.find((p) => p.user_id === k.profissional_id)?.nome ?? '—'}</dd></div>
-        {k.marcada_por === 'ia' && <div><dt>Marcada</dt><dd>Pela IA de atendimento</dd></div>}
+        <div><dt>Marcada</dt><dd>
+          Em {new Date(k.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+          {k.marcada_por === 'ia' ? ', pela IA de atendimento' : quemMarcou ? `, por ${quemMarcou}` : ''}
+        </dd></div>
         {k.status === 'agendada' && (
           <div><dt>Confirmação</dt><dd>
             {k.confirmada_em ? `Confirmada em ${new Date(k.confirmada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`
@@ -357,7 +383,8 @@ const DetalheConsulta = ({ consulta: k, nomeTipo, pessoas, aoFechar, aoMudar, ao
           aoApagar(k.id);
         }}>Apagar</button>
         {!remarcar && <button type="button" className="cx-btn vazado" onClick={() => setRemarcar({ data: paraData(d), hora: paraHora(d) })}>Remarcar</button>}
-        <Link className="cx-btn cheio" to={`/crm/contatos/${k.contato_id}`}>Abrir ficha</Link>
+        {sistema === 'crm' && c?.telefone && <Link className="cx-btn vazado" to={`/crm/conversas?contato=${k.contato_id}`}>Conversar</Link>}
+        <Link className="cx-btn cheio" to={`/crm/contatos/${k.contato_id}`}>{sistema === 'crm' ? 'Abrir ficha' : 'Abrir ficha no CRM'}</Link>
       </div>
     </CrmJanela>
   );

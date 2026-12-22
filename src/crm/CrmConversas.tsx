@@ -703,6 +703,8 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
     if (error) { avisar('Não foi possível cancelar.'); void recarregar(); }
   };
 
+  const proxima = [...consultas].reverse().find((c) => c.status === 'agendada' && new Date(c.inicio) > new Date());
+  const diaLocal = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const notas = eventos.filter((e) => e.tipo === 'nota');
   const registros = eventos.filter((e) => e.tipo !== 'nota');
   const resolvida = conversa?.situacao === 'resolvida';
@@ -821,7 +823,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
             ))}
           </ul>
         )}
-        <Link className="cv-link" to="/gestao"><CalendarDays className="cv-mini" /> Abrir a Agenda</Link>
+        <Link className="cv-link" to={proxima ? `/crm/agenda?dia=${diaLocal(proxima.inicio)}` : '/crm/agenda'}><CalendarDays className="cv-mini" /> Abrir a Agenda</Link>
       </Secao>
 
       <Secao titulo="Registros" icone={<PhoneCall />} n={registros.length}>

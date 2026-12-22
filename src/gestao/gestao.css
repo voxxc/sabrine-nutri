@@ -29,6 +29,9 @@
 .ges-evento:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 .ges-evento b { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ges-evento small { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ges-evento b.ges-quem { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.ges-evento > * { flex-shrink: 0; }
+.ges-evento.curta b.ges-quem { display: block; white-space: nowrap; }
 .ges-consulta.t-retorno { border-left-color: var(--sidebar-primary); background: color-mix(in oklch, var(--sidebar-primary) 12%, var(--card)); }
 .ges-consulta.realizada { opacity: .7; }
 .ges-consulta.faltou, .ges-consulta.cancelada { opacity: .55; border-left-color: var(--destructive); }
