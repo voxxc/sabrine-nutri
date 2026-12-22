@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { admin, corsHeaders, json, quemChama } from '../_shared/wa.ts'
-import { carregarPerfil, contextoAgenda, dentroDoHorario, descreverAcao, extrairTriagem, preenchido, registrarUso, responder, type Fala } from '../_shared/ia.ts'
+import { carregarPerfil, contextoAgenda, perfilPadrao, type PerfilIa, dentroDoHorario, descreverAcao, extrairTriagem, preenchido, registrarUso, responder, type Fala } from '../_shared/ia.ts'
 
 // Atendimento IA — simulador (CRM › Simulador da IA): a pessoa da equipe finge ser o cliente e vê
 // como a IA responderia naquele número × público. NÃO manda nada pelo WhatsApp e não grava conversa.
@@ -18,21 +18,25 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}))
     if (body.action !== 'simular') return json({ error: 'Ação desconhecida.' }, 400)
 
+    // O simulador funciona SEM número: sem número (ou com a IA do número em branco) usa o comportamento padrão
+    // da clínica. A pessoa ainda pode testar outro comportamento (persona/objetivo) sem salvar nada.
     const canalId = String(body.canal_id ?? '')
     const publico = body.publico === 'outros' ? 'outros' : 'lead'
-    const { data: canal } = await db.from('wa_canais').select('id, nome').eq('id', canalId).maybeSingle()
-    if (!canal) return json({ error: 'Escolha um número.' }, 400)
+    const { data: canal } = canalId ? await db.from('wa_canais').select('id, nome').eq('id', canalId).maybeSingle() : { data: null }
     const historico = (Array.isArray(body.historico) ? body.historico : [])
       .filter((f: any) => f && (f.de === 'cliente' || f.de === 'ia') && typeof f.texto === 'string' && f.texto.trim())
       .slice(-20).map((f: any) => ({ de: f.de, texto: String(f.texto).slice(0, 1500) })) as Fala[]
     if (!historico.length || historico[historico.length - 1].de !== 'cliente') return json({ error: 'Escreva uma mensagem como cliente.' }, 400)
 
-    const p = await carregarPerfil(db, canal.id, publico)
-    if (!preenchido(p)) return json({ error: `A IA deste número para "${publico === 'lead' ? 'Leads' : 'Outros'}" está em branco. Preencha a persona ou o objetivo em Equipe › WhatsApp › IA.` }, 400)
     const avisos: string[] = []
-    if (!p.ligada) avisos.push(publico === 'lead'
-      ? 'Este público está DESLIGADO: na vida real a IA só responderia se alguém ligasse a IA nesta conversa.'
-      : 'Em "Outros" a IA nunca responde sozinha: só quando alguém liga a IA na conversa.')
+    let p: PerfilIa = canal ? await carregarPerfil(db, canal.id, publico) : perfilPadrao()
+    if (canal && !preenchido(p)) p = { ...perfilPadrao(), ...Object.fromEntries(Object.entries(p).filter(([k]) => k === 'agendar' || k === 'confirmar_vespera')) } as PerfilIa
+    const t = body.teste && typeof body.teste === 'object' ? body.teste : null
+    if (t) {
+      p = { ...p, sempre: true }
+      for (const k of ['persona', 'objetivo', 'passar_humano'] as const) if (typeof t[k] === 'string') p[k] = String(t[k]).slice(0, 4000)
+    }
+    if (!preenchido(p)) p = { ...p, persona: perfilPadrao().persona, objetivo: perfilPadrao().objetivo }
 
     if (!body.ignorar_horario && !dentroDoHorario(p)) {
       const msg = p.fora_horario_msg.trim()

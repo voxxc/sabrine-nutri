@@ -1082,3 +1082,13 @@ button.cx-num:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ig-rodape a { color: var(--muted-foreground); text-decoration: none; }
 .ig-rodape a:hover { color: var(--foreground); text-decoration: underline; }
 @media (max-width: 900px) { .ig-grade { grid-template-columns: minmax(0, 1fr); } }
+
+/* simulador: comportamento para testar + aviso de chave */
+.sim-comp { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.sim-comp-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; border: 0; background: none; color: var(--foreground); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.sim-comp-topo svg { width: 16px; height: 16px; color: var(--muted-foreground); transition: transform .15s; }
+.sim-comp-topo svg.virado { transform: rotate(180deg); }
+.sim-sem-chave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid color-mix(in oklch, var(--destructive) 35%, transparent); border-radius: var(--radius); background: color-mix(in oklch, var(--destructive) 8%, transparent); color: var(--foreground); font-size: 13.5px; }
+.sim-sem-chave svg { width: 18px; height: 18px; color: var(--destructive); }
+.sim-sem-chave .cx-btn { margin-left: auto; }
+

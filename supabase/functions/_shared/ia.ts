@@ -21,6 +21,14 @@ export const perfilVazio = (): PerfilIa => ({
   agendar: true, confirmar_vespera: true, lembrete_horas: null, lembrete_msg: '',
 })
 
+/** Comportamento padrão da clínica (simulador sem número, ou número com a IA ainda em branco). */
+export const perfilPadrao = (): PerfilIa => ({
+  ...perfilVazio(), ligada: true, sempre: true,
+  persona: 'Você é a assistente virtual da Sabrine Nutri, clínica da nutricionista Sabrine Zambiazi. Fala de um jeito leve, acolhedor e direto, como uma boa recepcionista no WhatsApp.',
+  objetivo: 'Acolher a família, entender quem é a criança (nome e idade) e o que procuram, explicar como funciona a primeira consulta e os valores, e oferecer os horários livres para marcar.',
+  passar_humano: 'Dúvida de saúde da criança, pedido de desconto ou convênio, reclamação, ou quando a família pedir para falar com uma pessoa.',
+})
+
 export async function carregarPerfil(db: SupabaseClient, canalId: string, publico: 'lead' | 'outros'): Promise<PerfilIa> {
   const { data } = await db.from('wa_ia').select('*').eq('canal_id', canalId).eq('publico', publico).maybeSingle()
   return data ? { ...perfilVazio(), ...data, dias: (data.dias ?? []).map(Number) } : perfilVazio()
