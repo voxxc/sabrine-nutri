@@ -1,8 +1,9 @@
 // CRM · Funil (kanban). Arrastar o card muda a etapa na hora (UI otimista) e grava em seguida.
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho, CrmNovoContato } from './CrmUi';
+import { useAbrirFicha, useContatoMudou } from './fichaLink';
 import {
   carregarConfig, carregarContatos, carregarPessoas, crm, diasDesde, dinheiro, idadeTexto, linkWhatsApp, posicaoEntre,
   telefoneBonito, type CrmContato, type CrmEtapa, type CrmFunil as Funil, type CrmOrigem, type CrmPessoa,
@@ -14,7 +15,7 @@ const LS_FUNIL = 'crm-funil-atual';
 
 const CrmFunil = () => {
   const { ehCrm, user } = useNpAuth();
-  const nav = useNavigate();
+  const abrirFicha = useAbrirFicha();
   const [funis, setFunis] = useState<Funil[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
   const [origens, setOrigens] = useState<CrmOrigem[]>([]);
@@ -42,6 +43,13 @@ const CrmFunil = () => {
     setContatos(null);
     void carregarContatos({ funil: funilId }).then(setContatos);
   }, [funilId]);
+
+  // o que muda na ficha lateral aparece no quadro na hora
+  useContatoMudou(useCallback(({ id, contato }) => setContatos((l) => {
+    if (!l) return l;
+    const resto = l.filter((x) => x.id !== id);
+    return contato && contato.funil_id === funilId && !contato.arquivado_em ? [...resto, contato] : resto;
+  }), [funilId]));
 
   const colunas = useMemo(() => etapas.filter((e) => e.funil_id === funilId).sort((a, b) => a.ordem - b.ordem), [etapas, funilId]);
   const origemNome = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
@@ -190,10 +198,10 @@ const CrmFunil = () => {
                           draggable
                           onDragStart={(e) => aoArrastar(e, c.id)}
                           onDragEnd={() => { setArrastando(null); setAlvo(null); }}
-                          onClick={() => nav(`/crm/contatos/${c.id}`)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') nav(`/crm/contatos/${c.id}`); }}
+                          onClick={() => abrirFicha(c.id)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') abrirFicha(c.id); }}
                           tabIndex={0}
-                          role="link"
+                          role="button"
                           aria-label={`${c.nome}${c.crianca_nome ? `, ${c.crianca_nome}` : ''}`}
                         >
                           <div className="crm-card-topo">

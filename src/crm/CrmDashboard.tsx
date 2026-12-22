@@ -4,7 +4,8 @@
 //  • Consultas por profissional (direita, no lugar de "Reuniões por SDR"): a consulta é com a Sabrine
 //    (ou outra nutricionista da equipe); realizadas, futuras, sem status, faltou, canceladas, fechados e valor.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { LinkFicha, useAbrirFicha } from './fichaLink';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, ChevronDown, Eye, EyeOff, Handshake, Info, RefreshCw } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmJanela, CrmPopover, Dica } from './CrmUi';
@@ -72,7 +73,7 @@ type Lista = { titulo: string; linhas: { id: string; contatoId: string; nome: st
 
 const CrmDashboard = () => {
   const { user, ehAdmin } = useNpAuth();
-  const nav = useNavigate();
+  const abrirFicha = useAbrirFicha();
   const [atualizado, setAtualizado] = useState(new Date());
   const [carregando, setCarregando] = useState(true);
   const [contatos, setContatos] = useState<CrmContato[]>([]);
@@ -429,7 +430,7 @@ const CrmDashboard = () => {
           )}
 
           <AgendaConsultas pendentes={cons.pendentes} proximas={cons.proximas} contatoPor={contatoPor} nomePessoa={nomePessoa}
-            onAbrir={(id) => nav(`/crm/contatos/${id}`)}
+            onAbrir={abrirFicha}
             onVerPendentes={() => abrirConsultas('Consultas sem status', cons.pendentes)}
             onVerProximas={() => abrirConsultas('Próximas consultas', cons.proximas)} />
         </section>
@@ -440,7 +441,7 @@ const CrmDashboard = () => {
           {lista.linhas.length === 0 ? <p className="cx-vazio">Nada aqui.</p> : (
             <ul className="cx-lista-det">
               {lista.linhas.map((l) => (
-                <li key={l.id}><Link to={`/crm/contatos/${l.contatoId}`} onClick={() => setLista(null)}><b>{l.nome}</b><small>{l.extra}</small></Link></li>
+                <li key={l.id}><LinkFicha id={l.contatoId} onClick={() => setLista(null)}><b>{l.nome}</b><small>{l.extra}</small></LinkFicha></li>
               ))}
             </ul>
           )}

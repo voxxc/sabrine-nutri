@@ -1,5 +1,6 @@
 // CRM · lista de contatos (todos os funis), com busca, filtros e exportação para planilha.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LinkFicha, useContatoMudou } from './fichaLink';
 import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho, CrmNovoContato } from './CrmUi';
@@ -14,6 +15,8 @@ const csv = (linhas: (string | number | null | undefined)[][]) =>
 const CrmContatos = () => {
   const { ehCrm } = useNpAuth();
   const [contatos, setContatos] = useState<CrmContato[] | null>(null);
+  // editou ou excluiu na ficha lateral: a lista acompanha na hora
+  useContatoMudou(useCallback(({ id, contato }) => setContatos((l) => (l ? (contato ? l.map((x) => (x.id === id ? contato : x)) : l.filter((x) => x.id !== id)) : l)), []));
   const [funis, setFunis] = useState<CrmFunil[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
   const [origens, setOrigens] = useState<CrmOrigem[]>([]);
@@ -115,7 +118,7 @@ const CrmContatos = () => {
                 const e = etapaPor[c.etapa_id];
                 return (
                   <tr key={c.id}>
-                    <td className="nome"><Link to={`/crm/contatos/${c.id}`}>{c.nome}</Link></td>
+                    <td className="nome"><LinkFicha id={c.id}>{c.nome}</LinkFicha></td>
                     <td>{c.crianca_nome ?? '—'}{c.crianca_nascimento ? <small> · {idadeTexto(c.crianca_nascimento)}</small> : null}</td>
                     <td>{telefoneBonito(c.telefone) || '—'}</td>
                     <td>{e ? <span className="crm-etapa-atual"><CorEtapa cor={e.cor} />{e.nome}</span> : '—'}</td>

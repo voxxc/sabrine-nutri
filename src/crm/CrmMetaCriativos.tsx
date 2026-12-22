@@ -1,7 +1,7 @@
 // CRM · Meta Ads › Criativos: ranking dos anúncios (nota 0–100 relativa à conta, veredito, cansaço,
 // retenção do vídeo), prévia oficial da Meta e o que os leads de cada anúncio viraram no funil do CRM.
 import { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LinkFicha } from './fichaLink';
 import { CalendarCheck, Image as ImagemIco, Loader2, Play, RefreshCw, Users2 } from 'lucide-react';
 import { CorEtapa, CrmJanela } from './CrmUi';
 import { telefoneBonito } from './crmClient';
@@ -67,7 +67,7 @@ const LeadsDoAnuncio = ({ ad, aoFechar }: { ad: Anuncio; aoFechar: () => void })
                   {x.telefone && <p>Telefone: {telefoneBonito(x.telefone)}</p>}
                   {x.cidade && <p>Cidade: {x.cidade}</p>}
                   {x.respostas.map((r, i) => <p key={i}><span className="ma-sutil">{r.campo}:</span> {r.valor}</p>)}
-                  {x.contato_id && <Link className="cx-btn" to={`/crm/contatos/${x.contato_id}`}>Abrir ficha</Link>}
+                  {x.contato_id && <LinkFicha className="cx-btn" id={x.contato_id} onClick={aoFechar}>Abrir ficha</LinkFicha>}
                 </div>
               )}
             </li>

@@ -2,8 +2,8 @@
 // "Geral" (Dashboard, Pipelines, Contatos, Conversas, WhatsApp Meta, Instagram Chat) e "Admin"
 // (Meta Ads, Google Ads, Configurações). Menu lateral de vidro + barra de vidro no topo.
 // Separado do NeuroPaladar (/app): mesmo login, outro sistema.
-import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type SVGProps } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BadgeCheck, BarChart3, Bell, BookOpen, CalendarDays, ChevronRight, Columns3, Contact, Info, Instagram, LayoutDashboard,
   LogOut, Megaphone, Menu, MessageCircle, Settings, Smartphone, FlaskConical,
@@ -16,6 +16,8 @@ import { AparenciaProvider, useAparencia } from './tema/aparencia';
 import './crm-temas.css';
 import './crm-tema.css';
 import './crm.css';
+
+const CrmFicha = lazy(() => import('./CrmFicha'));
 
 export type Icone = ComponentType<SVGProps<SVGSVGElement> & { size?: number | string }>;
 
@@ -137,6 +139,9 @@ const CrmShell = () => {
   const nav = useNavigate();
   const [aberto, setAberto] = useState(false);
   const [naoLidas, setNaoLidas] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const fichaId = params.get('ficha');
+  const fecharFicha = useCallback(() => setParams((p) => { const n = new URLSearchParams(p); n.delete('ficha'); return n; }, { replace: true }), [setParams]);
   // WhatsApp por pessoa: cada número da pessoa logada vira uma caixa de Conversas própria no menu
   const [caixas, setCaixas] = useState<Caixa[]>([]);
   const [naoLidasCaixa, setNaoLidasCaixa] = useState<Record<string, number>>({});
@@ -259,6 +264,8 @@ const CrmShell = () => {
           <Outlet />
         </main>
       </div>
+      {/* ficha lateral do contato: abre por cima de qualquer tela do CRM */}
+      {fichaId && <Suspense fallback={null}><CrmFicha id={fichaId} aoFechar={fecharFicha} /></Suspense>}
     </div>
     </AparenciaProvider>
   );

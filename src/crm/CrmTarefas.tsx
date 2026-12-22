@@ -1,5 +1,6 @@
 // CRM · tarefas (página e peças usadas na ficha do contato).
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LinkFicha } from './fichaLink';
 import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
@@ -99,7 +100,7 @@ export const CrmListaTarefas = ({ tarefas, pessoaNome, aoMudar, semContato = fal
               {atrasada(t) && <span className="cx-tag atencao">Atrasada</span>}
               {t.responsavel_id && <span> · {pessoaNome[t.responsavel_id] ?? ''}</span>}
               {!semContato && t.contato && (
-                <> · <Link to={`/crm/contatos/${t.contato.id}`}>{t.contato.nome}{t.contato.crianca_nome ? ` (${t.contato.crianca_nome})` : ''}</Link></>
+                <> · <LinkFicha id={t.contato.id}>{t.contato.nome}{t.contato.crianca_nome ? ` (${t.contato.crianca_nome})` : ''}</LinkFicha></>
               )}
             </small>
           </div>

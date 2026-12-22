@@ -1,5 +1,6 @@
 // CRM · Leads dos anúncios da Meta (o que chegou pelos formulários) e de onde vieram.
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { LinkFicha } from './fichaLink';
 import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
@@ -90,7 +91,7 @@ const CrmLeads = ({ embutido = false }: { embutido?: boolean }) => {
                       <td>{l.form_nome ?? '—'}{l.campanha_nome ? <small> · {l.campanha_nome}</small> : null}</td>
                       <td>
                         {l.erro ? <span className="cx-tag atencao" title={l.erro}>Não lido</span>
-                          : l.contato_id ? <Link to={`/crm/contatos/${l.contato_id}`} onClick={(e) => e.stopPropagation()}>{l.contato_novo ? 'Contato novo' : 'Já era contato'}</Link>
+                          : l.contato_id ? <LinkFicha id={l.contato_id} onClick={(e) => e.stopPropagation()}>{l.contato_novo ? 'Contato novo' : 'Já era contato'}</LinkFicha>
                             : '—'}
                       </td>
                     </tr>

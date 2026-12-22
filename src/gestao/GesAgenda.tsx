@@ -2,6 +2,7 @@
 // (/crm/agenda, sistema="crm"). Quem está no CRM não sai do CRM para ver a agenda. Semana ou dia, com as consultas (as mesmas do CRM), os horários de atendimento
 // e os bloqueios. Clicar num horário vazio marca consulta; clicar numa consulta abre os detalhes.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LinkFicha } from '@/crm/fichaLink';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
@@ -384,7 +385,9 @@ const DetalheConsulta = ({ sistema, consulta: k, nomeTipo, pessoas, aoFechar, ao
         }}>Apagar</button>
         {!remarcar && <button type="button" className="cx-btn vazado" onClick={() => setRemarcar({ data: paraData(d), hora: paraHora(d) })}>Remarcar</button>}
         {sistema === 'crm' && c?.telefone && <Link className="cx-btn vazado" to={`/crm/conversas?contato=${k.contato_id}`}>Conversar</Link>}
-        <Link className="cx-btn cheio" to={`/crm/contatos/${k.contato_id}`}>{sistema === 'crm' ? 'Abrir ficha' : 'Abrir ficha no CRM'}</Link>
+        {sistema === 'crm'
+          ? <LinkFicha className="cx-btn cheio" id={k.contato_id} onClick={aoFechar}>Abrir ficha</LinkFicha>
+          : <Link className="cx-btn cheio" to={`/crm/contatos/${k.contato_id}`}>Abrir ficha no CRM</Link>}
       </div>
     </CrmJanela>
   );

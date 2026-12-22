@@ -4,8 +4,8 @@ import { CalendarPlus } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarTiposConsulta, crm, dinheiro, STATUS_CONSULTA, TIPO_CONSULTA, type CrmConsulta, type CrmEtapa, type CrmPessoa, type ConsultaStatus, type GesTipoConsulta } from './crmClient';
 
-export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa }: {
-  contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void;
+export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa, iniciarAgendando = false }: {
+  contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean;
 }) => {
   const { user } = useNpAuth();
   const [lista, setLista] = useState<CrmConsulta[]>([]);
@@ -20,11 +20,27 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
   const carregar = async () => {
     const { data } = await crm.from('crm_consultas').select('*').eq('contato_id', contatoId).order('inicio', { ascending: false });
     setLista((data ?? []) as CrmConsulta[]);
+    return (data ?? []).length > 0;
   };
   useEffect(() => { void carregar(); }, [contatoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a consulta é com a Sabrine (admin) por padrão; senão com quem está logado
   const padrao = pessoas.find((p) => p.papel === 'admin' && /sabrine/i.test(p.nome))?.user_id ?? user?.id ?? '';
+
+  const abrirForm = (temAntes: boolean) => {
+    const d = new Date(Date.now() + 86_400_000); const tipo = temAntes ? 'retorno' : 'primeira';
+    setForm({ data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hora: '09:00', tipo, profissional: padrao, duracao: duracaoDo(tipo) });
+  };
+  // atalho "Consulta" da ficha lateral: já abre o formulário (depois de saber os tipos e se há consulta anterior)
+  useEffect(() => {
+    if (!iniciarAgendando) return;
+    void Promise.all([carregarTiposConsulta(), carregar()]).then(([t, tem]) => {
+      setTipos(t);
+      const tipo = tem ? 'retorno' : 'primeira';
+      abrirForm(tem);
+      setForm((x) => (x ? { ...x, duracao: String(t.find((y) => y.codigo === tipo)?.duracao_min ?? 60) } : x));
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const agendar = async (e: FormEvent) => {
     e.preventDefault();
@@ -73,10 +89,7 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
     <section className="cx-bloco">
       <div className="cx-bloco-cab">
         <h2>Consultas</h2>
-        {!form && <button type="button" className="cx-btn" onClick={() => {
-          const d = new Date(Date.now() + 86_400_000);
-          setForm({ data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, hora: '09:00', tipo: lista.length ? 'retorno' : 'primeira', profissional: padrao, duracao: duracaoDo(lista.length ? 'retorno' : 'primeira') });
-        }}><CalendarPlus className="cx-ico" /> Agendar consulta</button>}
+        {!form && <button type="button" className="cx-btn" onClick={() => abrirForm(lista.length > 0)}><CalendarPlus className="cx-ico" /> Agendar consulta</button>}
       </div>
       {form && (
         <form className="cx-form" onSubmit={agendar}>

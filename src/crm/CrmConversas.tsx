@@ -6,6 +6,7 @@
 //  * painel: ficha, Agenda (consultas do contato), registros, notas e tarefas do contato
 // Sem tempo real no servidor: a lista se atualiza a cada 8 s e a conversa aberta a cada 4 s.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { LinkFicha } from './fichaLink';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, ArrowDown, Bot, CalendarCheck, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, ClipboardList, Clock,
@@ -736,7 +737,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
 
         {contatoId && (
           <div className="cv-ctrl-botoes">
-            <Link className="cv-btn largo" to={`/crm/contatos/${contatoId}`}><UserRound /> Abrir ficha do lead</Link>
+            <LinkFicha className="cv-btn largo" id={contatoId}><UserRound /> Abrir ficha do lead</LinkFicha>
             {tel && <a className="cv-btn largo" href={`tel:+${String(tel).replace(/\D/g, '')}`}><PhoneCall /> Iniciar ligação</a>}
             <div className="cv-ancora" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="cv-btn largo" aria-expanded={menuConsulta} onClick={() => setMenuConsulta((v) => !v)}>
