@@ -4,7 +4,7 @@ import {
   CONTEUDO_CAMPOS, DEGRAUS, SITUACAO_ROTULO, TIPO_ROTULO, copiarTexto, dataCurta, hojeISO, humorRotulo, idade, nomeDegrau,
   np, npContas, primeiroNome, type NpAlimento, type NpConteudo, type NpMissao, type NpPaciente, type NpRegistro, type NpSituacao,
 } from './npClient';
-import { NpDegrausBarra, NpFoto, NpVideo } from './NpUi';
+import { NpDegrausBarra, NpFoto, NpTrilha, NpVideo } from './NpUi';
 import { useNpAuth } from './NpAuthContext';
 
 type Vinculo = { user_id: string; parentesco: string | null; nome?: string; email?: string | null };
@@ -78,7 +78,7 @@ const NpPaciente = () => {
     <>
       <div className="np-titulo">
         <div>
-          <p className="np-eyebrow"><Link to="/app/pacientes">Pacientes</Link></p>
+          <NpTrilha itens={[{ rot: 'Pacientes', para: '/app/pacientes' }]} />
           <h1>{pac.nome}{pac.nascimento && <em> · {idade(pac.nascimento)}</em>}</h1>
           <p className="np-sub">
             {pac.alergias.length ? `Alergias: ${pac.alergias.join(', ')}` : 'Sem alergias informadas'}

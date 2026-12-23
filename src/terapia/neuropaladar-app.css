@@ -144,8 +144,6 @@
 
 /* página de conteúdo */
 .np-conteudo { max-width: 920px; display: grid; gap: 26px; }
-.np-voltar { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.np-voltar:hover { color: var(--tinta); }
 .np-revisao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 16px; background: #FBF1E3; border: 1px solid #EFD9B8; font-size: 14.5px; }
 .np-revisao.ok { background: #EEF3E8; border-color: #CBD6BE; }
 .np-conteudo-cab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 28px; align-items: center; }
@@ -236,10 +234,13 @@
 /* =========================================================================
    Tela inicial em botões + seções (02/12). A tela inicial é o menu.
    ========================================================================= */
-.np-trilha { flex-wrap: wrap; row-gap: 4px; }
-.np-trilha a { text-decoration: none; color: inherit; }
-.np-trilha a:hover { color: var(--tinta); text-decoration: underline; }
-.np-trilha .sep { margin: 0 8px; opacity: .6; }
+.np-trilha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.np-voltar { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px 0 13px; border: 1.5px solid var(--linha); border-radius: 999px; background: var(--papel); color: var(--oliva); font: 600 14px/1 var(--ui); text-decoration: none; cursor: pointer; transition: border-color .2s, background .2s; }
+.np .np-voltar { color: var(--oliva); }
+.np-voltar svg { width: 17px; height: 17px; transition: transform .25s var(--ease); }
+.np-voltar:hover { border-color: var(--oliva); background: var(--areia); }
+.np-voltar:hover svg { transform: translateX(-3px); }
+.np-trilha-aqui { font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--caramelo-txt); }
 
 .np-hub-titulo { margin-bottom: 8px; }
 .np-hub-grupo { font-family: var(--ui); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--suave); margin: 34px 0 14px; }

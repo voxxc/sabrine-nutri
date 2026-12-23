@@ -4,7 +4,7 @@ import { LinkFicha, useContatoMudou } from './fichaLink';
 import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho, CrmNovoContato } from './CrmUi';
-import {
+import { OFF_TRAFEGO, origemDe,
   carregarConfig, carregarContatos, carregarPessoas, dataCurta, idadeTexto, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa,
 } from './crmClient';
@@ -38,7 +38,6 @@ const CrmContatos = () => {
   }, [arquivados]);
 
   const etapaPor = useMemo(() => Object.fromEntries(etapas.map((e) => [e.id, e])), [etapas]);
-  const origemNome = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
   const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
   const funilNome = useMemo(() => Object.fromEntries(funis.map((f) => [f.id, f.nome])), [funis]);
 
@@ -48,12 +47,12 @@ const CrmContatos = () => {
     return (contatos ?? []).filter((c) => {
       if (arquivados && !c.arquivado_em) return false;
       if (etapa && c.etapa_id !== etapa) return false;
-      if (origem && c.origem_id !== origem) return false;
+      if (origem && origemDe(c, origens).id !== origem) return false;
       if (!t) return true;
       return [c.nome, c.crianca_nome, c.email, c.queixa, c.cidade].some((v) => v?.toLowerCase().includes(t))
         || (tDig.length >= 4 && (c.telefone_digitos ?? '').includes(tDig));
     });
-  }, [contatos, busca, etapa, origem, arquivados]);
+  }, [contatos, busca, etapa, origem, arquivados, origens]);
 
   if (!ehCrm) return <Navigate to="/app" replace />;
 
@@ -61,7 +60,7 @@ const CrmContatos = () => {
     const cab = ['Nome', 'Telefone', 'E-mail', 'Cidade', 'Criança', 'Nascimento', 'Queixa', 'Origem', 'Indicado por', 'Funil', 'Etapa', 'Responsável', 'Valor previsto', 'Valor fechado', 'Criado em'];
     const linhas = lista.map((c) => [
       c.nome, telefoneBonito(c.telefone), c.email, c.cidade, c.crianca_nome, c.crianca_nascimento, c.queixa,
-      c.origem_id ? origemNome[c.origem_id] : '', c.indicado_por, funilNome[c.funil_id], etapaPor[c.etapa_id]?.nome,
+      origemDe(c, origens).nome, c.indicado_por, funilNome[c.funil_id], etapaPor[c.etapa_id]?.nome,
       c.responsavel_id ? pessoaNome[c.responsavel_id] : '', c.valor_previsto, c.valor_fechado, c.created_at.slice(0, 10),
     ]);
     const blob = new Blob([`﻿${csv([cab, ...linhas])}`], { type: 'text/csv;charset=utf-8' });
@@ -96,6 +95,7 @@ const CrmContatos = () => {
         <select className="cx-input" value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Origem">
           <option value="">Todas as origens</option>
           {origens.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+          <option value="off">{OFF_TRAFEGO}</option>
         </select>
         <label className="crm-check"><input type="checkbox" checked={arquivados} onChange={(e) => setArquivados(e.target.checked)} /> Só arquivados</label>
       </div>
@@ -122,7 +122,7 @@ const CrmContatos = () => {
                     <td>{c.crianca_nome ?? '—'}{c.crianca_nascimento ? <small> · {idadeTexto(c.crianca_nascimento)}</small> : null}</td>
                     <td>{telefoneBonito(c.telefone) || '—'}</td>
                     <td>{e ? <span className="crm-etapa-atual"><CorEtapa cor={e.cor} />{e.nome}</span> : '—'}</td>
-                    <td>{c.origem_id ? origemNome[c.origem_id] : '—'}</td>
+                    <td>{origemDe(c, origens).nome}</td>
                     <td>{c.responsavel_id ? pessoaNome[c.responsavel_id] ?? '—' : '—'}</td>
                     <td>{dataCurta(c.created_at)}</td>
                   </tr>

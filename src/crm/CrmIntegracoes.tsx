@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmJanela } from './CrmUi';
+import { LinkFicha } from './fichaLink';
 import { CrmWhatsAppConfig } from './CrmWhatsAppConfig';
 import { ChaveCampo, MODELOS, useAjustes, useChaves } from './CrmConfigAbas';
 import {
@@ -230,7 +231,7 @@ const ConexoesMeta = ({ aoContar }: { aoContar: (n: number) => void }) => {
                   <div className="ig-leads-dir">
                     <small>{new Date(l.criado_em_meta ?? l.created_at).toLocaleString('pt-BR')}</small>
                     {l.contato_id
-                      ? <Link className="ig-status ok" to={`/crm/contatos/${l.contato_id}`}>{l.contato_novo ? 'Contato criado' : 'Contato existente'}</Link>
+                      ? <LinkFicha className="ig-status ok" id={l.contato_id}>{l.contato_novo ? 'Contato criado' : 'Contato existente'}</LinkFicha>
                       : <span className="ig-status erro">Erro</span>}
                   </div>
                 </li>

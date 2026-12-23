@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CONTEUDO_CAMPOS, TIPO_ROTULO, faixaEtaria, linhas, nomeDegrau, np, type NpCategoria, type NpConteudo } from './npClient';
-import { NpFoto, NpLista, NpVideo } from './NpUi';
+import { NpFoto, NpLista, NpSeta, NpVideo } from './NpUi';
 import { SECOES, secaoDoTipo } from './NpSecao';
 import { useNpAuth } from './NpAuthContext';
 
@@ -81,9 +81,9 @@ const NpConteudoPagina = () => {
 
   return (
     <article className="np-conteudo">
-      <p className="np-eyebrow">
-        <button type="button" className="np-voltar" onClick={() => (window.history.length > 1 ? nav(-1) : nav(voltar))}>Voltar</button>
-      </p>
+      <div className="np-trilha">
+        <button type="button" className="np-voltar" onClick={() => (window.history.length > 1 ? nav(-1) : nav(voltar))}><NpSeta /> Voltar</button>
+      </div>
 
       {ehEquipe && (
         <div className={`np-revisao ${c.publicado ? 'ok' : ''}`}>

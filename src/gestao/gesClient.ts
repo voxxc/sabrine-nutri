@@ -1,10 +1,12 @@
+import { supabase } from '@/lib/supabase';
+
 // Gestão · pacientes: tipos, rótulos e o roteiro da anamnese (pré-anamnese da Sabrine, 10 blocos, na íntegra).
 export type Situacao = 'ativo' | 'inativo' | 'falecido';
 export type PacienteLinha = {
   id: string; nome: string; nascimento: string | null; responsavel: string | null; telefone: string | null; telefone_digitos: string; email: string | null; cidade: string | null;
   situacao: Situacao; nao_contatar: boolean; modalidade: 'presencial' | 'online' | null; diagnosticos: string | null; revisar: string[]; origem: string; contato_id: string | null;
   app_paciente_id: string | null; arquivado_em: string | null; created_at: string; primeira: string | null; ultima: string | null; ultimo_procedimento: string | null;
-  registros: number; so_primeira: boolean; proxima: string | null; documentos: number;
+  registros: number; so_primeira: boolean; proxima: string | null; documentos: number; formulario: 'novo' | 'aberto' | null;
 };
 export type Paciente = {
   id: string; nome: string; nome_original: string | null; nascimento: string | null; responsavel: string | null; telefone: string | null; telefone_digitos: string; email: string | null;
@@ -16,7 +18,7 @@ export type FonteLinha = { arquivo: string; pagina: number; linha: number; nome:
 export type Atendimento = { id: string; paciente_id: string; data: string; procedimento: string; evolucao: string | null; conduta: string | null; profissional_nome: string | null; consulta_id: string | null; fonte: FonteLinha[] | null; criado_por: string | null; created_at: string };
 export type Alimento = { id: string; nome: string; grupo: GrupoAlimento; nota: string | null; fonte: string | null };
 export type Medida = { id: string; data: string; peso_kg: number | null; altura_cm: number | null; cintura_cm: number | null; braco_cm: number | null; observacao: string | null };
-export type Documento = { id: string; tipo: string; titulo: string; arquivo_nome: string | null; caminho: string | null; data: string | null; data_precisao: 'dia' | 'mes'; conteudo: string | null; tamanho: number | null; importado: boolean; criado_por: string | null; created_at: string };
+export type Documento = { id: string; tipo: string; titulo: string; arquivo_nome: string | null; caminho: string | null; data: string | null; data_precisao: 'dia' | 'mes'; conteudo: string | null; tamanho: number | null; importado: boolean; formulario_id: string | null; criado_por: string | null; created_at: string };
 
 export type GrupoAlimento = 'seguro' | 'aprendizagem' | 'aproximacao' | 'recusado' | 'perdido';
 export const GRUPOS: { id: GrupoAlimento; rot: string; dica: string }[] = [
@@ -116,3 +118,21 @@ export const PERFIS: { id: string; como: string; conduzir: string }[] = [
   { id: 'Ansioso', como: 'Chora ou foge antes da refeição', conduzir: 'Tirar a cobrança e explorar brincando' },
   { id: 'Misto', como: 'Combina características', conduzir: 'Plano combinado' },
 ];
+
+// ------------------------------------------------------------------ formulário da família
+export type DadosFormulario = { respondente: string; parentesco: string; nome: string; nascimento: string; telefone: string; email: string; cidade: string };
+export type Formulario = {
+  id: string; paciente_id: string; dados: Partial<DadosFormulario>; respostas: Respostas; aceite_em: string | null; expira_em: string; aberto_em: string | null;
+  salvo_em: string | null; enviado_em: string | null; conferido_em: string | null; cancelado_em: string | null; created_at: string;
+};
+// o hash do link não é legível pela tela: as colunas vão uma a uma
+export const COLUNAS_FORM = 'id, paciente_id, dados, respostas, aceite_em, expira_em, aberto_em, salvo_em, enviado_em, conferido_em, cancelado_em, created_at';
+export async function chamarFormulario<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('gestao-formulario', { body });
+  if (error) {
+    let msg = 'Sem conexão. Confira a internet e tente de novo.';
+    try { msg = (await (error as { context?: Response }).context?.json())?.erro ?? msg; } catch { /* sem corpo: mantém a mensagem */ }
+    throw new Error(msg);
+  }
+  return data as T;
+}

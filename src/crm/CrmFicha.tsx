@@ -13,7 +13,7 @@ import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
 import { CrmConsultasContato } from './CrmConsultasContato';
 import { CrmTriagem } from './CrmTriagem';
 import { avisarContato } from './fichaLink';
-import {
+import { OFF_TRAFEGO, origemDe,
   carregarConfig, carregarPessoas, chamarFuncao, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, numeroOuNulo, telefoneBonito, telefoneCanonico,
   type CrmContato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
 } from './crmClient';
@@ -21,7 +21,7 @@ import './ficha.css';
 
 type Doc = { id: string; nome: string; caminho: string; tamanho: number | null; enviado_por: string | null; created_at: string };
 type Aba = 'form' | 'notas' | 'historico' | 'ligacoes' | 'docs' | 'negocio' | 'consultas' | 'tarefas' | 'triagem';
-type Menu = 'resp' | 'funil' | null;
+type Menu = 'origem' | 'resp' | 'funil' | null;
 const BUCKET = 'crm-documentos';
 const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·';
 const tamanhoTxt = (b: number | null) => (b == null ? '' : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
@@ -239,7 +239,15 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
   };
 
   const etapa = etapas.find((e) => e.id === c?.etapa_id);
-  const origem = origens.find((o) => o.id === c?.origem_id);
+  const origem = c ? origemDe(c, origens) : null;
+  const trocarOrigem = (o: { id: string; nome: string }) => {
+    setMenu(null);
+    if (!c || o.id === origem?.id) return;
+    // indicação precisa dizer quem indicou: abre a edição já com a origem escolhida
+    if (/^indica/i.test(o.nome) && !c.indicado_por?.trim()) { if (!editando) abrirEdicao(); setF((x) => ({ ...x, origem_id: o.id })); setMsg({ ok: true, t: 'Preencha "Indicado por" e salve.' }); return; }
+    if (!window.confirm(`Trocar a origem de ${origem?.nome} para ${o.nome}? Isso muda em qual origem este lead conta no Dashboard.`)) return;
+    void mudar(o.id === 'off' ? { origem_id: null, indicado_por: null } : { origem_id: o.id }, `Origem alterada para ${o.nome}.`);
+  };
   const lead = leads[0];
   const notas = eventos.filter((e) => e.tipo === 'nota');
   const ligacoes = eventos.filter((e) => e.tipo === 'ligacao');
@@ -281,7 +289,8 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
                   <div className="fc-selos">
                     {etapa && <span className="fc-etapa"><CorEtapa cor={etapa.cor} />{etapa.nome}</span>}
                     {lead ? <button type="button" className="fc-selo" onClick={() => setAnuncio(true)} title="Ver o anúncio de onde o lead veio"><Megaphone /> META</button>
-                      : origem && <span className="fc-selo">{origem.nome}</span>}
+                      : origem && <span className="fc-menu-raiz"><button type="button" className="fc-selo" onClick={() => setMenu(menu === 'origem' ? null : 'origem')} aria-expanded={menu === 'origem'} title="Clique para alterar a origem">{origem.nome}</button>
+                        {menu === 'origem' && <div className="fc-menu esq"><p>Origem do lead</p>{[...origens.filter((o) => o.ativo || o.id === origem.id), { id: 'off', nome: OFF_TRAFEGO }].map((o) => <button key={o.id} type="button" className={o.id === origem.id ? 'ativo' : ''} onClick={() => trocarOrigem(o)}>{o.nome}</button>)}</div>}</span>}
                     {c.paciente_id && <Link className="fc-selo" to={`/app/pacientes/${c.paciente_id}`}>Paciente</Link>}
                     {c.arquivado_em && <span className="fc-selo">Arquivado</span>}
                   </div>
@@ -313,7 +322,7 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
                     <label className="cx-campo"><span>Nome da criança</span><input className="cx-input" {...campo('crianca_nome')} maxLength={120} /></label>
                     <label className="cx-campo"><span>Nascimento da criança</span><input className="cx-input" type="date" {...campo('crianca_nascimento')} /></label>
                     <label className="cx-campo"><span>Origem</span>
-                      <select className="cx-input" {...campo('origem_id')}><option value="">—</option>{origens.filter((o) => o.ativo || o.id === c.origem_id).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select>
+                      <select className="cx-input" {...campo('origem_id')} disabled={leads.length > 0} title={leads.length > 0 ? 'Veio de formulário da Meta: a origem não muda' : undefined}><option value="">{(f.indicado_por ?? '').trim() ? 'Indicação' : OFF_TRAFEGO}</option>{origens.filter((o) => o.ativo || o.id === c.origem_id).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select>
                     </label>
                     <label className="cx-campo"><span>Indicado por</span><input className="cx-input" {...campo('indicado_por')} maxLength={120} /></label>
                     <label className="cx-campo inteiro"><span>Queixa / motivo do contato</span><textarea className="cx-input cx-textarea" rows={2} {...campo('queixa')} maxLength={2000} /></label>

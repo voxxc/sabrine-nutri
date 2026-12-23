@@ -1,0 +1,39 @@
+/* Formulário da família (página pública). Escopo .np.ff, prefixo ff-. */
+.ff-topo { display: flex; align-items: baseline; gap: 10px; padding: 16px max(20px, env(safe-area-inset-left, 0px)); background: var(--oliva); color: var(--sobre-oliva); }
+.ff-topo b { font-family: var(--display); font-size: 22px; font-weight: 600; }
+.ff-topo span { font-size: 13px; color: var(--sobre-oliva-suave); }
+.ff-corpo { width: 100%; max-width: 620px; margin-inline: auto; padding: 24px 20px calc(40px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 22px; }
+.ff-passo { display: grid; gap: 24px; }
+.np.ff h1 { font-size: 32px; line-height: 1.12; }
+.ff-lead { color: var(--suave); }
+.ff-sutil { font-size: 14px; color: var(--suave); }
+.ff-progresso { display: grid; gap: 8px; }
+.ff-progresso i { display: block; height: 6px; border-radius: 99px; background: var(--linha); overflow: hidden; }
+.ff-progresso i b { display: block; height: 100%; background: var(--oliva); transition: width .3s var(--ease); }
+.ff-progresso p { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--suave); }
+.ff-progresso button { padding: 0; border: 0; background: none; color: var(--erro); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ff-pergunta { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ff-pergunta > span, .ff-pergunta > legend { padding: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.ff-pergunta > legend { margin-bottom: 10px; }
+.ff-pergunta small { display: block; font-size: 13.5px; font-weight: 400; color: var(--suave); }
+.np .ff-area { height: auto; min-height: 92px; padding-block: 12px; line-height: 1.5; resize: vertical; }
+.ff-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ff-opcoes button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--linha); border-radius: 22px; background: var(--papel); color: var(--tinta); font: 500 15px/1.3 var(--ui); text-align: left; cursor: pointer; }
+.ff-opcoes button[aria-pressed='true'] { border-color: var(--oliva); background: var(--oliva); color: var(--sobre-oliva); }
+.ff svg { width: 17px; height: 17px; flex-shrink: 0; }
+.ff-arquivo { position: relative; }
+.ff-arquivo:focus-within { outline: 2px solid var(--damasco); outline-offset: 3px; }
+.ff-arquivo.ocupado { opacity: .6; }
+.ff-arquivo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ff-anexos, .ff-partes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ff-anexos li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: 14px; background: var(--papel); }
+.ff-anexos span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14.5px; }
+.ff-anexos button { min-height: 32px; border: 0; background: none; color: var(--erro); font: 600 14px var(--ui); cursor: pointer; }
+.ff-partes button { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; border: 1px solid var(--linha); border-radius: 14px; background: var(--papel); color: var(--tinta); font: 500 15px var(--ui); text-align: left; cursor: pointer; }
+.ff-partes small { flex-shrink: 0; font-size: 13.5px; color: var(--suave); }
+.ff-acoes { display: flex; gap: 10px; }
+.ff-acoes .cheio { flex: 1; }
+.ff-fim { display: grid; gap: 16px; justify-items: start; padding-top: 40px; }
+.ff-fim p { color: var(--suave); }
+.ff-ok { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--oliva); color: var(--sobre-oliva); }
+.ff-ok svg { width: 26px; height: 26px; }

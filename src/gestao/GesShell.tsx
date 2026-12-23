@@ -1,7 +1,7 @@
 // Gestão da clínica (/gestao): o consultório digital da Sabrine. Mesmo login e mesmo menu de vidro do CRM.
 // Fase 1: Agenda, Pacientes e Configurações (tipos de consulta, horários de atendimento, bloqueios).
-import { useEffect, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarDays, Handshake, LogOut, Menu, Settings, Users } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { PAPEL_ROTULO } from '@/terapia/npClient';
@@ -12,6 +12,9 @@ import '@/crm/crm-tema.css';
 import '@/crm/crm.css';
 import './gestao.css';
 
+const CrmFicha = lazy(() => import('@/crm/CrmFicha'));
+const GesFicha = lazy(() => import('./GesFicha'));
+
 const ROTULOS: [RegExp, string][] = [
   [/^\/gestao\/?$/, 'Agenda'], [/^\/gestao\/pacientes/, 'Pacientes'], [/^\/gestao\/config/, 'Configurações'],
 ];
@@ -21,6 +24,9 @@ const GesShell = () => {
   const loc = useLocation();
   const nav = useNavigate();
   const [aberto, setAberto] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const fichaId = params.get('ficha'); const pacienteId = params.get('paciente');
+  const fecharFicha = useCallback(() => setParams((p) => { const n = new URLSearchParams(p); n.delete('ficha'); n.delete('paciente'); return n; }, { replace: true }), [setParams]);
   useEffect(() => { document.title = 'Gestão · Sabrine Nutri'; carregarFonteCx(); }, []);
   useEffect(() => setAberto(false), [loc.pathname]);
 
@@ -72,6 +78,10 @@ const GesShell = () => {
             <Outlet />
           </main>
         </div>
+        {/* fichas em gaveta, por cima de qualquer tela da Gestão: paciente (só quem atende) ou contato do CRM */}
+        <Suspense fallback={null}>
+          {pacienteId && !ehAtendente ? <GesFicha id={pacienteId} aoFechar={fecharFicha} /> : fichaId ? <CrmFicha id={fichaId} aoFechar={fecharFicha} /> : null}
+        </Suspense>
       </div>
     </AparenciaProvider>
   );

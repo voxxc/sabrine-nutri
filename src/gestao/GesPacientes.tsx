@@ -1,17 +1,18 @@
 // Gestão · Pacientes: todos os pacientes da clínica, com a última consulta e o que falta conferir.
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { CrmCabecalho, CrmJanela } from '@/crm/CrmUi';
 import { crm, dataCurta, idadeTexto, telefoneBonito } from '@/crm/crmClient';
+import { avisarPaciente, LinkPaciente, useAbrirPaciente, usePacienteMudou } from './pacienteLink';
 import { dia, semAcento, SITUACAO, type PacienteLinha } from './gesClient';
 
-type Filtro = 'todos' | 'primeira' | 'revisar' | 'documentos' | 'proximas' | 'arquivados';
+type Filtro = 'todos' | 'primeira' | 'revisar' | 'documentos' | 'formulario' | 'proximas' | 'arquivados';
 const POR_PAGINA = 50;
 const vazio = { nome: '', responsavel: '', telefone: '', nascimento: '', cidade: '' };
 
 const Novo = ({ existentes, aoFechar }: { existentes: PacienteLinha[]; aoFechar: () => void }) => {
-  const nav = useNavigate();
+  const abrir = useAbrirPaciente();
   const [f, setF] = useState(vazio);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -28,7 +29,7 @@ const Novo = ({ existentes, aoFechar }: { existentes: PacienteLinha[]; aoFechar:
     }).select('id').single();
     setSalvando(false);
     if (error || !data) { setErro('Não foi possível cadastrar. Tente de novo.'); return; }
-    nav(`/gestao/pacientes/${(data as { id: string }).id}`);
+    const id = (data as { id: string }).id; avisarPaciente(id); aoFechar(); abrir(id);
   };
   return (
     <CrmJanela titulo="Novo paciente" aoFechar={aoFechar}>
@@ -42,7 +43,7 @@ const Novo = ({ existentes, aoFechar }: { existentes: PacienteLinha[]; aoFechar:
         </div>
         {parecidos.length > 0 && (
           <div className="cx-aviso"><b>Já existe na clínica:</b>
-            <ul className="gp-parecidos">{parecidos.map((p) => <li key={p.id}><Link to={`/gestao/pacientes/${p.id}`}>{p.nome}</Link> · {telefoneBonito(p.telefone)}{p.ultima ? ` · última em ${dia(p.ultima)}` : ''}</li>)}</ul>
+            <ul className="gp-parecidos">{parecidos.map((p) => <li key={p.id}><LinkPaciente id={p.id} onClick={aoFechar}>{p.nome}</LinkPaciente> · {telefoneBonito(p.telefone)}{p.ultima ? ` · última em ${dia(p.ultima)}` : ''}</li>)}</ul>
           </div>
         )}
         {erro && <p className="cx-erro">{erro}</p>}
@@ -75,12 +76,19 @@ const GesPacientes = () => {
     })();
   }, []);
 
+  // a ficha avisa quando muda: atualiza só aquela linha
+  usePacienteMudou(useCallback((id: string) => {
+    void crm.from('ges_pacientes_lista').select('*').eq('id', id).maybeSingle().then(({ data }: { data: PacienteLinha | null }) => {
+      if (data) setLinhas((l) => l && [...l.filter((x) => x.id !== id), data].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' })));
+    });
+  }, []));
+
   const ativos = useMemo(() => (linhas ?? []).filter((l) => !l.arquivado_em), [linhas]);
   const anos = useMemo(() => { const m = new Map<string, number>(); for (const l of ativos) if (l.ultima) m.set(l.ultima.slice(0, 4), (m.get(l.ultima.slice(0, 4)) ?? 0) + 1); return [...m].sort((a, b) => b[0].localeCompare(a[0])); }, [ativos]);
   const lista = useMemo(() => {
     const q = semAcento(busca.trim()); const dig = q.replace(/\D/g, '');
     const l = (filtro === 'arquivados' ? (linhas ?? []).filter((x) => x.arquivado_em) : ativos).filter((x) =>
-      (filtro !== 'primeira' || x.so_primeira) && (filtro !== 'revisar' || x.revisar.length > 0) && (filtro !== 'documentos' || x.documentos > 0) && (filtro !== 'proximas' || !!x.proxima)
+      (filtro !== 'primeira' || x.so_primeira) && (filtro !== 'revisar' || x.revisar.length > 0) && (filtro !== 'documentos' || x.documentos > 0) && (filtro !== 'formulario' || x.formulario === 'novo') && (filtro !== 'proximas' || !!x.proxima)
       && (!ano || (ano === 'sem' ? !x.ultima : x.ultima?.startsWith(ano)))
       && (!q || [x.nome, x.responsavel, x.email, x.cidade, x.diagnosticos].some((v) => v && semAcento(v).includes(q)) || (dig.length >= 4 && x.telefone_digitos.includes(dig))));
     if (ordem === 'recente') l.sort((a, b) => (b.ultima ?? '').localeCompare(a.ultima ?? ''));
@@ -91,7 +99,7 @@ const GesPacientes = () => {
   const n = (f: (l: PacienteLinha) => boolean) => ativos.filter(f).length;
   const cartoes: [Filtro, number, string][] = [
     ['todos', ativos.length, 'pacientes'], ['primeira', n((l) => l.so_primeira), 'só fizeram a primeira consulta'], ['proximas', n((l) => !!l.proxima), 'com consulta marcada'],
-    ['documentos', n((l) => l.documentos > 0), 'com documentos'], ['revisar', n((l) => l.revisar.length > 0), 'para conferir'],
+    ['documentos', n((l) => l.documentos > 0), 'com documentos'], ['formulario', n((l) => l.formulario === 'novo'), 'com respostas novas'], ['revisar', n((l) => l.revisar.length > 0), 'para conferir'],
   ];
 
   return (
@@ -115,13 +123,15 @@ const GesPacientes = () => {
                 <thead><tr><th>Paciente</th><th>Telefone</th><th>Última consulta</th><th>Tipo</th><th>Próxima</th><th /></tr></thead>
                 <tbody>{lista.slice((pg - 1) * POR_PAGINA, pg * POR_PAGINA).map((l) => (
                   <tr key={l.id}>
-                    <td className="nome"><Link to={`/gestao/pacientes/${l.id}`}>{l.nome}</Link>{l.nascimento ? <small> · {idadeTexto(l.nascimento)}</small> : null}{l.responsavel ? <small> · resp. {l.responsavel}</small> : null}</td>
+                    <td className="nome"><LinkPaciente id={l.id}>{l.nome}</LinkPaciente>{l.nascimento ? <small> · {idadeTexto(l.nascimento)}</small> : null}{l.responsavel ? <small> · resp. {l.responsavel}</small> : null}</td>
                     <td>{telefoneBonito(l.telefone) || '—'}</td>
                     <td>{dia(l.ultima) || '—'}{l.registros > 1 ? <small> · {l.registros} registros</small> : null}</td>
                     <td>{l.ultimo_procedimento ?? '—'}</td>
                     <td>{l.proxima ? <b>{dataCurta(l.proxima)}</b> : '—'}</td>
                     <td className="gp-selos">
                       {l.situacao !== 'ativo' && <span className="cx-tag info">{SITUACAO[l.situacao]}</span>}
+                      {l.formulario === 'novo' && <span className="cx-tag atencao">Família respondeu</span>}
+                      {l.formulario === 'aberto' && <span className="cx-tag info">Formulário enviado</span>}
                       {l.documentos > 0 && <span className="cx-tag boa" title={`${l.documentos} documento(s)`}><FileText className="gp-mini" /> {l.documentos}</span>}
                       {l.revisar.length > 0 && <span className="cx-tag atencao" title={l.revisar.join('\n')}><AlertTriangle className="gp-mini" /> Conferir</span>}
                     </td>

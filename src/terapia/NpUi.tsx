@@ -88,17 +88,22 @@ export const NpIcone = ({ nome }: { nome: NpIconeNome }) => (
   </svg>
 );
 
-/** Trilha de volta: "Início › Receitas" no lugar do eyebrow. */
-export const NpTrilha = ({ itens }: { itens: { rot: string; para?: string }[] }) => (
-  <p className="np-eyebrow np-trilha">
-    {itens.map((i, k) => (
-      <span key={k}>
-        {k > 0 && <span className="sep" aria-hidden="true">›</span>}
-        {i.para ? <Link to={i.para}>{i.rot}</Link> : <span>{i.rot}</span>}
-      </span>
-    ))}
-  </p>
-);
+export const NpSeta = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
+
+/** Volta para a tela de cima: botão com seta ("← Voltar para o início") e, ao lado, onde a pessoa está. */
+export const NpTrilha = ({ itens }: { itens: { rot: string; para?: string }[] }) => {
+  const pai = [...itens].reverse().find((i) => i.para);
+  const aqui = itens.filter((i) => !i.para);
+  return (
+    <div className="np-trilha">
+      {pai && <Link className="np-voltar" to={pai.para!}>
+        <NpSeta />
+        {pai.rot === 'Início' ? 'Voltar para o início' : `Voltar para ${pai.rot}`}
+      </Link>}
+      {aqui.map((i) => <span key={i.rot} className="np-trilha-aqui">{i.rot}</span>)}
+    </div>
+  );
+};
 
 /** Vídeo do bucket privado (link assinado). */
 export const NpVideo = ({ caminho, className = '' }: { caminho: string; className?: string }) => {

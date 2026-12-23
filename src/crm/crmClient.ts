@@ -318,6 +318,12 @@ export type CrmConsulta = {
 export const TIPO_CONSULTA: Record<CrmConsulta['tipo'], string> = { primeira: 'Primeira consulta', retorno: 'Retorno', avaliacao: 'Avaliação', outra: 'Outra' };
 export const STATUS_CONSULTA: Record<ConsultaStatus, string> = { agendada: 'Agendada', realizada: 'Realizada', faltou: 'Não compareceu', cancelada: 'Cancelada' };
 export type CrmCusto = { id: string; nome: string; valor_mensal: number; inicio: string; fim: string | null };
+/** Origem que vale para o lead, como no CRM Solvenza: a escolhida; senão, Indicação quando há quem indicou; senão, Off-tráfego. Nunca "sem origem". */
+export const OFF_TRAFEGO = 'Off-tráfego';
+export const origemDe = (c: { origem_id: string | null; indicado_por?: string | null }, origens: CrmOrigem[]): { id: string; nome: string } => {
+  const o = origens.find((x) => x.id === c.origem_id) ?? (!c.origem_id && c.indicado_por?.trim() ? origens.find((x) => /^indica/i.test(x.nome)) : undefined);
+  return o ?? { id: 'off', nome: OFF_TRAFEGO };
+};
 /** Origem paga (tráfego): anúncio da Meta ou Google. O resto é off-tráfego. */
 export const origemPaga = (nome: string | null | undefined) => !!nome && /an[uú]ncio|meta|google/i.test(nome);
 

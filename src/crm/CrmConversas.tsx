@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarMinhasCaixas } from './waPessoa';
-import {
+import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
 } from './crmClient';
@@ -711,7 +711,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
   const resolvida = conversa?.situacao === 'resolvida';
   const etapa = etapas.find((x) => x.id === contato?.etapa_id);
   const etapasDoFunil = etapas.filter((x) => x.funil_id === contato?.funil_id).sort((a, b) => a.ordem - b.ordem);
-  const origem = origens.find((o) => o.id === contato?.origem_id)?.nome ?? null;
+  const origem = contato ? origemDe(contato, origens).nome : null;
   const pendentes = programadas.filter((p) => p.status === 'pendente');
   const nomeTipo = (t: string) => tipos.find((x) => x.codigo === t)?.nome ?? (t === 'primeira' ? 'Primeira consulta' : t);
   const STATUS_C: Record<string, string> = { agendada: 'Agendada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Não compareceu' };
@@ -777,7 +777,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
             {resolvida ? <RotateCcw /> : <CircleCheck />} {resolvida ? 'Reabrir conversa' : 'Resolver conversa'}
           </button>
           {conversa.contato_id
-            ? <Link className="cv-btn largo" to={`/crm/contatos/${conversa.contato_id}`}><UserPlus /> Editar contato</Link>
+            ? <LinkFicha className="cv-btn largo" id={conversa.contato_id}><UserPlus /> Editar contato</LinkFicha>
             : <button type="button" className="cv-btn largo" onClick={() => void criarContato()}><UserPlus /> Cadastrar contato</button>}
           <label className="cv-btn largo cv-select">
             <UserCog />

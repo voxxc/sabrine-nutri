@@ -7,7 +7,7 @@ import { CrmListaTarefas, CrmNovaTarefa } from './CrmTarefas';
 import { CrmConsultasContato } from './CrmConsultasContato';
 import { CrmTriagem } from './CrmTriagem';
 import {
-  carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
+  OFF_TRAFEGO, carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
   numeroOuNulo, telefoneBonito, telefoneCanonico,
   type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
 } from './crmClient';
@@ -244,7 +244,7 @@ const CrmContato = () => {
               <label className="cx-campo"><span>Nascimento {form.crianca_nascimento ? `(${idadeTexto(form.crianca_nascimento)})` : ''}</span><input className="cx-input" type="date" {...campo('crianca_nascimento')} /></label>
               <label className="cx-campo"><span>Origem</span>
                 <select className="cx-input" {...campo('origem_id')}>
-                  <option value="">—</option>
+                  <option value="">{form.indicado_por.trim() ? 'Indicação' : OFF_TRAFEGO}</option>
                   {origens.filter((o) => o.ativo || o.id === form.origem_id).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
                 </select>
               </label>

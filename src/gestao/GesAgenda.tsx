@@ -2,7 +2,8 @@
 // (/crm/agenda, sistema="crm"). Quem está no CRM não sai do CRM para ver a agenda. Semana ou dia, com as consultas (as mesmas do CRM), os horários de atendimento
 // e os bloqueios. Clicar num horário vazio marca consulta; clicar numa consulta abre os detalhes.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { LinkFicha } from '@/crm/fichaLink';
+import { LinkFicha, useAbrirFicha } from '@/crm/fichaLink';
+import { useAbrirPaciente } from './pacienteLink';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
@@ -325,6 +326,12 @@ const DetalheConsulta = ({ sistema, consulta: k, nomeTipo, pessoas, aoFechar, ao
   const [remarcar, setRemarcar] = useState<{ data: string; hora: string } | null>(null);
   const [erro, setErro] = useState('');
   const c = k.crm_contatos;
+  // na Gestão abre a ficha do paciente; recepção (sem acesso ao prontuário) ou sem cadastro, a do contato
+  const abrirContato = useAbrirFicha(); const abrirPaciente = useAbrirPaciente();
+  const abrirFicha = async () => {
+    const { data } = await crm.from('ges_pacientes').select('id').eq('contato_id', k.contato_id).maybeSingle();
+    aoFechar(); if (data) abrirPaciente((data as { id: string }).id); else abrirContato(k.contato_id);
+  };
   const quemMarcou = pessoas.find((p) => p.user_id === k.criado_por)?.nome;
 
   const gravar = async (patch: Partial<CrmConsulta>) => {
@@ -387,7 +394,7 @@ const DetalheConsulta = ({ sistema, consulta: k, nomeTipo, pessoas, aoFechar, ao
         {sistema === 'crm' && c?.telefone && <Link className="cx-btn vazado" to={`/crm/conversas?contato=${k.contato_id}`}>Conversar</Link>}
         {sistema === 'crm'
           ? <LinkFicha className="cx-btn cheio" id={k.contato_id} onClick={aoFechar}>Abrir ficha</LinkFicha>
-          : <Link className="cx-btn cheio" to={`/crm/contatos/${k.contato_id}`}>Abrir ficha no CRM</Link>}
+          : <button type="button" className="cx-btn cheio" onClick={() => void abrirFicha()}>Abrir ficha</button>}
       </div>
     </CrmJanela>
   );

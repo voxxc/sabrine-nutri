@@ -99,3 +99,4 @@ button.fc-selo { cursor: pointer; }
 
 @media (max-width: 520px) { .fc-cab { padding-left: 16px; } .fc-dados { padding: 16px; } .fc-form { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .fc-fundo, .fc-painel { animation: none; } }
+.fc-menu.esq { right: auto; left: 0; }

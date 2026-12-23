@@ -10,7 +10,7 @@ import { AlertTriangle, CalendarDays, ChevronDown, Eye, EyeOff, Handshake, Info,
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmJanela, CrmPopover, Dica } from './CrmUi';
 import {
-  carregarConfig, carregarPessoas, chamarFuncao, crm, origemPaga, STATUS_CONSULTA,
+  carregarConfig, carregarPessoas, chamarFuncao, crm, origemDe, origemPaga, STATUS_CONSULTA,
   type CrmConsulta, type CrmContato, type CrmCusto, type CrmEtapa, type CrmOrigem, type CrmPessoa, type MetaConexao,
 } from './crmClient';
 
@@ -138,8 +138,8 @@ const CrmDashboard = () => {
   const nomeOrigem = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
   const contatoPor = useMemo(() => Object.fromEntries(contatos.map((c) => [c.id, c])), [contatos]);
   const nomePessoa = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
-  const ehPago = (c: CrmContato) => origemPaga(c.origem_id ? nomeOrigem[c.origem_id] : null);
-  const daAba = (c: CrmContato) => aba === 'tudo' || (aba === 'off' ? !ehPago(c) : c.origem_id === aba);
+  const ehPago = (c: CrmContato) => origemPaga(origemDe(c, origens).nome);
+  const daAba = (c: CrmContato) => aba === 'tudo' || origemDe(c, origens).id === aba;
 
   // ---------------------------------------------------------------- Funil comercial
   const funil = useMemo(() => {
@@ -228,7 +228,7 @@ const CrmDashboard = () => {
   });
   const abrirContatos = (titulo: string, cs: CrmContato[], valor = false) => setLista({
     titulo,
-    linhas: cs.map((c) => ({ id: c.id, contatoId: c.id, nome: c.nome, extra: [c.crianca_nome, c.origem_id ? nomeOrigem[c.origem_id] : 'sem origem', valor ? fmt(Number(c.valor_fechado ?? c.valor_previsto ?? 0)) : ''].filter(Boolean).join(' · ') })),
+    linhas: cs.map((c) => ({ id: c.id, contatoId: c.id, nome: c.nome, extra: [c.crianca_nome, origemDe(c, origens).nome, valor ? fmt(Number(c.valor_fechado ?? c.valor_previsto ?? 0)) : ''].filter(Boolean).join(' · ') })),
   });
   const filtro = (s: string) => cons.doPeriodo.filter((k) => cons.situacao(k) === s);
 

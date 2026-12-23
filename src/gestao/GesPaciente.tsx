@@ -1,11 +1,14 @@
 // Gestão · ficha do paciente: resumo, histórico com evolução, anamnese (roteiro da Sabrine), alimentação, medidas e documentos.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CalendarPlus, Check, Download, FileText, Paperclip, Pencil, Plus, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, Check, Download, FileText, Maximize2, Paperclip, Pencil, Plus, X } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from '@/crm/CrmUi';
+import { LinkFicha } from '@/crm/fichaLink';
 import { CrmConsultasContato } from '@/crm/CrmConsultasContato';
 import { carregarConfig, carregarPessoas, carregarTiposConsulta, crm, idadeTexto, linkWhatsApp, numeroOuNulo, STATUS_CONSULTA, telefoneBonito, TIPO_CONSULTA, type CrmConsulta, type CrmContato, type CrmEtapa, type CrmPessoa, type GesTipoConsulta } from '@/crm/crmClient';
+import { FormularioPainel } from './FormularioPainel';
+import { avisarPaciente, LinkPaciente, usePacienteMudou } from './pacienteLink';
 import {
   ANAMNESE, dia, diaOuMes, grauPorAlimentos, GRAUS, GRUPOS, PERFIS, respondida, RITMO, SITUACAO, TIPO_DOC,
   type Alimento, type Atendimento, type Documento, type GrupoAlimento, type Medida, type Paciente, type Pergunta, type Respostas, type Situacao,
@@ -69,10 +72,12 @@ const PerguntaCampo = ({ q, v, mudar }: { q: Pergunta; v: string | string[] | un
   }
   return <label className="gp-pergunta"><span>{q.rot}</span>{q.tipo === 'curto' ? <input className="cx-input" value={(v as string) ?? ''} onChange={(e) => mudar(e.target.value)} maxLength={500} /> : <textarea className="cx-input cx-textarea" rows={2} value={(v as string) ?? ''} onChange={(e) => mudar(e.target.value)} maxLength={6000} />}</label>;
 };
-const Anamnese = ({ pacienteId, seguros }: { pacienteId: string; seguros: number }) => {
+type Pend = { respostas: Respostas; conclusao: Record<string, string> };
+const Anamnese = ({ p, seguros, salvar }: { p: Paciente; seguros: number; salvar: (x: Partial<Paciente>, ok?: string) => Promise<boolean> }) => {
+  const pacienteId = p.id;
   const [r, setR] = useState<Respostas | null>(null); const [c, setC] = useState<Record<string, string>>({});
   const [estado, setEstado] = useState<'parado' | 'salvando' | 'salvo' | 'erro'>('parado'); const [falhou, setFalhou] = useState(false);
-  const pend = useRef<{ respostas: Respostas; conclusao: Record<string, string> } | null>(null); const timer = useRef<number>();
+  const pend = useRef<Pend | null>(null); const timer = useRef<number>();
   useEffect(() => {
     void crm.from('ges_anamneses').select('respostas, conclusao').eq('paciente_id', pacienteId).maybeSingle().then(({ data, error }: { data: { respostas: Respostas; conclusao: Record<string, string> } | null; error: unknown }) => {
       if (error) { setFalhou(true); return; } // nunca abre em branco por cima do que já existe
@@ -81,10 +86,11 @@ const Anamnese = ({ pacienteId, seguros }: { pacienteId: string; seguros: number
   }, [pacienteId]);
   const gravar = useCallback(async () => {
     const x = pend.current; if (!x) return; pend.current = null; setEstado('salvando');
-    const { error } = await crm.from('ges_anamneses').upsert({ paciente_id: pacienteId, ...x });
-    if (error) { pend.current = pend.current ?? x; setEstado('erro'); } else if (!pend.current) setEstado('salvo');
+    const { error } = await crm.rpc('ges_anamnese_salvar', { _paciente: pacienteId, _respostas: x.respostas, _conclusao: x.conclusao });
+    if (error) { const d = pend.current as Pend | null; pend.current = { respostas: { ...x.respostas, ...d?.respostas }, conclusao: { ...x.conclusao, ...d?.conclusao } }; setEstado('erro'); } else if (!pend.current) setEstado('salvo');
   }, [pacienteId]);
-  const agendar = (respostas: Respostas, conclusao: Record<string, string>) => { pend.current = { respostas, conclusao }; setEstado('salvando'); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void gravar(), 900); };
+  // só vai o que mudou: não passa por cima do que chegou da família ou de outra pessoa
+  const agendar = (m: Partial<Pend>) => { pend.current = { respostas: { ...pend.current?.respostas, ...m.respostas }, conclusao: { ...pend.current?.conclusao, ...m.conclusao } }; setEstado('salvando'); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void gravar(), 900); };
   // trocar de aba ou sair da ficha grava na hora o que falta; fechar a janela com algo pendente avisa
   useEffect(() => {
     const sair = (e: BeforeUnloadEvent) => { if (pend.current) { void gravar(); e.preventDefault(); } };
@@ -93,13 +99,14 @@ const Anamnese = ({ pacienteId, seguros }: { pacienteId: string; seguros: number
   }, [gravar]);
   if (falhou) return <p className="cx-erro">Não foi possível abrir a anamnese. Atualize a página antes de escrever.</p>;
   if (!r) return <p className="cx-lead">Carregando…</p>;
-  const mudarR = (id: string, v: string | string[]) => { const n = { ...r, [id]: v }; setR(n); agendar(n, c); };
-  const mudarC = (id: string, v: string) => { const n = { ...c, [id]: v }; setC(n); agendar(r, n); };
+  const mudarR = (id: string, v: string | string[]) => { setR((x) => ({ ...x, [id]: v })); agendar({ respostas: { [id]: v } }); };
+  const mudarC = (id: string, v: string) => { setC((x) => ({ ...x, [id]: v })); agendar({ conclusao: { [id]: v } }); };
   const todas = ANAMNESE.flatMap((b) => b.perguntas); const feitas = todas.filter((q) => respondida(r[q.id])).length;
   const nAlim = Number(c.n_alimentos || seguros) || 0; const sug = nAlim > 0 ? grauPorAlimentos(nAlim) : null;
   const grau = c.grau || ''; const perfil = PERFIS.find((x) => x.id === c.perfil);
   return (
     <div className="gp-pilha">
+      <FormularioPainel p={p} r={r} mudarR={mudarR} salvar={salvar} />
       <div className="gp-barra-estado"><span>{feitas} de {todas.length} respondidas</span><i><b style={{ width: `${(feitas / todas.length) * 100}%` }} /></i>
         <span role="status">{estado === 'salvando' ? 'Salvando…' : estado === 'salvo' ? 'Tudo salvo' : estado === 'erro' ? <button type="button" className="crm-link" onClick={() => void gravar()}>Não salvou. Tentar de novo</button> : 'Salva sozinha enquanto você escreve'}</span></div>
       {ANAMNESE.map((b, i) => {
@@ -132,19 +139,21 @@ const Anamnese = ({ pacienteId, seguros }: { pacienteId: string; seguros: number
 };
 
 // ------------------------------------------------------------------ página
-const GesPaciente = () => {
-  const { id = '' } = useParams();
+// Na gaveta (GesFicha) a aba fica só na tela; na página inteira ela vai para o endereço.
+const GesPaciente = ({ gaveta }: { gaveta?: { id: string; pendente: MutableRefObject<boolean> } }) => {
+  const rota = useParams(); const id = gaveta?.id ?? rota.id ?? '';
+  const topo = useRef<HTMLDivElement>(null); const [abaGaveta, setAbaGaveta] = useState<Aba>('resumo');
   const { user, ehAdmin } = useNpAuth();
   const [params, setParams] = useSearchParams();
-  const aba = (ABAS.some(([a]) => a === params.get('aba')) ? params.get('aba') : 'resumo') as Aba;
-  const irPara = (a: Aba) => setParams(a === 'resumo' ? {} : { aba: a }, { replace: true });
+  const aba = gaveta ? abaGaveta : (ABAS.some(([a]) => a === params.get('aba')) ? params.get('aba') : 'resumo') as Aba;
+  const irPara = (a: Aba) => gaveta ? setAbaGaveta(a) : setParams(a === 'resumo' ? {} : { aba: a }, { replace: true });
   const [p, setP] = useState<Paciente | null | undefined>(undefined);
   const [ats, setAts] = useState<Atendimento[]>([]); const [alis, setAlis] = useState<Alimento[]>([]); const [meds, setMeds] = useState<Medida[]>([]); const [docs, setDocs] = useState<Documento[]>([]);
   const [cons, setCons] = useState<CrmConsulta[]>([]); const [tipos, setTipos] = useState<GesTipoConsulta[]>([]); const [pessoas, setPessoas] = useState<CrmPessoa[]>([]); const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
   const [contato, setContato] = useState<CrmContato | null>(null); const [familia, setFamilia] = useState<{ id: string; nome: string }[]>([]);
   const [editando, setEditando] = useState(false); const [agendar, setAgendar] = useState(false); const [msg, setMsg] = useState<Msg>(null);
   const [nova, setNova] = useState<{ id?: string; data: string; procedimento: string; evolucao: string; conduta: string } | null>(null);
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null); const [pacForm, setPacForm] = useState(false);
   const [ali, setAli] = useState<{ nome: string; grupo: GrupoAlimento }>({ nome: '', grupo: 'seguro' });
   const [med, setMed] = useState({ data: hojeLocal(), peso: '', altura: '', cintura: '', braco: '', obs: '' });
   const [docF, setDocF] = useState({ tipo: 'exame', data: hojeLocal() }); const [enviando, setEnviando] = useState(false);
@@ -172,6 +181,13 @@ const GesPaciente = () => {
     return () => { vivo = false; };
   }, [id, carregarConsultas]);
 
+  // respostas da família ainda não conferidas (o painel da anamnese avisa quando confere)
+  const verForm = useCallback((x: string) => {
+    if (x === id) void crm.from('ges_formularios').select('id').eq('paciente_id', id).not('enviado_em', 'is', null).is('conferido_em', null).is('cancelado_em', null).limit(1).then(({ data }: { data: unknown[] | null }) => setPacForm(!!data?.length));
+  }, [id]);
+  useEffect(() => { setPacForm(false); verForm(id); }, [id, verForm]);
+  usePacienteMudou(verForm);
+
   // histórico único: registros da ficha + consultas da agenda + documentos, do mais novo para o mais antigo
   const linha = useMemo(() => {
     const nomeTipo = (t: string) => tipos.find((x) => x.codigo === t)?.nome ?? TIPO_CONSULTA[t as keyof typeof TIPO_CONSULTA] ?? t;
@@ -183,6 +199,7 @@ const GesPaciente = () => {
     ].sort((a, b) => b.data.localeCompare(a.data));
   }, [ats, cons, docs, tipos]);
 
+  if (gaveta) gaveta.pendente.current = editando || !!(nova && (nova.evolucao || nova.conduta));
   if (p === undefined) return <p className="cx-lead">Carregando…</p>;
   if (p === null) return <><CrmCabecalho titulo="Paciente" enfase="não encontrado." /><article className="cx-card"><p><Link to="/gestao/pacientes">Voltar aos pacientes</Link></p></article></>;
 
@@ -191,7 +208,7 @@ const GesPaciente = () => {
     const antes = p; setP({ ...p, ...x });
     const { data, error } = await crm.from('ges_pacientes').update(x).eq('id', p.id).select('*').single();
     if (error || !data) { setP(antes); return falha('Não foi possível salvar. Tente de novo.'); }
-    setP(data as Paciente); setMsg({ ok: true, t: ok }); return true;
+    setP(data as Paciente); setMsg({ ok: true, t: ok }); avisarPaciente(p.id); return true;
   };
   const marcar = async () => {
     if (!p.contato_id) {
@@ -209,12 +226,12 @@ const GesPaciente = () => {
       : await crm.from('ges_atendimentos').insert({ ...corpo, paciente_id: p.id, profissional_id: user?.id, profissional_nome: pessoas.find((x) => x.user_id === user?.id)?.nome ?? null }).select('*').single();
     if (r.error || !r.data) { falha('Não foi possível salvar a evolução. O texto continua aqui: tente de novo.'); return; }
     const novo = r.data as Atendimento;
-    setAts((l) => [novo, ...l.filter((x) => x.id !== novo.id)]); setNova(null); setMsg({ ok: true, t: 'Atendimento salvo.' });
+    setAts((l) => [novo, ...l.filter((x) => x.id !== novo.id)]); setNova(null); setMsg({ ok: true, t: 'Atendimento salvo.' }); avisarPaciente(p.id);
   };
   const apagar = async (tabela: string, k: string, tirar: () => void, voltar: () => void, pergunta: string) => {
     if (!window.confirm(pergunta)) return;
     tirar(); const { data, error } = await crm.from(tabela).delete().eq('id', k).select('id');
-    if (error || !data?.length) { voltar(); falha('Não foi possível apagar.'); }
+    if (error || !data?.length) { voltar(); falha('Não foi possível apagar.'); } else avisarPaciente(p.id);
   };
   const addAli = async (e: FormEvent) => {
     e.preventDefault();
@@ -248,7 +265,7 @@ const GesPaciente = () => {
       if (error || !data) { await crm.storage.from(BUCKET).remove([caminho]); falha(`Não foi possível salvar ${a.name}.`); continue; }
       setDocs((l) => [data as Documento, ...l]);
     }
-    setEnviando(false);
+    setEnviando(false); avisarPaciente(p.id);
   };
   const baixar = async (d: Documento) => {
     if (!d.caminho) return;
@@ -267,7 +284,7 @@ const GesPaciente = () => {
   const clinico: [string, string | null][] = [['Motivo da procura', p.motivo], ['Diagnósticos', p.diagnosticos], ['Alergias e intolerâncias', p.alergias], ['Medicamentos em uso', p.medicamentos], ['Suplementos e fórmulas', p.suplementos], ['Observações', p.observacoes]];
   const cartaoDoc = (d: Documento) => (
     <div className="gp-doc" key={d.id}>
-      <div className="gp-doc-cab"><FileText aria-hidden="true" /><span><b>{d.titulo}</b><small>{TIPO_DOC[d.tipo] ?? d.tipo} · {diaOuMes(d.data, d.data_precisao)}{d.arquivo_nome ? ` · ${d.arquivo_nome}` : ''}</small></span>
+      <div className="gp-doc-cab"><FileText aria-hidden="true" /><span><b>{d.titulo}</b><small>{TIPO_DOC[d.tipo] ?? d.tipo} · {diaOuMes(d.data, d.data_precisao)}{d.arquivo_nome ? ` · ${d.arquivo_nome}` : ''}{d.formulario_id ? ' · enviado pela família' : ''}</small></span>
         {d.conteudo && <button type="button" className="cx-btn" aria-expanded={aberto === d.id} onClick={() => setAberto(aberto === d.id ? null : d.id)}>{aberto === d.id ? 'Fechar' : 'Ler aqui'}</button>}
         {d.caminho && <button type="button" className="cx-btn" onClick={() => void baixar(d)}><Download aria-hidden="true" /> Baixar</button>}
         {!d.importado && (ehAdmin || d.criado_por === user?.id) && <button type="button" className="crm-ev-x" aria-label={`Apagar ${d.titulo}`} onClick={() => void apagar('ges_documentos', d.id, () => setDocs((l) => l.filter((x) => x.id !== d.id)), () => setDocs((l) => [d, ...l]), `Apagar "${d.titulo}"?`)}>×</button>}
@@ -276,18 +293,27 @@ const GesPaciente = () => {
     </div>
   );
 
-  return (
-    <>
-      <CrmCabecalho titulo={p.nome} enfase="" sub={[p.nascimento ? idadeTexto(p.nascimento) : '', p.responsavel ? `resp. ${p.responsavel}` : '', ult ? `último atendimento em ${dia(ult.data)}` : docs.length ? `${docs.length} documento${docs.length > 1 ? 's' : ''} na ficha` : 'sem atendimento registrado', p.situacao !== 'ativo' ? SITUACAO[p.situacao] : ''].filter(Boolean).join(' · ')}
-        acoes={<>
-          <Link className="cx-btn vazado" to="/gestao/pacientes">Pacientes</Link>
+  const sub = [p.nascimento ? idadeTexto(p.nascimento) : '', p.responsavel ? `resp. ${p.responsavel}` : '', ult ? `último atendimento em ${dia(ult.data)}` : docs.length ? `${docs.length} documento${docs.length > 1 ? 's' : ''} na ficha` : 'sem atendimento registrado', p.situacao !== 'ativo' ? SITUACAO[p.situacao] : ''].filter(Boolean).join(' · ');
+  const acoes = <>
           {wa && <a className="cx-btn vazado" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>}
           {p.situacao !== 'falecido' && <button type="button" className="cx-btn vazado" onClick={() => void marcar()}><CalendarPlus className="cx-ico" /> Marcar consulta</button>}
           <button type="button" className="cx-btn cheio" onClick={() => { setNova({ data: hojeLocal(), procedimento: ats.length || docs.some((d) => d.importado) ? 'Retorno' : 'Primeira consulta', evolucao: '', conduta: '' }); irPara('historico'); }}><Plus className="cx-ico" /> Registrar atendimento</button>
-        </>} />
+        </>;
+
+  return (
+    <>
+      <div ref={topo} />
+      {gaveta ? <>
+        <header className="fc-cab"><span className="fc-avatar" aria-hidden="true">{p.nome.split(/\s+/).filter(Boolean).filter((_, i, l) => i === 0 || i === l.length - 1).map((x) => x[0]).join('').toUpperCase()}</span>
+          <div className="fc-quem"><h2>{p.nome}</h2><p className="gp-sub">{sub}</p></div>
+          <div className="fc-cab-acoes"><Link className="fc-ico" to={`/gestao/pacientes/${p.id}${aba === 'resumo' ? '' : `?aba=${aba}`}`} aria-label="Abrir em página inteira" title="Abrir em página inteira"><Maximize2 /></Link></div></header>
+        <div className="gp-gaveta-acoes">{acoes}</div>
+      </> : <CrmCabecalho titulo={p.nome} enfase="" sub={sub} acoes={<><Link className="cx-btn vazado" to="/gestao/pacientes">Pacientes</Link>{acoes}</>} />}
+      <div className={gaveta ? 'gp-gaveta-corpo' : undefined}>
       {p.arquivado_em && <p className="cx-aviso">Este paciente está <b>arquivado</b>. <button type="button" className="crm-link" onClick={() => void salvar({ arquivado_em: null }, 'De volta ao cadastro.')}>Trazer de volta</button></p>}
       {p.nao_contatar && <p className="cx-aviso"><b>Não enviar mensagens.</b> {p.situacao === 'falecido' ? 'Paciente falecido.' : 'Marcado para não receber contato.'}</p>}
       {p.revisar.map((r) => <p key={r} className="cx-aviso gp-revisar"><AlertTriangle aria-hidden="true" /><span>{r}</span><button type="button" className="crm-link" onClick={() => void salvar({ revisar: p.revisar.filter((x) => x !== r) }, 'Marcado como conferido.')}>Já conferi</button></p>)}
+      {pacForm && aba !== 'anamnese' && <p className="cx-aviso gp-revisar"><span>A família respondeu o formulário.</span><button type="button" className="crm-link" onClick={() => irPara('anamnese')}>Ver as respostas</button></p>}
       {msg && <p className={msg.ok ? 'crm-ok' : 'cx-erro'} role={msg.ok ? 'status' : 'alert'}>{msg.t}</p>}
 
       <nav className="cx-abas gp-abas" aria-label="Seções da ficha">{ABAS.map(([a, rot]) => <button key={a} type="button" className={aba === a ? 'ativo' : ''} onClick={() => irPara(a)}>{rot}{a === 'historico' && linha.length ? ` (${linha.length})` : a === 'documentos' && docs.length ? ` (${docs.length})` : a === 'alimentacao' && alis.length ? ` (${alis.length})` : ''}</button>)}</nav>
@@ -308,10 +334,10 @@ const GesPaciente = () => {
             <section className="cx-bloco"><div className="cx-bloco-cab"><h3>Cadastro</h3></div>
               <dl className="gp-dados">{info.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v ? '' : 'falta'}>{v ?? 'Falta preencher'}</dd></div>)}</dl>
               {p.nome_original && p.nome_original !== p.nome && <p className="cx-dica-esq">No sistema antigo: {p.nome_original}</p>}
-              {contato && <Link className="crm-link" to={`/crm/contatos/${contato.id}`}>Abrir o contato no CRM</Link>}
+              {contato && <LinkFicha className="crm-link" id={contato.id}>Abrir a ficha do lead</LinkFicha>}
               {!p.arquivado_em && <button type="button" className="crm-link" onClick={() => { if (window.confirm('Arquivar este paciente? Nada é apagado: ele sai da lista e pode voltar quando quiser.')) void salvar({ arquivado_em: new Date().toISOString() }, 'Paciente arquivado.'); }}>Arquivar</button>}
             </section>
-            {familia.length > 0 && <section className="cx-bloco"><div className="cx-bloco-cab"><h3>Mesmo telefone</h3></div><p className="cx-dica-esq">Provável família. São fichas separadas.</p><ul className="gp-familia">{familia.map((f) => <li key={f.id}><Link to={`/gestao/pacientes/${f.id}`}>{f.nome}</Link></li>)}</ul></section>}
+            {familia.length > 0 && <section className="cx-bloco"><div className="cx-bloco-cab"><h3>Mesmo telefone</h3></div><p className="cx-dica-esq">Provável família. São fichas separadas.</p><ul className="gp-familia">{familia.map((f) => <li key={f.id}><LinkPaciente id={f.id}>{f.nome}</LinkPaciente></li>)}</ul></section>}
           </aside>
         </div>
       ))}
@@ -339,7 +365,7 @@ const GesPaciente = () => {
                   <time>{l.rot}</time>
                   {l.at && <div>
                     <p className="gp-linha-tit"><b>{l.at.procedimento}</b>{l.at.profissional_nome ? <small>{l.at.profissional_nome}</small> : null}
-                      <button type="button" className="crm-link" onClick={() => { setNova({ id: l.at!.id, data: l.at!.data, procedimento: l.at!.procedimento, evolucao: l.at!.evolucao ?? '', conduta: l.at!.conduta ?? '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{l.at.evolucao || l.at.conduta ? 'Editar' : 'Escrever evolução'}</button>
+                      <button type="button" className="crm-link" onClick={() => { setNova({ id: l.at!.id, data: l.at!.data, procedimento: l.at!.procedimento, evolucao: l.at!.evolucao ?? '', conduta: l.at!.conduta ?? '' }); topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{l.at.evolucao || l.at.conduta ? 'Editar' : 'Escrever evolução'}</button>
                       {!l.at.fonte && (ehAdmin || l.at.criado_por === user?.id) && <button type="button" className="crm-ev-x" aria-label="Apagar atendimento" onClick={() => { const a = l.at!; void apagar('ges_atendimentos', a.id, () => setAts((x) => x.filter((y) => y.id !== a.id)), () => setAts((x) => [a, ...x]), 'Apagar este atendimento e o que foi escrito nele?'); }}>×</button>}</p>
                     {l.at.evolucao && <p className="gp-longo">{l.at.evolucao}</p>}{l.at.conduta && <p className="gp-longo"><b>Conduta:</b> {l.at.conduta}</p>}
                     {l.at.fonte && <small className="gp-fonte" title={l.at.fonte.map((f) => `${f.arquivo}, página ${f.pagina}, linha ${f.linha}`).join('\n')}>Veio do sistema antigo ({l.at.fonte.map((f) => `lista de ${f.arquivo.includes('2026') ? '2026' : '2024'}, pág. ${f.pagina}`).join('; ')})</small>}
@@ -353,7 +379,7 @@ const GesPaciente = () => {
         </div>
       )}
 
-      {aba === 'anamnese' && <Anamnese key={p.id} pacienteId={p.id} seguros={alis.filter((a) => a.grupo === 'seguro').length} />}
+      {aba === 'anamnese' && <Anamnese key={p.id} p={p} salvar={salvar} seguros={alis.filter((a) => a.grupo === 'seguro').length} />}
 
       {aba === 'alimentacao' && (
         <div className="gp-pilha">
@@ -408,6 +434,7 @@ const GesPaciente = () => {
           {docs.length === 0 ? <p className="cx-vazio">Nenhum documento ainda.</p> : docs.map(cartaoDoc)}
         </div>
       )}
+      </div>
     </>
   );
 };

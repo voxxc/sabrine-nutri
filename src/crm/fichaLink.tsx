@@ -6,7 +6,7 @@ import type { CrmContato } from './crmClient';
 
 const comFicha = (loc: { pathname: string; search: string }, id: string) => {
   const p = new URLSearchParams(loc.search);
-  p.set('ficha', id);
+  p.delete('paciente'); p.set('ficha', id);
   return `${loc.pathname}?${p}`;
 };
 

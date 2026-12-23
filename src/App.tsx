@@ -79,6 +79,7 @@ const GesShell = pagina(() => import('@/gestao/GesShell'));
 const GesAgenda = pagina(() => import('@/gestao/GesAgenda'));
 const GesPacientes = pagina(() => import('@/gestao/GesPacientes'));
 const GesPaciente = pagina(() => import('@/gestao/GesPaciente'));
+const FormularioFamilia = pagina(() => import('@/gestao/FormularioFamilia'));
 const GesConfig = pagina(() => import('@/gestao/GesConfig'));
 
 // endereços antigos (/app/crm/...) do tempo em que o CRM ficava dentro do NeuroPaladar
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="/" element={<NpLanding />} />
             <Route path="/entrar" element={<NpEntrar />} />
             <Route path="/convite/:token" element={<NpConvite />} />
+            <Route path="/formulario/:token" element={<FormularioFamilia />} />
             <Route path="/privacidade" element={<NpPrivacidade />} />
             <Route path="/app" element={<NpShell />}>
               <Route index element={<NpInicio />} />

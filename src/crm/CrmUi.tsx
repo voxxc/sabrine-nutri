@@ -1,9 +1,9 @@
 // Peças comuns do CRM: cabeçalho da página, janela e novo contato.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Info } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useAbrirFicha } from './fichaLink';
 import { useNpAuth } from '@/terapia/NpAuthContext';
-import {
+import { OFF_TRAFEGO,
   acharDuplicado, crm, numeroOuNulo, posicaoEntre,
   type CrmContato, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa,
 } from './crmClient';
@@ -61,7 +61,7 @@ type NovoProps = {
 
 export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, etapaInicial, aoFechar, aoCriar }: NovoProps) => {
   const { user } = useNpAuth();
-  const nav = useNavigate();
+  const abrirFicha = useAbrirFicha();
   const funilPadrao = funilInicial ?? funis.find((f) => f.padrao && !f.arquivado)?.id ?? funis[0]?.id ?? '';
   const [f, setF] = useState({
     nome: '', telefone: '', email: '', crianca_nome: '', crianca_nascimento: '', queixa: '',
@@ -138,7 +138,7 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
             </label>
             <label className="cx-campo"><span>Origem</span>
               <select className="cx-input" {...campo('origem_id')}>
-                <option value="">—</option>
+                <option value="">{f.indicado_por.trim() ? 'Indicação' : OFF_TRAFEGO}</option>
                 {origens.filter((o) => o.ativo).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
               </select>
             </label>
@@ -152,7 +152,7 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
             <p className="cx-aviso crm-duplicado">
               Já existe um contato com esse telefone ou e-mail: <b>{duplicado.nome}</b>
               {duplicado.crianca_nome ? ` (${duplicado.crianca_nome})` : ''}.{' '}
-              <button type="button" className="crm-link" onClick={() => nav(`/crm/contatos/${duplicado.id}`)}>Abrir</button>
+              <button type="button" className="crm-link" onClick={() => { abrirFicha(duplicado.id); aoFechar(); }}>Abrir</button>
             </p>
           )}
         </fieldset>

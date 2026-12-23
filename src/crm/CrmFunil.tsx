@@ -4,7 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa, CrmCabecalho, CrmNovoContato } from './CrmUi';
 import { useAbrirFicha, useContatoMudou } from './fichaLink';
-import {
+import { origemDe,
   carregarConfig, carregarContatos, carregarPessoas, crm, diasDesde, dinheiro, idadeTexto, linkWhatsApp, posicaoEntre,
   telefoneBonito, type CrmContato, type CrmEtapa, type CrmFunil as Funil, type CrmOrigem, type CrmPessoa,
 } from './crmClient';
@@ -52,7 +52,6 @@ const CrmFunil = () => {
   }), [funilId]));
 
   const colunas = useMemo(() => etapas.filter((e) => e.funil_id === funilId).sort((a, b) => a.ordem - b.ordem), [etapas, funilId]);
-  const origemNome = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
   const pessoaNome = useMemo(() => Object.fromEntries(pessoas.map((p) => [p.user_id, p.nome])), [pessoas]);
 
   const visiveis = useMemo(() => {
@@ -211,7 +210,7 @@ const CrmFunil = () => {
                           {c.crianca_nome && <p className="crm-card-crianca">{c.crianca_nome}{c.crianca_nascimento ? ` · ${idadeTexto(c.crianca_nascimento)}` : ''}</p>}
                           {c.queixa && <p className="crm-card-queixa">{c.queixa}</p>}
                           <div className="crm-card-pe">
-                            {c.origem_id && <span className="crm-chip">{origemNome[c.origem_id]}</span>}
+                            <span className="crm-chip">{origemDe(c, origens).nome}</span>
                             {c.paciente_id && <span className="crm-chip paciente">Paciente</span>}
                             {c.valor_previsto ? <span className="crm-chip">{dinheiro(c.valor_previsto)}</span> : null}
                             <span className={`crm-dias ${parado ? 'parado' : ''}`} title="Dias nesta etapa">{dias === 0 ? 'hoje' : `${dias}d`}</span>
