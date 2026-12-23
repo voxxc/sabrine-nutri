@@ -1,7 +1,9 @@
 // CRM · Meta Ads › Criativos: ranking dos anúncios (nota 0–100 relativa à conta, veredito, cansaço,
 // retenção do vídeo), prévia oficial da Meta e o que os leads de cada anúncio viraram no funil do CRM.
 import { useCallback, useMemo, useState } from 'react';
-import { LinkFicha } from './fichaLink';
+import { LinkFicha, useAbrirFicha } from './fichaLink';
+import { useLocation } from 'react-router-dom';
+import { JanelaLarga, LeadsFunil, TrocaVisao, type ColunaLeads, type VisaoLeads } from './CrmLeadsFunil';
 import { CalendarCheck, Image as ImagemIco, Loader2, Play, RefreshCw, Users2 } from 'lucide-react';
 import { CorEtapa, CrmJanela } from './CrmUi';
 import { telefoneBonito } from './crmClient';
@@ -46,16 +48,29 @@ const Previa = ({ ad, aoFechar }: { ad: Anuncio; aoFechar: () => void }) => {
   );
 };
 
-const LeadsDoAnuncio = ({ ad, aoFechar }: { ad: Anuncio; aoFechar: () => void }) => {
+const LeadsDoAnuncio = ({ ad, etapas, aoFechar }: { ad: Anuncio; etapas: Etapa[]; aoFechar: () => void }) => {
   const { params } = useFiltros();
   const l = useMeta<{ leads: LeadAnuncio[] }>('leads_anuncio', params ? { ...params, ad_id: ad.ad_id } : null);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [visao, setVisao] = useState<VisaoLeads>('funil');
+  const abrir = useAbrirFicha();
+  const ficha = new URLSearchParams(useLocation().search).get('ficha');
+  const colunas = useMemo(() => {
+    const m = new Map<string, ColunaLeads>();
+    (l.dado?.leads ?? []).forEach((x) => {
+      if (!m.has(x.etapa)) m.set(x.etapa, { id: x.etapa, nome: x.etapa, cor: x.etapa_cor, ordem: etapas.find((e) => e.nome === x.etapa)?.posicao ?? 999, itens: [] });
+      m.get(x.etapa)!.itens.push({ key: x.id, contatoId: x.contato_id, nome: x.nome, data: x.em, extra: x.consulta ? <em> · consulta</em> : null, linha: x.crianca ?? undefined });
+    });
+    return [...m.values()].sort((a, b) => a.ordem - b.ordem);
+  }, [l.dado, etapas]);
+  const titulo = `Leads de "${ad.nome ?? 'anúncio'}"`;
   return (
-    <CrmJanela titulo={`Leads de "${ad.nome ?? 'anúncio'}"`} aoFechar={aoFechar} classe="ma-janela-leads">
+    <JanelaLarga titulo={titulo} larga={visao === 'funil' && colunas.length > 2} aoFechar={aoFechar}
+      cabecalho={<><h2>{titulo}<span>{l.dado?.leads.length ?? ''}</span></h2><TrocaVisao valor={visao} onChange={setVisao} /></>}>
       {l.carregando ? <Carregando texto="Carregando os leads…" /> : l.erro && !l.dado ? <Erro texto={l.erro} /> : !(l.dado?.leads.length) ? (
         <p className="ma-sem">Nenhum lead deste anúncio entrou no CRM no período.</p>
-      ) : (
-        <ul className="ma-leads">
+      ) : visao === 'funil' ? <LeadsFunil colunas={colunas} onAbrir={abrir} selecionado={ficha} /> : (
+        <ul className="ma-leads lj-lista">
           {l.dado.leads.map((x) => (
             <li key={x.id}>
               <button type="button" className="ma-lead" aria-expanded={aberto === x.id} onClick={() => setAberto(aberto === x.id ? null : x.id)}>
@@ -67,14 +82,14 @@ const LeadsDoAnuncio = ({ ad, aoFechar }: { ad: Anuncio; aoFechar: () => void })
                   {x.telefone && <p>Telefone: {telefoneBonito(x.telefone)}</p>}
                   {x.cidade && <p>Cidade: {x.cidade}</p>}
                   {x.respostas.map((r, i) => <p key={i}><span className="ma-sutil">{r.campo}:</span> {r.valor}</p>)}
-                  {x.contato_id && <LinkFicha className="cx-btn" id={x.contato_id} onClick={aoFechar}>Abrir ficha</LinkFicha>}
+                  {x.contato_id && <LinkFicha className="cx-btn" id={x.contato_id}>Abrir ficha</LinkFicha>}
                 </div>
               )}
             </li>
           ))}
         </ul>
       )}
-    </CrmJanela>
+    </JanelaLarga>
   );
 };
 
@@ -185,7 +200,7 @@ export const MetaCriativos = () => {
         </div>
       )}
       {previa && <Previa ad={previa} aoFechar={fecharPrevia} />}
-      {leads && <LeadsDoAnuncio ad={leads} aoFechar={fecharLeads} />}
+      {leads && <LeadsDoAnuncio ad={leads} etapas={r.dado?.etapas ?? []} aoFechar={fecharLeads} />}
     </div>
   );
 };

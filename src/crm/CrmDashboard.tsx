@@ -3,15 +3,16 @@
 //    custo por lead/consulta/contrato, receita, ticket, em proposta, ROI e gráfico de leads; abas por origem.
 //  • Consultas por profissional (direita, no lugar de "Reuniões por SDR"): a consulta é com a Sabrine
 //    (ou outra nutricionista da equipe); realizadas, futuras, sem status, faltou, canceladas, fechados e valor.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LinkFicha, useAbrirFicha } from './fichaLink';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAbrirFicha, useContatoMudou } from './fichaLink';
+import { JanelaLarga, JanelaLeads, type LeadDaJanela } from './CrmLeadsFunil';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, ChevronDown, Eye, EyeOff, Handshake, Info, RefreshCw } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmJanela, CrmPopover, Dica } from './CrmUi';
 import {
   carregarConfig, carregarPessoas, chamarFuncao, crm, origemDe, origemPaga, STATUS_CONSULTA,
-  type CrmConsulta, type CrmContato, type CrmCusto, type CrmEtapa, type CrmOrigem, type CrmPessoa, type MetaConexao,
+  type CrmConsulta, type CrmContato, type CrmCusto, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa, type MetaConexao,
 } from './crmClient';
 
 // ------------------------------------------------------------------ período (Diário / Semana / Mês / Personalizado)
@@ -69,7 +70,10 @@ const SeletorPeriodo = ({ valor, onChange }: { valor: Faixa; onChange: (f: Faixa
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 });
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
-type Lista = { titulo: string; linhas: { id: string; contatoId: string; nome: string; extra: string }[] } | null;
+// janelas abertas ao clicar num número: guardam só o recorte, para acompanhar o que mudar na ficha
+type Recorte = 'leads' | 'agendadas' | 'realizadas' | 'fechados' | 'receita' | 'proposta' | 'trafego' | 'fechados_consulta';
+type JanelaAberta = { recorte: Recorte; titulo: string; de?: number; ate?: number } | null;
+type Lista = { titulo: string; ids: string[] } | null;
 
 const CrmDashboard = () => {
   const { user, ehAdmin } = useNpAuth();
@@ -78,6 +82,7 @@ const CrmDashboard = () => {
   const [carregando, setCarregando] = useState(true);
   const [contatos, setContatos] = useState<CrmContato[]>([]);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
+  const [funis, setFunis] = useState<CrmFunil[]>([]);
   const [origens, setOrigens] = useState<CrmOrigem[]>([]);
   const [pessoas, setPessoas] = useState<CrmPessoa[]>([]);
   const [consultas, setConsultas] = useState<CrmConsulta[]>([]);
@@ -89,6 +94,7 @@ const CrmDashboard = () => {
   const [faixaCons, setFaixaCons] = useState<Faixa>({ tipo: 'mes', mes: ym(hoje), de: '', ate: '' });
   const [aba, setAba] = useState<string>('tudo');
   const [lista, setLista] = useState<Lista>(null);
+  const [janela, setJanela] = useState<JanelaAberta>(null);
   const [editarCustos, setEditarCustos] = useState(false);
 
   // olhinho: esconde os valores em R$ (salvo por pessoa)
@@ -115,7 +121,7 @@ const CrmDashboard = () => {
       crm.from('crm_custos').select('*'),
       crm.from('meta_conexoes').select('*').not('ad_account_id', 'is', null).limit(1),
     ]);
-    setEtapas(cfg.etapas); setOrigens(cfg.origens); setPessoas(p);
+    setFunis(cfg.funis); setEtapas(cfg.etapas); setOrigens(cfg.origens); setPessoas(p);
     setContatos((c.data ?? []) as CrmContato[]);
     setConsultas((k.data ?? []) as CrmConsulta[]);
     setCustos((cu.data ?? []) as CrmCusto[]);
@@ -124,6 +130,16 @@ const CrmDashboard = () => {
     setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
+  // mexeu na ficha: a etapa e a origem mudam aqui na hora; ao fechar, os números são refeitos (consultas marcadas, valores…)
+  useContatoMudou(useCallback((m) => {
+    setContatos((l) => (m.contato ? (l.some((c) => c.id === m.id) ? l.map((c) => (c.id === m.id ? { ...c, ...m.contato } as CrmContato : c)) : [...l, m.contato]) : l.filter((c) => c.id !== m.id)));
+  }, []));
+  const fichaAberta = new URLSearchParams(useLocation().search).get('ficha');
+  const fichaAntes = useRef(fichaAberta);
+  useEffect(() => {
+    if (fichaAntes.current && !fichaAberta) void carregar();
+    fichaAntes.current = fichaAberta;
+  }, [fichaAberta, carregar]);
 
   // gasto real da Meta no período do funil (só se houver conta de anúncios conectada)
   const lf = limites(faixaFunil);
@@ -216,20 +232,29 @@ const CrmDashboard = () => {
     const total = linha(doPeriodo);
     const pendentes = consultas.filter((k) => situacao(k) === 'sem_status').sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 30);
     const proximas = consultas.filter((k) => situacao(k) === 'futuras').slice(0, 30);
-    return { doPeriodo, linhas, total, pendentes, proximas, situacao };
+    return { doPeriodo, linhas, total, pendentes, proximas, situacao, fechados: fechadoDe(doPeriodo.filter((k) => k.status === 'realizada')).lista };
   }, [consultas, contatos, lc.inicio.getTime(), lc.fim.getTime(), nomePessoa]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const abrirConsultas = (titulo: string, ks: CrmConsulta[]) => setLista({
-    titulo,
-    linhas: ks.map((k) => ({
-      id: k.id, contatoId: k.contato_id, nome: contatoPor[k.contato_id]?.nome ?? 'Contato',
-      extra: `${new Date(k.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${cons.situacao(k) === 'sem_status' ? 'Sem status (já passou)' : STATUS_CONSULTA[k.status]}${k.profissional_id ? ` · ${nomePessoa[k.profissional_id] ?? ''}` : ''}`,
-    })),
-  });
-  const abrirContatos = (titulo: string, cs: CrmContato[], valor = false) => setLista({
-    titulo,
-    linhas: cs.map((c) => ({ id: c.id, contatoId: c.id, nome: c.nome, extra: [c.crianca_nome, origemDe(c, origens).nome, valor ? fmt(Number(c.valor_fechado ?? c.valor_previsto ?? 0)) : ''].filter(Boolean).join(' · ') })),
-  });
+  const abrirConsultas = (titulo: string, ks: CrmConsulta[]) => setLista({ titulo, ids: ks.map((k) => k.id) });
+  const consultasDaLista = lista ? lista.ids.map((id) => consultas.find((k) => k.id === id)).filter((k): k is CrmConsulta => !!k) : [];
+
+  const leadsDaJanela = useMemo((): LeadDaJanela[] => {
+    if (!janela) return [];
+    const valor = (c: CrmContato) => Number(c.valor_fechado ?? c.valor_previsto ?? 0);
+    const ultima = (c: CrmContato, serve: (k: CrmConsulta) => boolean) => consultas.filter((k) => k.contato_id === c.id && serve(k)).map((k) => k.inicio).sort().pop() ?? c.created_at;
+    const fechado = (c: CrmContato) => ({ contato: c, data: c.fechado_em ?? null, valor: ehAdmin ? valor(c) : undefined });
+    switch (janela.recorte) {
+      case 'leads': return funil.coorte
+        .filter((c) => { const t = new Date(c.created_at).getTime(); return (janela.de == null || t >= janela.de) && (janela.ate == null || t <= janela.ate); })
+        .map((c) => ({ contato: c, data: c.created_at }));
+      case 'agendadas': return funil.agendadas.map((c) => ({ contato: c, data: ultima(c, (k) => k.status !== 'cancelada') }));
+      case 'realizadas': return funil.comConsultaRealizada.map((c) => ({ contato: c, data: ultima(c, (k) => k.status === 'realizada' && dentro(k.inicio, lf)) }));
+      case 'fechados': case 'receita': return funil.fechados.map(fechado);
+      case 'trafego': return funil.fechados.filter(ehPago).map(fechado);
+      case 'proposta': return funil.emPropostaLista.map((c) => ({ contato: c, data: c.created_at, valor: Number(c.valor_previsto ?? 0) }));
+      case 'fechados_consulta': return cons.fechados.map(fechado);
+    }
+  }, [janela, funil, cons, consultas, ehAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
   const filtro = (s: string) => cons.doPeriodo.filter((k) => cons.situacao(k) === s);
 
   const maxSerie = Math.max(1, ...funil.serie.map((s) => s.n));
@@ -275,16 +300,16 @@ const CrmDashboard = () => {
           </div>
 
           <div className="cx-kpis quatro">
-            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Leads do período', funil.coorte)}>
+            <button type="button" className="cx-kpi" onClick={() => setJanela({ recorte: 'leads', titulo: 'Todos do período' })}>
               <span className="cx-kpi-rot">Leads</span><b>{funil.coorte.length}</b><small>entraram no período</small>
             </button>
-            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Leads com consulta agendada', funil.agendadas)}>
+            <button type="button" className="cx-kpi" onClick={() => setJanela({ recorte: 'agendadas', titulo: 'Consultas agendadas' })}>
               <span className="cx-kpi-rot">Agendadas</span><b>{funil.agendadas.length}</b><small>{pct(funil.agendadas.length, funil.coorte.length)}% dos leads</small>
             </button>
-            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Consultas realizadas no período', funil.comConsultaRealizada)}>
+            <button type="button" className="cx-kpi" onClick={() => setJanela({ recorte: 'realizadas', titulo: 'Consultas realizadas' })}>
               <span className="cx-kpi-rot">Consultas</span><b>{funil.comConsultaRealizada.length}</b><small>realizadas · {pct(funil.comConsultaRealizada.length, funil.coorte.length)}% dos leads</small>
             </button>
-            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Fechados no período', funil.fechados, true)}>
+            <button type="button" className="cx-kpi" onClick={() => setJanela({ recorte: 'fechados', titulo: 'Fechados' })}>
               <span className="cx-kpi-rot">Fechados</span><b className="cx-verde">{funil.fechados.length}</b>
               <span className="cx-kpi-duo"><span>TRÁFEGO<b>{funil.pagosFech}</b></span><span>OFF-TRÁFEGO<b>{funil.fechados.length - funil.pagosFech}</b></span></span>
             </button>
@@ -315,12 +340,12 @@ const CrmDashboard = () => {
                 ))}
               </div>
               <div className="cx-kpis tres">
-                <button type="button" className="cx-kpi" disabled={!funil.fechados.length} onClick={() => abrirContatos('Receita fechada', funil.fechados, true)}>
+                <button type="button" className="cx-kpi" disabled={!funil.fechados.length} onClick={() => setJanela({ recorte: 'receita', titulo: 'Receita fechada' })}>
                   <span className="cx-kpi-rot">Receita fechada</span><b className="cx-kpi-medio cx-verde">{funil.receita ? fmt(funil.receita) : '—'}</b>
                   {funil.fechados.length > 0 && <small>{funil.fechados.length} contrato(s) · ver lista</small>}
                 </button>
                 <div className="cx-kpi"><span className="cx-kpi-rot">Ticket médio</span><b className="cx-kpi-medio">{funil.ticket ? fmt(funil.ticket) : '—'}</b></div>
-                <button type="button" className="cx-kpi" disabled={!funil.emPropostaLista.length} onClick={() => abrirContatos('Em proposta', funil.emPropostaLista, true)}>
+                <button type="button" className="cx-kpi" disabled={!funil.emPropostaLista.length} onClick={() => setJanela({ recorte: 'proposta', titulo: 'Em proposta' })}>
                   <span className="cx-kpi-rot">Em proposta</span><b className="cx-kpi-medio">{funil.emProposta ? fmt(funil.emProposta) : '—'}</b>
                   {funil.emPropostaLista.length > 0 && <small>{funil.emPropostaLista.length} lead(s) · ver lista</small>}
                 </button>
@@ -333,13 +358,13 @@ const CrmDashboard = () => {
               <div className="cx-grafico-barras">
                 {funil.serie.map((s) => (
                   <button key={s.de} type="button" className="cx-barra" title={`${s.rotulo}: ${s.n} lead(s)`} disabled={!s.n}
-                    onClick={() => abrirContatos(`Leads de ${s.rotulo}`, funil.coorte.filter((c) => { const t = new Date(c.created_at).getTime(); return t >= s.de && t <= s.ate; }))}>
+                    onClick={() => setJanela({ recorte: 'leads', titulo: `Entraram em ${s.rotulo}`, de: s.de, ate: s.ate })}>
                     <i style={{ height: `${(s.n / maxSerie) * 100}%` }} />
                   </button>
                 ))}
               </div>
               <div className="cx-grafico-eixo">
-                {funil.serie.map((s, i) => <span key={s.de}>{i % Math.max(1, Math.ceil(funil.serie.length / 16)) === 0 ? s.rotulo : ''}</span>)}
+                {funil.serie.map((s, i) => <span key={s.de}>{i % Math.max(1, Math.ceil(funil.serie.length / 8)) === 0 ? s.rotulo : ''}</span>)}
               </div>
             </div>
             {ehAdmin && (
@@ -348,7 +373,7 @@ const CrmDashboard = () => {
                 <b className={`cx-kpi-grande ${funil.roi == null ? '' : funil.roi >= 0 ? 'cx-verde' : 'cx-vermelho'}`}>{funil.roi != null ? `${funil.roi > 0 ? '+' : ''}${Math.round(funil.roi * 100)}%` : '—'}</b>
                 <small>{funil.roas != null ? <>Cada R$ 1 investido voltou <b>{fmt(funil.roas)}</b></> : 'sem investimento rastreado'}</small>
                 <div className="cx-roi-pe">
-                  <p><span>Receita de tráfego</span><b>{fmt(funil.receitaTrafego)}</b></p>
+                  <p><button type="button" className="cx-roi-link" disabled={!funil.pagosFech} title={funil.pagosFech ? 'Ver de quem veio' : undefined} onClick={() => setJanela({ recorte: 'trafego', titulo: 'Receita de tráfego (ROI)' })}>Receita de tráfego</button><b>{fmt(funil.receitaTrafego)}</b></p>
                   <p><span>Investido</span><b>{funil.invest != null ? fmt(funil.invest) : '—'}</b></p>
                 </div>
               </div>
@@ -380,7 +405,7 @@ const CrmDashboard = () => {
                 <button type="button" onClick={() => abrirConsultas('Consultas realizadas', filtro('realizada'))}><b className="cx-verde">{cons.total.realizada}</b><small>realizadas</small></button>
               </span>
             </div>
-            <button type="button" className="cx-kpi" onClick={() => abrirContatos('Fecharam acompanhamento', [...new Set(filtro('realizada').map((k) => k.contato_id))].map((id) => contatoPor[id]).filter((c) => c && tipoEtapa[c.etapa_id] === 'ganho') as CrmContato[], true)}>
+            <button type="button" className="cx-kpi" onClick={() => setJanela({ recorte: 'fechados_consulta', titulo: 'Fecharam acompanhamento' })}>
               <span className="cx-kpi-rot">Fechados <Dica titulo="Fechados" texto="Famílias com consulta realizada no período que fecharam o acompanhamento." /></span>
               <b className="cx-verde">{cons.total.fech}</b><small>acompanhamentos fechados</small>
             </button>
@@ -436,16 +461,34 @@ const CrmDashboard = () => {
         </section>
       </div>
 
+      {janela && (
+        <JanelaLeads titulo={janela.titulo} leads={leadsDaJanela} etapas={etapas} funis={funis} origens={origens} fmt={fmt}
+          comTotal={ehAdmin && ['receita', 'proposta', 'trafego'].includes(janela.recorte)} aoFechar={() => setJanela(null)} />
+      )}
       {lista && (
-        <CrmJanela titulo={lista.titulo} aoFechar={() => setLista(null)}>
-          {lista.linhas.length === 0 ? <p className="cx-vazio">Nada aqui.</p> : (
-            <ul className="cx-lista-det">
-              {lista.linhas.map((l) => (
-                <li key={l.id}><LinkFicha id={l.contatoId} onClick={() => setLista(null)}><b>{l.nome}</b><small>{l.extra}</small></LinkFicha></li>
-              ))}
+        <JanelaLarga titulo={lista.titulo} aoFechar={() => setLista(null)} cabecalho={<h2>{lista.titulo}<span>{consultasDaLista.length} {consultasDaLista.length === 1 ? 'consulta' : 'consultas'}</span></h2>}>
+          {consultasDaLista.length === 0 ? <p className="lj-vazio">Nenhuma consulta neste recorte.</p> : (
+            <ul className="lj-lista">
+              {consultasDaLista.map((k) => {
+                const sem = cons.situacao(k) === 'sem_status';
+                const c = contatoPor[k.contato_id];
+                return (
+                  <li key={k.id} className={fichaAberta === k.contato_id ? 'sel' : ''}>
+                    <div>
+                      <b>{c?.nome ?? 'Contato'}</b>
+                      <small>{[new Date(k.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }), c?.crianca_nome, k.profissional_id ? nomePessoa[k.profissional_id] : ''].filter(Boolean).join(' · ')}</small>
+                      <span className="lj-selos">
+                        <span className={`cx-tag ${sem || k.status === 'faltou' || k.status === 'cancelada' ? 'atencao' : k.status === 'realizada' ? 'boa' : 'info'}`}>{sem ? 'Sem status (já passou)' : STATUS_CONSULTA[k.status]}</span>
+                        {ehAdmin && Number(k.valor ?? 0) > 0 && <em>{fmt(Number(k.valor))}</em>}
+                      </span>
+                    </div>
+                    <button type="button" className="cx-btn" onClick={() => abrirFicha(k.contato_id)}>Ver ficha</button>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </CrmJanela>
+        </JanelaLarga>
       )}
       {editarCustos && <CustosFixos custos={custos} aoFechar={() => { setEditarCustos(false); void carregar(); }} />}
     </div>
