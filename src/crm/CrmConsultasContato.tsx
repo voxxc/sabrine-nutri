@@ -4,8 +4,8 @@ import { CalendarPlus } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarTiposConsulta, crm, dinheiro, STATUS_CONSULTA, TIPO_CONSULTA, type CrmConsulta, type CrmEtapa, type CrmPessoa, type ConsultaStatus, type GesTipoConsulta } from './crmClient';
 
-export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa, iniciarAgendando = false }: {
-  contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean;
+export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa, iniciarAgendando = false, jaPaciente = false }: {
+  contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean; jaPaciente?: boolean;
 }) => {
   const { user } = useNpAuth();
   const [lista, setLista] = useState<CrmConsulta[]>([]);
@@ -34,7 +34,8 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
   // atalho "Consulta" da ficha lateral: já abre o formulário (depois de saber os tipos e se há consulta anterior)
   useEffect(() => {
     if (!iniciarAgendando) return;
-    void Promise.all([carregarTiposConsulta(), carregar()]).then(([t, tem]) => {
+    void Promise.all([carregarTiposConsulta(), carregar()]).then(([t, temConsulta]) => {
+      const tem = temConsulta || jaPaciente; // já é da clínica: retorno, mesmo sem consulta nesta agenda
       setTipos(t);
       const tipo = tem ? 'retorno' : 'primeira';
       abrirForm(tem);
@@ -89,7 +90,7 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
     <section className="cx-bloco">
       <div className="cx-bloco-cab">
         <h2>Consultas</h2>
-        {!form && <button type="button" className="cx-btn" onClick={() => abrirForm(lista.length > 0)}><CalendarPlus className="cx-ico" /> Agendar consulta</button>}
+        {!form && <button type="button" className="cx-btn" onClick={() => abrirForm(lista.length > 0 || jaPaciente)}><CalendarPlus className="cx-ico" /> Agendar consulta</button>}
       </div>
       {form && (
         <form className="cx-form" onSubmit={agendar}>
