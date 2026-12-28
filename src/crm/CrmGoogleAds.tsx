@@ -9,6 +9,7 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm } from './crmClient';
 import { Carregando, Grafico } from './CrmMetaAds';
+import { trocarDemo } from './demo/estado';
 import './meta-ads.css';
 import './google-ads.css';
 
@@ -640,6 +641,7 @@ const CrmGoogleAds = () => {
           <h3>O Google Ads ainda não está conectado ao CRM</h3>
           <p>A conexão é feita com a conta do Google que administra os anúncios da Sabrine. Depois de conectar, o CRM traz os últimos 90 dias e atualiza sozinho de hora em hora.</p>
           {ehAdmin ? <Link className="cx-btn cheio" to="/crm/config/integracoes?aba=google">Conectar em Integrações</Link> : <p>Peça à administração para conectar.</p>}
+          {ehAdmin && <button type="button" className="cx-btn vazado" onClick={() => trocarDemo(true)}>Ver com dados de exemplo</button>}
         </article>
       ) : (
         <>

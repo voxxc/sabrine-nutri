@@ -1,8 +1,10 @@
 // CRM da Sabrine Nutri · acesso a dados e utilidades.
 // Tabelas crm_* (supabase/migrations/20261214120000_crm_nucleo.sql). Sem tipos gerados: cliente sem tipagem.
 import { np } from '@/terapia/npClient';
+import { clienteComDemo, demoLigado, funcaoDemo } from './demo/estado';
 
-export const crm = np;
+// com os "dados de exemplo" ligados, as telas de anúncio e o Dashboard leem campanhas e leads inventados (./demo)
+export const crm = demoLigado ? clienteComDemo() : np;
 
 export type CrmTipoEtapa = 'aberta' | 'ganho' | 'perdido';
 export type CrmFunil = { id: string; nome: string; ordem: number; padrao: boolean; arquivado: boolean };
@@ -278,6 +280,8 @@ export const STATUS_CANAL: Record<WaCanal['status'], string> = {
 
 /** Chama uma função do servidor e devolve { data } ou { error } já com a mensagem legível. */
 export const chamarFuncao = async <T = any>(nome: string, body: Record<string, unknown>): Promise<{ data?: T; error?: string }> => {
+  const demo = demoLigado ? await funcaoDemo(nome, body) : null;
+  if (demo) return demo as { data?: T; error?: string };
   const { data, error } = await crm.functions.invoke(nome, { body });
   if (error) {
     let msg = 'Não foi possível completar. Tente de novo.';

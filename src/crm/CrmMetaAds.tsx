@@ -10,6 +10,7 @@ import {
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm } from './crmClient';
+import { trocarDemo } from './demo/estado';
 import './meta-ads.css';
 
 // ------------------------------------------------------------------ formatos
@@ -197,6 +198,7 @@ export const CrmMetaAdsLayout = () => (
 /** Estado comum: sem conta conectada / carregando / erro. Devolve null quando dá para mostrar a aba. */
 export const useSemConta = () => {
   const { conexoes, usaveis } = useFiltros();
+  const { ehAdmin } = useNpAuth();
   if (conexoes === null) return <Carregando texto="Carregando…" />;
   if (!usaveis.length) {
     return (
@@ -204,6 +206,7 @@ export const useSemConta = () => {
         <Megaphone aria-hidden="true" />
         <h3>Nenhuma conta de anúncios conectada</h3>
         <p>A administração conecta em <Link to="/crm/config/integracoes">Configurações › Integrações</Link> › Conexões Meta, informando a conta de anúncios (act_…) e um token com a permissão <code>ads_read</code>.</p>
+        {ehAdmin && <button type="button" className="cx-btn vazado" onClick={() => trocarDemo(true)}>Ver com dados de exemplo</button>}
       </article>
     );
   }

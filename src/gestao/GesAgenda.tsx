@@ -19,6 +19,9 @@ type ContatoMini = Pick<CrmContato, 'id' | 'nome' | 'crianca_nome' | 'crianca_na
 type Consulta = CrmConsulta & { criado_por?: string | null; crm_contatos: ContatoMini | null };
 const CONTATO = 'id, nome, crianca_nome, crianca_nascimento, telefone, objetivo, parentesco, cidade, modalidade, encaminhado_por, triagem_resumo';
 
+/** Consulta que a IA marcou no Simulador: aparece por cima da agenda, com a etiqueta "Teste", e não conta em nada. */
+type ConsultaTeste = { id: string; crianca_nome: string | null; inicio: string; duracao_min: number; tipo: CrmConsulta['tipo']; confirmada_em: string | null; created_at: string };
+
 const PX_HORA = 56;
 const dia0 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const somaDias = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -42,6 +45,8 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
   const [modo, setModo] = useState<'semana' | 'dia'>(() => (window.innerWidth < 760 ? 'dia' : 'semana'));
   const [ref, setRef] = useState(() => diaDoLink(params.get('dia')) ?? dia0(new Date()));
   const [consultas, setConsultas] = useState<Consulta[] | null>(null);
+  const [testes, setTestes] = useState<ConsultaTeste[]>([]);
+  const [testeAberto, setTesteAberto] = useState<ConsultaTeste | null>(null);
   const [horarios, setHorarios] = useState<GesHorario[]>([]);
   const [bloqueios, setBloqueios] = useState<GesBloqueio[]>([]);
   const [tipos, setTipos] = useState<GesTipoConsulta[]>([]);
@@ -56,11 +61,13 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
   const fim = somaDias(dias[dias.length - 1], 1);
 
   const carregar = useCallback(async () => {
-    const [c, b] = await Promise.all([
+    const [c, b, t] = await Promise.all([
       crm.from('crm_consultas').select(`*, crm_contatos(${CONTATO})`)
         .gte('inicio', ini.toISOString()).lt('inicio', fim.toISOString()).order('inicio'),
       crm.from('ges_bloqueios').select('*').lt('inicio', fim.toISOString()).gt('fim', ini.toISOString()),
+      crm.from('ia_treino_consultas').select('*').eq('status', 'agendada').gte('inicio', ini.toISOString()).lt('inicio', fim.toISOString()).order('inicio'),
     ]);
+    setTestes((t.data ?? []) as ConsultaTeste[]);
     setConsultas((c.data ?? []) as Consulta[]);
     setBloqueios((b.data ?? []) as GesBloqueio[]);
   }, [ini.getTime(), fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,12 +89,12 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
   const [hIni, hFim] = useMemo(() => {
     let a = 8 * 60, z = 19 * 60;
     for (const h of horarios) { a = Math.min(a, minutosDe(h.inicio)); z = Math.max(z, minutosDe(h.fim)); }
-    for (const k of consultas ?? []) {
+    for (const k of [...(consultas ?? []), ...testes]) {
       const d = new Date(k.inicio); const m = d.getHours() * 60 + d.getMinutes();
       a = Math.min(a, m); z = Math.max(z, m + k.duracao_min);
     }
     return [Math.floor(a / 60), Math.min(24, Math.ceil(z / 60))];
-  }, [horarios, consultas]);
+  }, [horarios, consultas, testes]);
   const horas = Array.from({ length: hFim - hIni }, (_, i) => hIni + i);
   const topo = (min: number) => ((min - hIni * 60) / 60) * PX_HORA;
 
@@ -104,6 +111,14 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
     const min = Math.max(0, Math.round(((y / PX_HORA) * 60) / 30) * 30) + hIni * 60;
     const d = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), Math.floor(min / 60), min % 60);
     setNova({ data: paraData(d), hora: paraHora(d) });
+  };
+
+  const apagarTestes = async (id?: string) => {
+    if (!id && !window.confirm('Apagar todas as consultas de teste da IA (de todos os dias)? As consultas de verdade não mudam.')) return;
+    const q = crm.from('ia_treino_consultas').delete();
+    setTestes((l) => (id ? l.filter((x) => x.id !== id) : [])); setTesteAberto(null); // na hora
+    const { error } = await (id ? q.eq('id', id) : q.not('id', 'is', null));
+    if (error) { window.alert('Não foi possível apagar.'); void carregar(); }
   };
 
   const hoje = new Date();
@@ -140,6 +155,13 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
 
       {horarios.length === 0 && (
         <p className="cx-aviso">Os horários de atendimento ainda não foram cadastrados. {ehAdmin && <Link to="/gestao/config">{sistema === 'crm' ? 'Cadastrar na Gestão' : 'Cadastrar em Configurações'}</Link>} (a IA só oferece horários dentro deles).</p>
+      )}
+
+      {testes.length > 0 && (
+        <p className="cx-aviso ges-aviso-teste">
+          <span><b>{testes.length} {testes.length === 1 ? 'consulta de teste' : 'consultas de teste'}</b> do Simulador da IA {modo === 'dia' ? 'neste dia' : 'nesta semana'}. Não {testes.length === 1 ? 'é de verdade e não conta' : 'são de verdade e não contam'} nos números.</span>
+          <button type="button" className="cx-btn vazado" onClick={() => void apagarTestes()}>Apagar testes</button>
+        </p>
       )}
 
       <div className="cx-card ges-agenda" style={{ '--ges-dias': dias.length } as React.CSSProperties}>
@@ -191,6 +213,18 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
                     </button>
                   );
                 })}
+                {testes.filter((k) => mesmoDia(new Date(k.inicio), d)).map((k) => {
+                  const q = new Date(k.inicio);
+                  return (
+                    <button key={k.id} type="button" className={`ges-evento ges-teste ${k.duracao_min <= 60 ? 'curta' : ''}`}
+                      style={{ top: topo(q.getHours() * 60 + q.getMinutes()), height: Math.max(26, (k.duracao_min / 60) * PX_HORA - 2) }}
+                      onClick={() => setTesteAberto(k)} title={`${horaTxt(k.inicio)} · consulta de teste`}>
+                      <b>{horaTxt(k.inicio)} <i>Teste</i></b>
+                      <b className="ges-quem">{k.crianca_nome || 'Cliente de teste'}</b>
+                      <small>{nomeTipo(k.tipo)}{k.confirmada_em ? ' · Confirmada' : ''}</small>
+                    </button>
+                  );
+                })}
                 {mesmoDia(d, hoje) && hoje.getHours() >= hIni && hoje.getHours() < hFim && (
                   <i className="ges-agora" style={{ top: topo(hoje.getHours() * 60 + hoje.getMinutes()) }} />
                 )}
@@ -210,6 +244,21 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
           aoApagar={(id) => { setConsultas((l) => (l ?? []).filter((x) => x.id !== id)); setAberta(null); }} />
       )}
       {bloquear && <NovoBloqueio data={paraData(ref)} aoFechar={() => setBloquear(false)} aoCriar={(b) => { setBloquear(false); setBloqueios((l) => [...l, b]); }} />}
+      {testeAberto && (
+        <CrmJanela titulo={`${testeAberto.crianca_nome || 'Cliente de teste'} (teste)`} aoFechar={() => setTesteAberto(null)}>
+          <dl className="ges-detalhe">
+            <div><dt>Quando</dt><dd>{new Date(testeAberto.inicio).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} às {horaTxt(testeAberto.inicio)} ({testeAberto.duracao_min} min)</dd></div>
+            <div><dt>Tipo</dt><dd>{nomeTipo(testeAberto.tipo)}</dd></div>
+            <div><dt>Marcada</dt><dd>Em {new Date(testeAberto.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, pela IA no Simulador</dd></div>
+            <div><dt>Confirmação</dt><dd>{testeAberto.confirmada_em ? 'Confirmada na conversa' : 'Ainda não confirmada'}</dd></div>
+          </dl>
+          <p className="cx-dica-esq">É um treino: não cria paciente, não entra no Dashboard e não ocupa horário para as famílias de verdade.</p>
+          <div className="crm-form-acoes">
+            <button type="button" className="cx-btn vazado crm-apagar" onClick={() => void apagarTestes(testeAberto.id)}>Apagar teste</button>
+            {sistema === 'crm' && <Link className="cx-btn cheio" to="/crm/simulador-ia">Abrir o Simulador</Link>}
+          </div>
+        </CrmJanela>
+      )}
       {bloqueioAberto && (
         <CrmJanela titulo="Horário bloqueado" aoFechar={() => setBloqueioAberto(null)}>
           <p>{new Date(bloqueioAberto.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} até {new Date(bloqueioAberto.fim).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>

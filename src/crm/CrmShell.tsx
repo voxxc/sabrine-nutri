@@ -12,6 +12,8 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { PAPEL_ROTULO } from '@/terapia/npClient';
 import { carregarMinhasCaixas, naoLidasPorCanal, type Caixa } from './waPessoa';
 import { contarNaoLidas } from './crmClient';
+import { ChaveDemo, FaixaDemo } from './demo/BarraDemo';
+import { demoLigado, telaDeAnuncio } from './demo/estado';
 import { AparenciaProvider, useAparencia } from './tema/aparencia';
 import './crm-temas.css';
 import './crm-tema.css';
@@ -259,8 +261,10 @@ const CrmShell = () => {
           <nav className="cx-caminho" aria-label="Você está em">
             <Link to="/crm">CRM</Link>{rotulo && <><span aria-hidden="true">/</span><b>{rotulo}</b></>}
           </nav>
+          {ehAdmin && telaDeAnuncio(loc.pathname) && <ChaveDemo />}
         </header>
         <main className="cx-conteudo">
+          {demoLigado && (telaDeAnuncio(loc.pathname) || !!fichaId?.startsWith('demo-') || loc.pathname.includes('/demo-')) && <FaixaDemo />}
           <Outlet />
         </main>
       </div>

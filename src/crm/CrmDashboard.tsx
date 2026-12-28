@@ -150,6 +150,26 @@ const CrmDashboard = () => {
       .then((r) => setMetaGasto(r.error ? null : (r.data?.campanhas ?? []).reduce((s, x) => s + x.gasto, 0)));
   }, [conexao, lf.inicio.getTime(), lf.fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // gasto do Google Ads no mesmo período (sem as campanhas ocultas, como na tela Google Ads); sem dados, fica fora da conta
+  const [googleGasto, setGoogleGasto] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setGoogleGasto(null);
+    void (async () => {
+      const { data: ocultas } = await crm.from('gads_campanhas').select('campaign_id').eq('hidden', true);
+      const fora = new Set(((ocultas ?? []) as { campaign_id: string }[]).map((c) => c.campaign_id));
+      const linhas: { campaign_id: string; cost: number }[] = [];
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await crm.from('gads_diario').select('campaign_id, cost').gte('date', iso(lf.inicio)).lte('date', iso(lf.fim)).order('date').order('campaign_id').range(i, i + 999);
+        if (error) return;
+        linhas.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      if (vivo) setGoogleGasto(linhas.length ? linhas.reduce((s, x) => s + (fora.has(x.campaign_id) ? 0 : Number(x.cost)), 0) : null);
+    })();
+    return () => { vivo = false; };
+  }, [lf.inicio.getTime(), lf.fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const tipoEtapa = useMemo(() => Object.fromEntries(etapas.map((e) => [e.id, e.tipo])), [etapas]);
   const nomeOrigem = useMemo(() => Object.fromEntries(origens.map((o) => [o.id, o.nome])), [origens]);
   const contatoPor = useMemo(() => Object.fromEntries(contatos.map((c) => [c.id, c])), [contatos]);
@@ -179,8 +199,9 @@ const CrmDashboard = () => {
     })).filter((x) => x.valor > 0);
     const abaTemMidia = aba === 'tudo' || (aba !== 'off' && origemPaga(nomeOrigem[aba]));
     const meta = abaTemMidia ? metaGasto : null;
-    const invest = (meta ?? 0) + fixos.reduce((s, x) => s + x.valor, 0);
-    const temInvest = meta != null || fixos.length > 0;
+    const google = abaTemMidia ? googleGasto : null;
+    const invest = (meta ?? 0) + (google ?? 0) + fixos.reduce((s, x) => s + x.valor, 0);
+    const temInvest = meta != null || google != null || fixos.length > 0;
     const pLeads = pagos(coorte).length, pCons = pagos(comConsultaRealizada).length, pFech = pagos(fechados).length;
     // gráfico: leads por dia (por mês se o período passar de 62 dias)
     const dias = Math.round((lf.fim.getTime() - lf.inicio.getTime()) / 86_400_000) + 1;
@@ -202,12 +223,12 @@ const CrmDashboard = () => {
       coorte, agendadas, comConsultaRealizada, fechados, receita, receitaTrafego, emPropostaLista,
       emProposta: emPropostaLista.reduce((s, c) => s + Number(c.valor_previsto ?? 0), 0),
       ticket: fechados.length ? receita / fechados.length : null,
-      pagosFech: pFech, fixos, meta, invest: temInvest ? invest : null,
+      pagosFech: pFech, fixos, meta, google, invest: temInvest ? invest : null,
       cpl: temInvest && pLeads ? invest / pLeads : null, cpc: temInvest && pCons ? invest / pCons : null, cpf: temInvest && pFech ? invest / pFech : null,
       roi: temInvest && invest > 0 ? (receitaTrafego - invest) / invest : null, roas: temInvest && invest > 0 ? receitaTrafego / invest : null,
       pLeads, serie,
     };
-  }, [contatos, consultas, custos, etapas, aba, lf.inicio.getTime(), lf.fim.getTime(), metaGasto, nomeOrigem]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [contatos, consultas, custos, etapas, aba, lf.inicio.getTime(), lf.fim.getTime(), metaGasto, googleGasto, nomeOrigem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------- Consultas por profissional
   const lc = limites(faixaCons);
@@ -282,7 +303,7 @@ const CrmDashboard = () => {
                 <b className="cx-pop-titulo">Quanto foi investido e quanto voltou</b>
                 <span className="cx-pop-texto">Resultado no período escolhido. Use as abas para ver cada origem dos contatos.</span>
                 <ul className="cx-pop-lista">
-                  <li><b>Investido</b> = anúncios da Meta (gasto real no período, quando a conta de anúncios está conectada) + custos fixos do mês (gestor de tráfego, social media…).</li>
+                  <li><b>Investido</b> = anúncios da Meta e do Google (gasto real no período, quando a conta está conectada) + custos fixos do mês (gestor de tráfego, social media…).</li>
                   <li><b>Leads</b> = contatos que entraram no período. <b>Agendadas</b> = desses, os que têm consulta marcada. <b>Consultas</b> = contatos com consulta realizada no período (mesmo que tenham entrado antes).</li>
                   <li><b>Fechados</b> e <b>Receita fechada</b> = acompanhamentos fechados no período (pela data do fechamento).</li>
                   <li><b>Custo por lead / consulta / contrato</b> = investido ÷ quantidade. Só contam contatos de anúncio; off-tráfego não tem custo.</li>
@@ -325,9 +346,10 @@ const CrmDashboard = () => {
                     <small>{funil.invest != null ? 'no período' : 'sem mídia rastreada'}</small>
                     <button type="button" className="crm-link cx-mini" onClick={() => setEditarCustos(true)}>custos fixos</button>
                   </div>
-                  {(funil.meta != null || funil.fixos.length > 0) && (
+                  {(funil.meta != null || funil.google != null || funil.fixos.length > 0) && (
                     <div className="cx-investido-itens">
                       {funil.meta != null && <p><span>Meta</span><b>{fmt(funil.meta)}</b></p>}
+                      {funil.google != null && <p><span>Google</span><b>{fmt(funil.google)}</b></p>}
                       {funil.fixos.map((x) => <p key={x.nome}><span>{x.nome}</span><b>{fmt(x.valor)}</b></p>)}
                     </div>
                   )}
@@ -558,7 +580,7 @@ const CustosFixos = ({ custos, aoFechar }: { custos: CrmCusto[]; aoFechar: () =>
   };
   return (
     <CrmJanela titulo="Custos fixos do Investido" aoFechar={aoFechar}>
-      <p className="cx-dica-esq">Entram no Investido com o valor do mês (gestor de tráfego, social media, ferramentas…). Os anúncios da Meta entram sozinhos quando a conta de anúncios está conectada.</p>
+      <p className="cx-dica-esq">Entram no Investido com o valor do mês (gestor de tráfego, social media, ferramentas…). Os anúncios da Meta e do Google entram sozinhos quando a conta está conectada.</p>
       <ul className="cx-lista-det">
         {lista.map((c) => (
           <li key={c.id} className="cx-custo">

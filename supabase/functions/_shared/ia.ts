@@ -4,7 +4,7 @@
 // Usado pelo simulador (ia-atendente) e, quando ligado, pelo atendimento de verdade.
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { evo, gravarMensagem } from './wa.ts'
-import { avancarEtapa, cabe, chaveSlot, horariosLivres, lerSlot, profissionalPadrao, proximaConsulta, sp, textoLongo, textoSlot, tiposAtivos } from './agenda.ts'
+import { avancarEtapa, cabe, chaveSlot, horariosLivres, lerSlot, profissionalPadrao, proximaConsulta, sp, tabelaConsultas, textoLongo, textoSlot, tiposAtivos, type Treino } from './agenda.ts'
 
 export const HANDOFF = '##HUMANO##'
 
@@ -63,7 +63,19 @@ export type Acao =
   | { tipo: 'confirmou' }
   | { tipo: 'cancelar' }
 
-export function instrucoes(p: PerfilIa, contexto = '') {
+export type Licao = { pergunta: string; resposta_ruim: string | null; certo: string }
+/** Correções feitas pela equipe no Simulador ("essa resposta ficou ruim, o certo era assim"). */
+export async function carregarLicoes(db: SupabaseClient): Promise<Licao[]> {
+  const { data } = await db.from('ia_licoes').select('pergunta, resposta_ruim, certo').eq('ativa', true).order('created_at', { ascending: false }).limit(60)
+  return (data ?? []) as Licao[]
+}
+const umaLinha = (t: string, n: number) => t.replace(/##/g, '').replace(/\s+/g, ' ').trim().slice(0, n)
+const textoLicoes = (l: Licao[]) => l.length && [
+  'CORREÇÕES DA EQUIPE. A clínica já corrigiu respostas suas: siga estas orientações sempre que a situação for a mesma ou parecida, adaptando ao que a família disse. Elas valem mais do que a persona e o objetivo; se duas se contradisserem, vale a que vem primeiro (é a mais nova). Só não valem para inventar horário fora da lista de horários livres.',
+  ...l.map((x, i) => `${i + 1}. Quando a família disser algo como: "${umaLinha(x.pergunta, 400)}"${x.resposta_ruim ? `\n   Não responda assim: "${umaLinha(x.resposta_ruim, 400)}"` : ''}\n   O certo é: ${umaLinha(x.certo, 1200)}`),
+].join('\n')
+
+export function instrucoes(p: PerfilIa, contexto = '', licoes: Licao[] = []) {
   return [
     'Você é a atendente virtual no WhatsApp da Sabrine Nutri, clínica de nutrição infantil da nutricionista Sabrine Zambiazi (introdução alimentar, seletividade alimentar, alimentação saudável e casos encaminhados por outros profissionais). Responda em português do Brasil, de forma curta, acolhedora e natural (1 a 4 frases), como se estivesse no WhatsApp. Não invente informações (preços, horários, diagnósticos); se não souber, ofereça encaminhar para a equipe. Nunca dê orientação clínica ou de saúde: acolha e diga que a Sabrine avalia isso na consulta.',
     'Durante a conversa, procure entender (sem parecer um formulário, uma ou duas perguntas por vez): quem está falando (mãe, pai…), o nome e a idade da criança, o objetivo principal (introdução alimentar, seletividade alimentar, alimentação saudável, encaminhamento de outro profissional — e de quem — ou outro motivo, nas palavras da família), a cidade e se prefere presencial ou online.',
@@ -72,18 +84,19 @@ export function instrucoes(p: PerfilIa, contexto = '') {
     p.passar_humano.trim() && `Passe para um humano quando: ${p.passar_humano.trim()}`,
     `Se precisar transferir para uma pessoa da equipe, responda começando com "${HANDOFF}" seguido de uma breve frase de transição.`,
     contexto,
+    textoLicoes(licoes),
   ].filter(Boolean).join('\n\n')
 }
 
 /** O que a IA precisa saber da clínica agora: data, tipos e valores, horários livres e a consulta já marcada. */
-export async function contextoAgenda(db: SupabaseClient, p: PerfilIa, contatoId: string | null) {
+export async function contextoAgenda(db: SupabaseClient, p: PerfilIa, contatoId: string | null, treino?: Treino) {
   const agora = new Date(); const s = sp(agora)
   const linhas: string[] = [`Agora: ${textoLongo(agora).replace(/, às /, ' ')} (${s.ano}), horário de Brasília.`]
   const tipos = await tiposAtivos(db)
   if (tipos.length) linhas.push('Consultas e valores:\n' + tipos.map((t) => `- ${t.nome} (código ${t.codigo}): ${t.duracao_min} minutos${t.valor != null ? `, R$ ${Number(t.valor).toLocaleString('pt-BR')}` : ''}`).join('\n'))
   if (!p.agendar) { linhas.push('Você NÃO marca consultas: quando a família quiser marcar, passe para a equipe.'); return linhas.join('\n\n') }
 
-  const marcada = contatoId ? await proximaConsulta(db, contatoId) : null
+  const marcada = await proximaConsulta(db, contatoId, treino)
   let jaConsultou = false
   if (contatoId) {
     const { count } = await db.from('crm_consultas').select('id', { count: 'exact', head: true }).eq('contato_id', contatoId).eq('status', 'realizada')
@@ -91,7 +104,7 @@ export async function contextoAgenda(db: SupabaseClient, p: PerfilIa, contatoId:
   }
   const paraOferecer = tipos.filter((t) => t.codigo === 'primeira' || (t.codigo === 'retorno' && (jaConsultou || !contatoId)))
   for (const t of paraOferecer) {
-    const livres = await horariosLivres(db, t.duracao_min)
+    const livres = await horariosLivres(db, t.duracao_min, { treino })
     linhas.push(livres.length
       ? `Horários livres para ${t.nome} (ofereça só estes, 2 ou 3 por vez):\n` + livres.map((d) => `- ${textoSlot(d)} [${chaveSlot(d)}]`).join('\n')
       : `Não há horário livre cadastrado para ${t.nome} nos próximos dias: diga que a equipe vai verificar e passe para um humano.`)
@@ -131,30 +144,33 @@ export const descreverAcao = (a: Acao) => {
   return a.tipo === 'confirmou' ? 'marcar a consulta como confirmada pela família' : 'desmarcar a consulta'
 }
 
-/** Executa as ações na agenda. Devolve o que deu errado (para a IA não prometer o que não aconteceu). */
-export async function executarAcoes(db: SupabaseClient, contatoId: string, acoes: Acao[]) {
+export const TEXTO_HORARIO_OCUPADO = 'Puxa, esse horário acabou de ser preenchido. Vou pedir para a equipe confirmar outro horário com você, tudo bem?'
+
+/** Executa as ações na agenda (no treino, na agenda de teste). Devolve o que deu errado (para a IA não prometer o que não aconteceu). */
+export async function executarAcoes(db: SupabaseClient, contatoId: string | null, acoes: Acao[], treino?: Treino) {
   const falhas: string[] = []
+  const tabela = tabelaConsultas(treino)
   for (const a of acoes) {
     if (a.tipo === 'agendar') {
       const quando = lerSlot(a.quando)
       const tipos = await tiposAtivos(db)
       const t = tipos.find((x) => x.codigo === a.consulta) ?? tipos.find((x) => x.codigo === 'primeira') ?? tipos[0]
-      if (!quando || !t || !(await cabe(db, quando, t.duracao_min))) { falhas.push('horario'); continue }
-      const { error } = await db.from('crm_consultas').insert({
-        contato_id: contatoId, profissional_id: await profissionalPadrao(db), inicio: quando.toISOString(),
-        tipo: t.codigo, duracao_min: t.duracao_min, marcada_por: 'ia', criado_por: null,
-      })
-      if (error) { falhas.push('horario'); continue }
-      await avancarEtapa(db, contatoId, /consulta agendada/i)
+      if (!quando || !t || !(await cabe(db, quando, t.duracao_min, undefined, treino))) { falhas.push('horario'); continue }
+      const comum = { inicio: quando.toISOString(), tipo: t.codigo, duracao_min: t.duracao_min }
+      const { error } = await db.from(tabela).insert(treino
+        ? { ...comum, sessao: treino.sessao, criado_por: treino.userId ?? null }
+        : { ...comum, contato_id: contatoId, profissional_id: await profissionalPadrao(db), marcada_por: 'ia', criado_por: null })
+      if (error) { console.error('agendar', error.message); falhas.push('horario'); continue }
+      if (contatoId) await avancarEtapa(db, contatoId, /consulta agendada/i)
     } else {
-      const k = await proximaConsulta(db, contatoId)
+      const k = await proximaConsulta(db, contatoId, treino)
       if (!k) { falhas.push('sem_consulta'); continue }
-      if (a.tipo === 'confirmou') await db.from('crm_consultas').update({ confirmada_em: new Date().toISOString() }).eq('id', k.id)
-      else if (a.tipo === 'cancelar') await db.from('crm_consultas').update({ status: 'cancelada' }).eq('id', k.id)
+      if (a.tipo === 'confirmou') await db.from(tabela).update({ confirmada_em: new Date().toISOString() }).eq('id', k.id)
+      else if (a.tipo === 'cancelar') await db.from(tabela).update({ status: 'cancelada' }).eq('id', k.id)
       else {
         const quando = lerSlot(a.quando)
-        if (!quando || !(await cabe(db, quando, k.duracao_min, k.id))) { falhas.push('horario'); continue }
-        await db.from('crm_consultas').update({ inicio: quando.toISOString(), confirmada_em: null, confirmacao_enviada_em: null }).eq('id', k.id)
+        if (!quando || !(await cabe(db, quando, k.duracao_min, k.id, treino))) { falhas.push('horario'); continue }
+        await db.from(tabela).update({ inicio: quando.toISOString(), confirmada_em: null, confirmacao_enviada_em: null }).eq('id', k.id)
       }
     }
   }
@@ -212,7 +228,7 @@ type Resposta = Chamada & { humano: boolean; acoes: Acao[] }
 
 /** Chama a IA configurada no CRM com o histórico (até 20 falas) e o contexto da agenda. */
 export async function responder(db: SupabaseClient, p: PerfilIa, historico: Fala[], contexto = ''): Promise<Resposta> {
-  const c = await chamar(db, instrucoes(p, contexto), paraFalas(historico))
+  const c = await chamar(db, instrucoes(p, contexto, await carregarLicoes(db)), paraFalas(historico))
   if (!c.texto) throw new Error('A IA não devolveu resposta. Tente de novo.')
   const { texto: semAcoes, acoes } = lerAcoes(c.texto)
   let texto = semAcoes
@@ -335,7 +351,7 @@ export async function atenderComIa(db: SupabaseClient, canal: { id: string; tipo
   if (r.acoes.length && conv.contato_id) {
     const falhas = await executarAcoes(db, conv.contato_id, r.acoes)
     if (falhas.includes('horario')) {
-      texto = 'Puxa, esse horário acabou de ser preenchido. Vou pedir para a equipe confirmar outro horário com você, tudo bem?'
+      texto = TEXTO_HORARIO_OCUPADO
       humano = true
     }
   } else if (r.acoes.length) humano = true

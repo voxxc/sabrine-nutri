@@ -36,15 +36,27 @@ const feriado = (mes: number, dia: number) => FERIADOS.has(`${dd(mes)}-${dd(dia)
 type Faixa = { dia_semana: number; inicio: string; fim: string }
 const emMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0) }
 
-/** Ocupado entre [a, b)? (consultas não canceladas + bloqueios) */
-async function ocupacao(db: SupabaseClient, de: Date, ate: Date, ignorar?: string) {
-  const [c, b] = await Promise.all([
+/** Treino da IA (Simulador): as consultas vão para ia_treino_consultas, nunca para a agenda de verdade. */
+export type Treino = { sessao: string; userId?: string | null }
+export const tabelaConsultas = (treino?: Treino) => (treino ? 'ia_treino_consultas' : 'crm_consultas')
+// Enquanto a clínica não cadastra os horários de atendimento, SÓ o treino usa estes (seg a sex).
+const HORARIOS_TESTE: Faixa[] = [1, 2, 3, 4, 5].flatMap((d) => [{ dia_semana: d, inicio: '08:00', fim: '12:00' }, { dia_semana: d, inicio: '13:30', fim: '18:00' }])
+async function faixasDeAtendimento(db: SupabaseClient, treino?: Treino): Promise<Faixa[]> {
+  const { data } = await db.from('ges_horarios').select('dia_semana, inicio, fim')
+  return data?.length ? data as Faixa[] : treino ? HORARIOS_TESTE : []
+}
+
+/** Ocupado entre [a, b)? (consultas não canceladas + bloqueios; no treino, também as consultas de teste) */
+async function ocupacao(db: SupabaseClient, de: Date, ate: Date, ignorar?: string, treino?: Treino) {
+  const [c, b, t] = await Promise.all([
     db.from('crm_consultas').select('id, inicio, duracao_min').neq('status', 'cancelada')
       .gte('inicio', new Date(de.getTime() - 8 * 3_600_000).toISOString()).lt('inicio', ate.toISOString()),
     db.from('ges_bloqueios').select('inicio, fim').lt('inicio', ate.toISOString()).gt('fim', de.toISOString()),
+    treino ? db.from('ia_treino_consultas').select('id, inicio, duracao_min').neq('status', 'cancelada')
+      .gte('inicio', new Date(de.getTime() - 8 * 3_600_000).toISOString()).lt('inicio', ate.toISOString()) : Promise.resolve({ data: [] }),
   ])
   const faixas: [number, number][] = []
-  for (const k of c.data ?? []) {
+  for (const k of [...(c.data ?? []), ...(t.data ?? [])] as { id: string; inicio: string; duracao_min: number }[]) {
     if (k.id === ignorar) continue
     const i = new Date(k.inicio).getTime(); faixas.push([i, i + k.duracao_min * 60_000])
   }
@@ -53,15 +65,14 @@ async function ocupacao(db: SupabaseClient, de: Date, ate: Date, ignorar?: strin
 }
 
 /** Horários livres para uma consulta de `duracao` minutos, a partir de daqui a 2 h, nos próximos `dias` dias. */
-export async function horariosLivres(db: SupabaseClient, duracao: number, opts: { dias?: number; max?: number; porDia?: number } = {}) {
+export async function horariosLivres(db: SupabaseClient, duracao: number, opts: { dias?: number; max?: number; porDia?: number; treino?: Treino } = {}) {
   const dias = opts.dias ?? 14, max = opts.max ?? 12, porDia = opts.porDia ?? 3
-  const { data: hs } = await db.from('ges_horarios').select('dia_semana, inicio, fim')
-  const faixas = (hs ?? []) as Faixa[]
+  const faixas = await faixasDeAtendimento(db, opts.treino)
   if (!faixas.length) return []
   const agora = new Date()
   const inicio = new Date(agora.getTime() + 2 * 3_600_000)
   const fimJanela = new Date(agora.getTime() + (dias + 1) * 86_400_000)
-  const ocup = await ocupacao(db, inicio, fimJanela)
+  const ocup = await ocupacao(db, inicio, fimJanela, undefined, opts.treino)
   const livre = (a: number, b: number) => !ocup.some(([x, y]) => a < y && b > x)
   const hoje = sp(agora)
   const out: Date[] = []
@@ -85,22 +96,23 @@ export async function horariosLivres(db: SupabaseClient, duracao: number, opts: 
 }
 
 /** O horário ainda cabe na agenda (dentro do atendimento e sem conflito)? */
-export async function cabe(db: SupabaseClient, quando: Date, duracao: number, ignorarConsulta?: string) {
+export async function cabe(db: SupabaseClient, quando: Date, duracao: number, ignorarConsulta?: string, treino?: Treino) {
   if (quando.getTime() < Date.now() + 30 * 60_000) return false
   const s = sp(quando)
   if (feriado(s.mes, s.dia)) return false
-  const { data: hs } = await db.from('ges_horarios').select('inicio, fim').eq('dia_semana', s.dow)
+  const faixas = (await faixasDeAtendimento(db, treino)).filter((f) => f.dia_semana === s.dow)
   const m = s.h * 60 + s.min
-  if (!(hs ?? []).some((f: any) => m >= emMin(f.inicio) && m + duracao <= emMin(f.fim))) return false
-  const ocup = await ocupacao(db, quando, new Date(quando.getTime() + duracao * 60_000), ignorarConsulta)
+  if (!faixas.some((f) => m >= emMin(f.inicio) && m + duracao <= emMin(f.fim))) return false
+  const ocup = await ocupacao(db, quando, new Date(quando.getTime() + duracao * 60_000), ignorarConsulta, treino)
   const a = quando.getTime(), b = a + duracao * 60_000
   return !ocup.some(([x, y]) => a < y && b > x)
 }
 
-/** Próxima consulta agendada do contato. */
-export async function proximaConsulta(db: SupabaseClient, contatoId: string) {
-  const { data } = await db.from('crm_consultas').select('id, inicio, tipo, duracao_min, confirmada_em, confirmacao_enviada_em')
-    .eq('contato_id', contatoId).eq('status', 'agendada').gte('inicio', new Date().toISOString()).order('inicio').limit(1)
+/** Próxima consulta agendada do contato (no treino, a da conversa simulada). */
+export async function proximaConsulta(db: SupabaseClient, contatoId: string | null, treino?: Treino) {
+  if (!contatoId && !treino) return null
+  const { data } = await db.from(tabelaConsultas(treino)).select('id, inicio, tipo, duracao_min, confirmada_em, confirmacao_enviada_em')
+    .eq(treino ? 'sessao' : 'contato_id', treino ? treino.sessao : contatoId!).eq('status', 'agendada').gte('inicio', new Date().toISOString()).order('inicio').limit(1)
   return data?.[0] ?? null
 }
 

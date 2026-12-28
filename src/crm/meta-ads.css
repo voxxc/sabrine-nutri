@@ -1,6 +1,6 @@
 /* CRM · Meta Ads (modelo do CRM Solvenza). Prefixo ma- (nunca "ad-": bloqueador de anúncio esconde). */
-.ma { display: grid; gap: 16px; min-width: 0; }
-.ma-pilha { display: grid; gap: 14px; min-width: 0; }
+.ma { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.ma-pilha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .ma-pilha.estreita { gap: 8px; }
 .ma-topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .ma-topo .cx-abas { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -212,7 +212,7 @@
 @media (max-width: 900px) {
   .ma-kpis:not(.cinco):not(.seis), .ma-grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ma-duas, .ma-duas.larga { grid-template-columns: 1fr; }
-  .ma-topo { align-items: stretch; flex-direction: column; }
+  .ma-topo { align-items: stretch; flex-flow: column nowrap; }
 }
 @media (max-width: 520px) {
   .ma-kpis.cinco, .ma-kpis.seis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

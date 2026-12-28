@@ -1,13 +1,19 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { admin, corsHeaders, json, quemChama } from '../_shared/wa.ts'
-import { carregarPerfil, contextoAgenda, perfilPadrao, type PerfilIa, dentroDoHorario, descreverAcao, extrairTriagem, preenchido, registrarUso, responder, type Fala } from '../_shared/ia.ts'
+import { carregarPerfil, contextoAgenda, perfilPadrao, type PerfilIa, dentroDoHorario, descreverAcao, executarAcoes, extrairTriagem, preenchido, registrarUso, responder, TEXTO_HORARIO_OCUPADO, type Fala } from '../_shared/ia.ts'
+import type { Treino } from '../_shared/agenda.ts'
 
 // Atendimento IA — simulador (CRM › Simulador da IA): a pessoa da equipe finge ser o cliente e vê
 // como a IA responderia naquele número × público. NÃO manda nada pelo WhatsApp e não grava conversa.
-//  simular {canal_id, publico: 'lead'|'outros', historico: [{de:'cliente'|'ia', texto}], ignorar_horario?}
-//   → { texto, humano, fora_horario, aviso?, triagem?, provedor, modelo }
-// Marcar consulta: o simulador mostra o que a IA faria na agenda, mas NÃO marca nada.
+//  simular {canal_id, publico: 'lead'|'outros', historico: [{de:'cliente'|'ia', texto}], ignorar_horario?, sessao, voltar_para?}
+//   → { texto, humano, fora_horario, aviso?, triagem?, consultas, provedor, modelo }
+// Marcar consulta: vai para a agenda de TESTE (ia_treino_consultas), que nunca se mistura com crm_consultas.
+//  sessao = a conversa simulada; consultas = as consultas de teste dela depois da resposta;
+//  voltar_para = refazer uma resposta: devolve a agenda da sessão ao estado de antes dela.
 // Avisos dizem o que aconteceria de verdade (ex.: público desligado = na vida real ela não responderia).
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const COLS = 'id, crianca_nome, inicio, duracao_min, tipo, status, confirmada_em'
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -28,6 +34,17 @@ serve(async (req) => {
       .slice(-20).map((f: any) => ({ de: f.de, texto: String(f.texto).slice(0, 1500) })) as Fala[]
     if (!historico.length || historico[historico.length - 1].de !== 'cliente') return json({ error: 'Escreva uma mensagem como cliente.' }, 400)
 
+    if (!UUID.test(String(body.sessao ?? ''))) return json({ error: 'Atualize a página para usar a versão nova do simulador.' }, 400)
+    const treino: Treino = { sessao: String(body.sessao), userId: eu.id }
+    if (Array.isArray(body.voltar_para)) {
+      await db.from('ia_treino_consultas').delete().eq('sessao', treino.sessao)
+      const linhas = body.voltar_para.slice(0, 20).filter((k: any) => k && !Number.isNaN(Date.parse(k.inicio))).map((k: any) => ({
+        sessao: treino.sessao, criado_por: eu.id, crianca_nome: typeof k.crianca_nome === 'string' ? k.crianca_nome.slice(0, 120) : null,
+        inicio: k.inicio, duracao_min: Number(k.duracao_min) || 60, tipo: k.tipo, status: k.status, confirmada_em: k.confirmada_em ?? null,
+      }))
+      if (linhas.length) { const { error } = await db.from('ia_treino_consultas').insert(linhas); if (error) throw new Error('Não foi possível desfazer a consulta de teste.') }
+    }
+
     const avisos: string[] = []
     let p: PerfilIa = canal ? await carregarPerfil(db, canal.id, publico) : perfilPadrao()
     if (canal && !preenchido(p)) p = { ...perfilPadrao(), ...Object.fromEntries(Object.entries(p).filter(([k]) => k === 'agendar' || k === 'confirmar_vespera')) } as PerfilIa
@@ -46,16 +63,23 @@ serve(async (req) => {
       })
     }
 
-    const r = await responder(db, p, historico, await contextoAgenda(db, p, null))
+    // a triagem lê a conversa ao mesmo tempo que a IA responde (a pessoa não espera duas vezes)
+    const [r, t2] = await Promise.all([
+      responder(db, p, historico, await contextoAgenda(db, p, null, treino)),
+      body.com_triagem ? extrairTriagem(db, historico).catch((e) => { console.error('triagem simulador', (e as Error).message); return null }) : Promise.resolve(null),
+    ])
     await registrarUso(db, r, 'atendimento_simulador', eu.id)
-    for (const a of r.acoes) avisos.push(`Na vida real a IA iria ${descreverAcao(a)} na agenda (o simulador não marca nada).`)
-    if (r.humano) avisos.push('Aqui a IA passaria a conversa para uma pessoa da equipe (e pararia de responder).')
-    let triagem = null
-    if (body.com_triagem) {
-      try { const t = await extrairTriagem(db, [...historico, { de: 'ia', texto: r.texto }]); if (t) { triagem = t.triagem; await registrarUso(db, t.uso, 'triagem_simulador', eu.id) } }
-      catch (e) { console.error('triagem simulador', (e as Error).message) }
+    if (t2) await registrarUso(db, t2.uso, 'triagem_simulador', eu.id)
+    let texto = r.texto, humano = r.humano
+    if (r.acoes.length) {
+      const falhas = await executarAcoes(db, null, r.acoes, treino)
+      if (falhas.includes('horario')) { texto = TEXTO_HORARIO_OCUPADO; humano = true; avisos.push('A IA tentou um horário que não está livre: o sistema não deixou marcar.') }
+      else if (!falhas.length) for (const a of r.acoes) avisos.push(`Agenda de teste: a IA acabou de ${descreverAcao(a)}.`)
     }
-    return json({ texto: r.texto, humano: r.humano, fora_horario: false, aviso: avisos.join(' ') || null, triagem, provedor: r.provedor, modelo: r.modelo })
+    if (t2?.triagem.crianca_nome) await db.from('ia_treino_consultas').update({ crianca_nome: t2.triagem.crianca_nome }).eq('sessao', treino.sessao)
+    if (humano) avisos.push('Aqui a IA passaria a conversa para uma pessoa da equipe (e pararia de responder).')
+    const { data: consultas } = await db.from('ia_treino_consultas').select(COLS).eq('sessao', treino.sessao).order('created_at')
+    return json({ texto, humano, fora_horario: false, aviso: avisos.join(' ') || null, triagem: t2?.triagem ?? null, consultas: consultas ?? [], provedor: r.provedor, modelo: r.modelo })
   } catch (e) {
     console.error('ia-atendente', e)
     return json({ error: (e as Error).message ?? 'Erro inesperado.' }, 400)

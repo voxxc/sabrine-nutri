@@ -176,3 +176,8 @@
 .gp-dif button { grid-column: 1 / -1; justify-self: start; }
 .gp-original summary { cursor: pointer; font-size: 13.5px; font-weight: 500; }
 .gp-original dl { margin-top: 12px; }
+
+/* consulta de teste (Simulador da IA): tracejada, para nunca parecer uma consulta de verdade */
+.ges-teste { border: 1.5px dashed var(--muted-foreground); background: repeating-linear-gradient(135deg, var(--card) 0 7px, color-mix(in oklch, var(--muted-foreground) 9%, var(--card)) 7px 14px); }
+.ges-teste i { margin-left: 3px; padding: 0 5px; border-radius: 99px; background: var(--foreground); color: var(--card); font-size: 10px; font-style: normal; }
+.ges-aviso-teste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

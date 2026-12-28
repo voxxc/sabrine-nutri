@@ -180,7 +180,7 @@ export const MetaCriativos = () => {
           <span><b>{ads.filter((a) => !a.pendente).length}</b> anúncios com veiculação</span>
           {contagem.escalar > 0 && <span className="cx-tag boa">{contagem.escalar} para escalar</span>}
           {contagem.ajustar > 0 && <span className="cx-tag atencao">{contagem.ajustar} para ajustar</span>}
-          {contagem.renovar > 0 && <span className="cx-tag atencao">{contagem.renovar} cansados</span>}
+          {contagem.renovar > 0 && <span className="cx-tag atencao">{contagem.renovar} {contagem.renovar === 1 ? 'cansado' : 'cansados'}</span>}
         </div>
         <div className="ma-acoes">
           <select className="cx-input ma-curto" value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Mostrar">

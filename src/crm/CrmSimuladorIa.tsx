@@ -1,14 +1,20 @@
 // Simulador da IA: a pessoa da equipe finge ser o cliente e vê a IA atendendo, com a configuração real
 // do número × público (Equipe › WhatsApp › IA). Nada vai para o WhatsApp e nada é gravado como conversa.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Treino: quando a IA marca consulta, ela vai para a agenda de TESTE (ia_treino_consultas), que aparece na Agenda
+// com a etiqueta "Teste"; e cada resposta pode ser corrigida (ia_licoes), o que a IA passa a seguir sempre.
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bot, ChevronDown, FlaskConical, KeyRound, RotateCcw, SendHorizontal, UserRound } from 'lucide-react';
+import { Bot, CalendarCheck, ChevronDown, FlaskConical, KeyRound, PencilLine, RotateCcw, SendHorizontal, UserRound } from 'lucide-react';
+import { useNpAuth } from '@/terapia/NpAuthContext';
+import { carregarLicoes, JanelaLicao, ListaLicoes, type Licao } from './CrmLicoesIa';
 import { chamarFuncao, crm, OBJETIVO_ROTULO, type CrmObjetivo } from './crmClient';
 
 type Canal = { id: string; nome: string; telefone: string | null; tipo: string };
-type Fala = { de: 'cliente' | 'ia' | 'aviso'; texto: string; em: Date };
+type ConsultaTeste = { id: string; crianca_nome: string | null; inicio: string; duracao_min: number; tipo: string; status: 'agendada' | 'cancelada'; confirmada_em: string | null };
+/** consultas = a agenda de teste desta conversa DEPOIS da fala (serve para desfazer ao refazer uma resposta) */
+type Fala = { de: 'cliente' | 'ia' | 'aviso'; texto: string; em: Date; consultas?: ConsultaTeste[]; mudouAgenda?: boolean };
 type Triagem = { parentesco: string | null; crianca_nome: string | null; crianca_idade: string | null; cidade: string | null; objetivo: CrmObjetivo | null; objetivo_detalhe: string | null; encaminhado_por: string | null; modalidade: string | null; resumo: string | null };
-type Resp = { texto: string | null; humano: boolean; fora_horario: boolean; aviso: string | null; triagem?: Triagem | null; provedor?: string; modelo?: string };
+type Resp = { texto: string | null; humano: boolean; fora_horario: boolean; aviso: string | null; triagem?: Triagem | null; consultas?: ConsultaTeste[]; provedor?: string; modelo?: string };
 
 // Comportamento padrão da clínica (o mesmo do servidor): o simulador funciona sem número e sem nada configurado.
 const PADRAO = {
@@ -21,18 +27,39 @@ const ROT_PROV: Record<string, string> = { gemini: 'Gemini', openai: 'OpenAI', d
 
 const hora = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+// a conversa simulada fica guardada neste navegador: dá para ir ver a Agenda e voltar de onde parou
+const GUARDA = 'sim-ia-conversa';
+type Guardado = { sessao: string; canalId: string; publico: 'lead' | 'outros'; falas: Fala[]; triagem: Triagem | null; passou: boolean };
+const lerGuardado = (): Guardado | null => {
+  try {
+    const g = JSON.parse(localStorage.getItem(GUARDA) ?? 'null') as Guardado | null;
+    return g?.sessao && Array.isArray(g.falas) ? { ...g, falas: g.falas.map((f) => ({ ...f, em: new Date(f.em) })) } : null;
+  } catch { return null; }
+};
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace('.', '');
+const linkDia = (iso: string) => { const d = new Date(iso); return `/crm/agenda?dia=${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const marcadas = (l?: ConsultaTeste[]) => (l ?? []).filter((k) => k.status === 'agendada');
+
 export const CrmSimuladorIa = () => {
+  const { ehAdmin } = useNpAuth();
   const [params] = useSearchParams();
   const [canais, setCanais] = useState<Canal[] | null>(null);
-  const [canalId, setCanalId] = useState(params.get('canal') ?? '');
-  const [publico, setPublico] = useState<'lead' | 'outros'>(params.get('publico') === 'outros' ? 'outros' : 'lead');
+  const [guardado] = useState(() => (params.get('canal') || params.get('publico') ? null : lerGuardado()));
+  const [sessao, setSessao] = useState(() => guardado?.sessao ?? crypto.randomUUID());
+  const [canalId, setCanalId] = useState(params.get('canal') ?? guardado?.canalId ?? '');
+  const [publico, setPublico] = useState<'lead' | 'outros'>(params.get('publico') === 'outros' ? 'outros' : guardado?.publico ?? 'lead');
   const [ignorarHorario, setIgnorarHorario] = useState(true);
-  const [falas, setFalas] = useState<Fala[]>([]);
+  const [falas, setFalas] = useState<Fala[]>(() => guardado?.falas ?? []);
   const [texto, setTexto] = useState('');
   const [pensando, setPensando] = useState(false);
-  const [passou, setPassou] = useState(false);
+  const [passou, setPassou] = useState(() => guardado?.passou ?? false);
   const [info, setInfo] = useState('');
-  const [triagem, setTriagem] = useState<Triagem | null>(null);
+  const [triagem, setTriagem] = useState<Triagem | null>(() => guardado?.triagem ?? null);
+  const [licoes, setLicoes] = useState<Licao[]>([]);
+  const [corrigindo, setCorrigindo] = useState<number | null>(null);
+  const [testes, setTestes] = useState<{ id: string }[]>([]); // todas as consultas de teste que estão na agenda
+  const [semHorarios, setSemHorarios] = useState(false);
+  const vez = useRef(0); // "Recomeçar" no meio de uma resposta: a resposta antiga é descartada
   const [comp, setComp] = useState<Comportamento>(PADRAO);
   const [verComp, setVerComp] = useState(false);
   const [semChave, setSemChave] = useState<string | null>(null);
@@ -63,30 +90,72 @@ export const CrmSimuladorIa = () => {
   }, [canalId, publico]);
   useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [falas, pensando]);
 
-  const canal = useMemo(() => canais?.find((c) => c.id === canalId) ?? null, [canais, canalId]);
-  const recomecar = () => { setFalas([]); setPassou(false); setInfo(''); setTexto(''); setTriagem(null); };
+  useEffect(() => {
+    try { localStorage.setItem(GUARDA, JSON.stringify({ sessao, canalId, publico, falas, triagem, passou } satisfies Guardado)); } catch { /* sem espaço: só não guarda */ }
+  }, [sessao, canalId, publico, falas, triagem, passou]);
+  const contarTestes = useCallback(async () => {
+    const { data } = await crm.from('ia_treino_consultas').select('id').eq('status', 'agendada');
+    setTestes((data ?? []) as { id: string }[]);
+  }, []);
+  useEffect(() => {
+    void contarTestes();
+    void carregarLicoes().then(setLicoes);
+    void crm.from('ges_horarios').select('id').limit(1).then(({ data }: { data: unknown[] | null }) => setSemHorarios(!!data && data.length === 0));
+  }, [contarTestes]);
 
+  const canal = useMemo(() => canais?.find((c) => c.id === canalId) ?? null, [canais, canalId]);
+  const recomecar = () => { vez.current++; setPensando(false); setSessao(crypto.randomUUID()); setCorrigindo(null); setFalas([]); setPassou(false); setInfo(''); setTexto(''); setTriagem(null); };
+
+  /** Pede a resposta da IA para a conversa que termina na última mensagem do cliente. */
+  const pedir = async (novas: Fala[], voltarPara?: ConsultaTeste[]) => {
+    const minha = ++vez.current;
+    setFalas(novas); setPensando(true);
+    const antes = voltarPara ?? [...novas].reverse().find((f) => f.consultas)?.consultas ?? [];
+    const historico = novas.filter((f) => f.de !== 'aviso').map((f) => ({ de: f.de, texto: f.texto }));
+    const { data, error } = await chamarFuncao<Resp>('ia-atendente', {
+      action: 'simular', canal_id: canalId, publico, historico, ignorar_horario: ignorarHorario, com_triagem: true, teste: comp, sessao,
+      ...(voltarPara ? { voltar_para: voltarPara } : {}),
+    });
+    if (vez.current !== minha) return;
+    setPensando(false);
+    if (error || !data) { setFalas([...novas, { de: 'aviso', texto: error ?? 'Sem resposta.', em: new Date() }]); return; }
+    const extra: Fala[] = [];
+    const consultas = data.consultas ?? antes;
+    const mudouAgenda = marcadas(consultas).map((k) => k.inicio).join() !== marcadas(antes).map((k) => k.inicio).join();
+    if (data.texto) extra.push({ de: 'ia', texto: data.texto, em: new Date(), consultas, mudouAgenda });
+    // consulta marcada ou remarcada já aparece no cartão embaixo da resposta: não repete em aviso
+    if (data.aviso && !(mudouAgenda && marcadas(consultas).length && !data.humano)) extra.push({ de: 'aviso', texto: data.aviso, em: new Date() });
+    if (data.humano) setPassou(true);
+    setFalas([...novas, ...extra]);
+    if (data.provedor) setInfo(`${ROT_PROV[data.provedor] ?? data.provedor} · ${data.modelo}`);
+    if (data.triagem) setTriagem(data.triagem);
+    void contarTestes();
+  };
   const enviar = async () => {
     const t = texto.trim();
     if (!t || pensando) return;
     const novas: Fala[] = [...falas, { de: 'cliente', texto: t, em: new Date() }];
-    setFalas(novas); setTexto('');
+    setTexto('');
     if (passou) {
       setFalas([...novas, { de: 'aviso', texto: 'A conversa já foi passada para a equipe: a IA não responde mais. Clique em "Recomeçar" para testar de novo.', em: new Date() }]);
       return;
     }
-    setPensando(true);
-    const historico = novas.filter((f) => f.de !== 'aviso').map((f) => ({ de: f.de, texto: f.texto }));
-    const { data, error } = await chamarFuncao<Resp>('ia-atendente', { action: 'simular', canal_id: canalId, publico, historico, ignorar_horario: ignorarHorario, com_triagem: true, teste: comp });
-    setPensando(false);
-    if (error || !data) { setFalas([...novas, { de: 'aviso', texto: error ?? 'Sem resposta.', em: new Date() }]); return; }
-    const extra: Fala[] = [];
-    if (data.texto) extra.push({ de: 'ia', texto: data.texto, em: new Date() });
-    if (data.aviso) extra.push({ de: 'aviso', texto: data.aviso, em: new Date() });
-    if (data.humano) { setPassou(true); extra.push({ de: 'aviso', texto: '👤 Passou para a equipe. Na vida real a conversa sai do modo IA e aparece para a pessoa responsável.', em: new Date() }); }
-    setFalas([...novas, ...extra]);
-    if (data.provedor) setInfo(`${data.provedor} · ${data.modelo}`);
-    if (data.triagem) setTriagem(data.triagem);
+    await pedir(novas);
+  };
+  /** Refaz a resposta i: a conversa volta para antes dela, e a agenda de teste também. */
+  const refazer = (i: number) => {
+    const ate = falas.slice(0, i);
+    while (ate.length && ate[ate.length - 1].de !== 'cliente') ate.pop();
+    if (!ate.length) return;
+    setPassou(false);
+    void pedir(ate, [...ate].reverse().find((f) => f.consultas)?.consultas ?? []);
+  };
+  const perguntaDe = (i: number) => [...falas.slice(0, i)].reverse().find((f) => f.de === 'cliente')?.texto ?? '';
+  const limparTestes = async () => {
+    if (!window.confirm(`Apagar ${testes.length === 1 ? 'a consulta de teste' : `as ${testes.length} consultas de teste`} da agenda? As consultas de verdade não mudam.`)) return;
+    const { error } = await crm.from('ia_treino_consultas').delete().not('id', 'is', null);
+    if (error) { setFalas((l) => [...l, { de: 'aviso', texto: 'Não foi possível apagar as consultas de teste.', em: new Date() }]); return; }
+    setTestes([]); recomecar();
   };
 
   return (
@@ -94,7 +163,7 @@ export const CrmSimuladorIa = () => {
       <header className="sim-topo">
         <div>
           <h1><FlaskConical aria-hidden="true" /> Simulador da IA</h1>
-          <p>Você é o cliente. A IA responde com o comportamento abaixo (o do número escolhido ou o padrão da clínica). <b>Nada vai para o WhatsApp.</b></p>
+          <p>Você é o cliente. A IA responde com o comportamento abaixo (o do número escolhido ou o padrão da clínica). <b>Nada vai para o WhatsApp.</b> Se vocês combinarem um horário, ela marca na Agenda como teste.</p>
         </div>
         <Link className="cx-btn vazado" to="/crm/config/equipe">Configurar a IA (Equipe › WhatsApp › IA)</Link>
       </header>
@@ -133,6 +202,18 @@ export const CrmSimuladorIa = () => {
           <label className="sim-check"><input type="checkbox" checked={ignorarHorario} onChange={(e) => setIgnorarHorario(e.target.checked)} /> Ignorar o horário de atendimento</label>
           <p className="sim-dica">Desmarque para ver o que acontece agora, de verdade: fora do horário a IA só manda a mensagem de fora do horário.</p>
           <button type="button" className="cx-btn vazado" onClick={recomecar}><RotateCcw className="eqw-ico" /> Recomeçar conversa</button>
+          <div className="sim-triagem sim-agenda">
+            <b>Agenda de teste</b>
+            <p className="sim-dica">{semHorarios
+              ? 'Os horários da Sabrine ainda não foram cadastrados: no treino a IA oferece segunda a sexta, das 8h às 12h e das 13h30 às 18h.'
+              : 'A IA oferece os horários livres da agenda da clínica.'}</p>
+            {testes.length > 0 && (
+              <div className="sim-agenda-acoes">
+                <span>{testes.length} {testes.length === 1 ? 'consulta de teste marcada' : 'consultas de teste marcadas'}</span>
+                <button type="button" className="cx-btn vazado crm-apagar" onClick={() => void limparTestes()}>Apagar testes</button>
+              </div>
+            )}
+          </div>
           {info && <p className="sim-dica">Respondendo com: {info}</p>}
           <p className="sim-dica">Ideias de teste: “Quanto custa a consulta?”, “Meu filho de 3 anos só come arroz”, “Quero marcar para a semana que vem”, “Quero falar com a Sabrine”.</p>
           {triagem && (
@@ -159,9 +240,21 @@ export const CrmSimuladorIa = () => {
             {falas.map((f, i) => f.de === 'aviso'
               ? <p key={i} className="sim-aviso">{f.texto}</p>
               : (
-                <div key={i} className={`sim-bolha ${f.de === 'cliente' ? 'eu' : 'ela'}`}>
-                  <span>{f.texto}</span><time>{hora(f.em)}</time>
-                </div>
+                <Fragment key={i}>
+                  <div className={`sim-bolha ${f.de === 'cliente' ? 'eu' : 'ela'}`}>
+                    <span>{f.texto}</span><time>{hora(f.em)}</time>
+                  </div>
+                  {f.mudouAgenda && marcadas(f.consultas).slice(-1).map((k) => (
+                    <Link key={k.id} className="sim-consulta" to={linkDia(k.inicio)}>
+                      <CalendarCheck aria-hidden="true" />
+                      <span><b>Consulta de teste marcada</b><small>{[k.crianca_nome, quando(k.inicio)].filter(Boolean).join(' · ')}</small></span>
+                      <em>Ver na agenda</em>
+                    </Link>
+                  ))}
+                  {f.de === 'ia' && ehAdmin && !pensando && (
+                    <button type="button" className="sim-corrigir" onClick={() => setCorrigindo(i)}><PencilLine aria-hidden="true" /> Corrigir</button>
+                  )}
+                </Fragment>
               ))}
             {pensando && <div className="sim-bolha ela sim-digitando"><span><i /><i /><i /></span></div>}
             <div ref={fim} />
@@ -173,6 +266,11 @@ export const CrmSimuladorIa = () => {
           </form>
         </section>
       </div>
+      <ListaLicoes licoes={licoes} podeEditar={ehAdmin} aoMudar={setLicoes} />
+      {corrigindo != null && falas[corrigindo] && (
+        <JanelaLicao pergunta={perguntaDe(corrigindo)} resposta={falas[corrigindo].texto} aoFechar={() => setCorrigindo(null)}
+          aoSalvar={(l) => { const i = corrigindo; setLicoes((x) => [l, ...x]); setCorrigindo(null); refazer(i); }} />
+      )}
     </div>
   );
 };
