@@ -1,0 +1,190 @@
+// Gravação de áudio como no WhatsApp (trazida do Vouti CRM, 31/12/2026): enquanto grava mostra a onda
+// da voz ao vivo; ao parar dá para ouvir antes de enviar, pular para um ponto da onda ou descartar.
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, Pause, Play, SendHorizontal, Square, Trash2 } from 'lucide-react';
+
+const BARRAS = 48;
+
+const formatar = (s: number) => {
+  const t = Math.max(0, Math.floor(s));
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
+/** Reduz a lista de volumes (um por quadro) para N barras. */
+const resumir = (niveis: number[], n: number) => {
+  if (niveis.length === 0) return Array(n).fill(0.05);
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor((i * niveis.length) / n);
+    const b = Math.max(a + 1, Math.floor(((i + 1) * niveis.length) / n));
+    let m = 0;
+    for (let j = a; j < b && j < niveis.length; j++) m = Math.max(m, niveis[j]);
+    out.push(Math.max(0.05, m));
+  }
+  return out;
+};
+
+type Props = { onCancelar: () => void; onEnviar: (blob: Blob) => Promise<void> | void; onErro: (msg: string) => void; enviando?: boolean };
+
+export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props) => {
+  const [fase, setFase] = useState<'gravando' | 'ouvindo'>('gravando');
+  const [tempo, setTempo] = useState(0);
+  const [aoVivo, setAoVivo] = useState<number[]>(() => Array(BARRAS).fill(0.05));
+  const [gravado, setGravado] = useState<{ blob: Blob; url: string; barras: number[]; duracao: number } | null>(null);
+  const [tocando, setTocando] = useState(false);
+  const [posicao, setPosicao] = useState(0);
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const pedacos = useRef<Blob[]>([]);
+  const niveis = useRef<number[]>([]);
+  const inicio = useRef(0);
+  const raf = useRef(0);
+  const enviarAoParar = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const tipoRef = useRef('audio/webm');
+
+  const liberar = () => {
+    cancelAnimationFrame(raf.current);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    ctxRef.current?.close().catch(() => {});
+    ctxRef.current = null;
+  };
+
+  // começa a gravar assim que aparece
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!vivo) { stream.getTracks().forEach((t) => t.stop()); return; }
+        streamRef.current = stream;
+        // ogg/opus quando o navegador grava (Firefox): a API oficial da Meta aceita; webm no Chrome
+        const tipo = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
+        tipoRef.current = tipo.split(';')[0] || 'audio/webm';
+        const rec = tipo ? new MediaRecorder(stream, { mimeType: tipo }) : new MediaRecorder(stream);
+        recorderRef.current = rec;
+        pedacos.current = [];
+        niveis.current = [];
+        rec.ondataavailable = (e) => { if (e.data.size > 0) pedacos.current.push(e.data); };
+        rec.onstop = () => {
+          const duracao = (performance.now() - inicio.current) / 1000;
+          liberar();
+          const blob = new Blob(pedacos.current, { type: tipoRef.current });
+          if (enviarAoParar.current) { void onEnviar(blob); return; }
+          if (blob.size < 1000) { onErro('Áudio muito curto.'); onCancelar(); return; }
+          setGravado({ blob, url: URL.createObjectURL(blob), barras: resumir(niveis.current, BARRAS), duracao });
+          setFase('ouvindo');
+        };
+
+        // onda ao vivo: volume do microfone a cada quadro
+        const ctx = new AudioContext();
+        ctxRef.current = ctx;
+        const analisador = ctx.createAnalyser();
+        analisador.fftSize = 1024;
+        ctx.createMediaStreamSource(stream).connect(analisador);
+        const dados = new Uint8Array(analisador.fftSize);
+        let ultimo = 0;
+        const medir = (agora: number) => {
+          analisador.getByteTimeDomainData(dados);
+          let soma = 0;
+          for (let i = 0; i < dados.length; i++) { const v = (dados[i] - 128) / 128; soma += v * v; }
+          const nivel = Math.min(1, Math.sqrt(soma / dados.length) * 3.2);
+          niveis.current.push(nivel);
+          if (agora - ultimo > 70) { // ~14 barras novas por segundo
+            ultimo = agora;
+            setAoVivo((ant) => [...ant.slice(1), Math.max(0.05, nivel)]);
+            setTempo((performance.now() - inicio.current) / 1000);
+          }
+          raf.current = requestAnimationFrame(medir);
+        };
+
+        inicio.current = performance.now();
+        rec.start(250);
+        raf.current = requestAnimationFrame(medir);
+      } catch (err) {
+        console.error('microfone', err);
+        onErro('Não foi possível usar o microfone. Libere a permissão no navegador.');
+        onCancelar();
+      }
+    })();
+    return () => {
+      vivo = false;
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        recorderRef.current.onstop = null;
+        recorderRef.current.stop();
+      }
+      liberar();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => { if (gravado) URL.revokeObjectURL(gravado.url); }, [gravado]);
+
+  const parar = (enviar: boolean) => {
+    enviarAoParar.current = enviar;
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') rec.stop();
+  };
+
+  const descartar = () => {
+    audioRef.current?.pause();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    liberar();
+    onCancelar();
+  };
+
+  const alternarPlay = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (a.paused) void a.play(); else a.pause();
+  };
+
+  const progresso = gravado && gravado.duracao > 0 ? Math.min(1, posicao / gravado.duracao) : 0;
+  const barras = fase === 'gravando' ? aoVivo : gravado?.barras ?? aoVivo;
+
+  return (
+    <div className="cv-grav">
+      <button type="button" className="cv-ico-btn cv-grav-lixo" onClick={descartar} title="Descartar áudio" aria-label="Descartar áudio" disabled={enviando}><Trash2 /></button>
+
+      <div className="cv-grav-faixa">
+        {fase === 'gravando'
+          ? <span className="cv-grav-ponto" title="Gravando" />
+          : <button type="button" className="cv-grav-play" onClick={alternarPlay} title={tocando ? 'Pausar' : 'Ouvir'} aria-label={tocando ? 'Pausar' : 'Ouvir'}>{tocando ? <Pause /> : <Play />}</button>}
+
+        <div className={`cv-grav-onda ${fase}`}
+          onClick={(e) => {
+            if (fase !== 'ouvindo' || !audioRef.current || !gravado) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            audioRef.current.currentTime = ((e.clientX - r.left) / r.width) * gravado.duracao;
+          }}>
+          {barras.map((v, i) => (
+            <span key={i} className={fase === 'ouvindo' && i / barras.length < progresso ? 'tocado' : ''} style={{ height: `${Math.round(8 + v * 92)}%` }} />
+          ))}
+        </div>
+
+        <span className="cv-grav-tempo">{fase === 'gravando' ? formatar(tempo) : formatar(tocando || posicao > 0 ? posicao : gravado?.duracao ?? 0)}</span>
+      </div>
+
+      {fase === 'gravando' && (
+        <button type="button" className="cv-ico-btn borda" onClick={() => parar(false)} title="Parar e ouvir antes de enviar" aria-label="Parar e ouvir antes de enviar"><Square /></button>
+      )}
+      <button type="button" className="cv-enviar" title="Enviar áudio" aria-label="Enviar áudio" disabled={enviando}
+        onClick={() => (fase === 'gravando' ? parar(true) : gravado && onEnviar(gravado.blob))}>
+        {enviando ? <Loader2 className="cv-gira" /> : <SendHorizontal />}
+      </button>
+
+      {gravado && (
+        <audio ref={audioRef} src={gravado.url} preload="auto" hidden
+          onPlay={() => setTocando(true)} onPause={() => setTocando(false)}
+          onEnded={() => { setTocando(false); setPosicao(0); }}
+          onTimeUpdate={(e) => setPosicao(e.currentTarget.currentTime)} />
+      )}
+    </div>
+  );
+};

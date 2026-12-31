@@ -1,10 +1,14 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { encode as base64 } from 'https://deno.land/std@0.168.0/encoding/base64.ts'
 import { admin, conversaDo, corsHeaders, evo, GRAPH, gravarMensagem, json, quemChama, telefoneCanonico } from '../_shared/wa.ts'
 
-// Envia mensagem de texto pelo WhatsApp (quem atende: admin/nutricionista).
+// Envia mensagem pelo WhatsApp (quem atende: admin/nutricionista/atendente).
 //  { conversa_id, texto }                     responde numa conversa existente
 //  { contato_id, texto, canal_id? }           começa conversa com um contato do CRM
 //                                             (sem canal_id: o número de quem envia, se tiver; senão o padrão)
+//  + midia: { path, mime, nome, tipo }        arquivo já enviado pelo navegador para wa-midia/envios/<usuário>/…
+//                                             (tipo imagem | video | audio | documento; texto vira legenda)
+//  + citada_id                                responde (cita) esta mensagem do CRM, como no celular
 // Assinatura "*Nome:*" (Equipe › WhatsApp › Config.): ligada por pessoa + número; padrão = ligada em número compartilhado.
 // API oficial: texto livre só até 24 h depois da última mensagem do cliente (regra da Meta);
 // fora disso é preciso modelo aprovado (próxima etapa).
@@ -19,7 +23,15 @@ serve(async (req) => {
     if (!eu?.crm) return json({ error: 'Faça login com uma conta da equipe.' }, 401)
     const body = await req.json().catch(() => ({}))
     const texto = String(body.texto ?? '').trim()
-    if (!texto) return json({ error: 'Escreva a mensagem.' }, 400)
+    const midia = body.midia && typeof body.midia === 'object' ? {
+      path: String(body.midia.path ?? ''), mime: String(body.midia.mime ?? 'application/octet-stream'),
+      nome: body.midia.nome ? String(body.midia.nome).slice(0, 200) : null, tipo: String(body.midia.tipo ?? 'documento'),
+    } : null
+    if (midia) {
+      if (!['imagem', 'video', 'audio', 'documento'].includes(midia.tipo)) return json({ error: 'Tipo de arquivo inválido.' }, 400)
+      if (!midia.path.startsWith(`envios/${eu.id}/`) || midia.path.includes('..')) return json({ error: 'Arquivo inválido.' }, 400)
+    }
+    if (!texto && !midia) return json({ error: 'Escreva a mensagem.' }, 400)
     if (texto.length > 4096) return json({ error: 'Mensagem longa demais (máx. 4096 caracteres).' }, 400)
 
     // ---------------------------------------------------------------- qual conversa
@@ -51,16 +63,54 @@ serve(async (req) => {
     }
     if (canal.status !== 'conectado') return json({ error: `O WhatsApp "${canal.nome}" não está conectado.` }, 400)
 
-    // ---------------------------------------------------------------- assinatura
-    const envio = await comAssinatura(canal.id, eu.id, eu.nome, texto)
+    // ---------------------------------------------------------------- assinatura (áudio não tem legenda)
+    const envio = texto ? await comAssinatura(canal.id, eu.id, eu.nome, texto) : ''
+
+    // ---------------------------------------------------------------- mensagem citada (Responder)
+    let citada: any = null
+    if (body.citada_id) {
+      const { data: q } = await db.from('wa_mensagens').select('id, externo_id, texto, tipo, direcao, jid, conversa_id').eq('id', String(body.citada_id)).maybeSingle()
+      if (q?.externo_id && q.conversa_id === conversa.id) citada = q
+    }
+    const resumoCitada = citada ? (citada.texto?.trim() || ROTULO[citada.tipo] || 'Mensagem').slice(0, 300) : null
+
+    // ---------------------------------------------------------------- arquivo
+    let bytes: Uint8Array | null = null
+    if (midia) {
+      if (canal.tipo === 'instagram') return json({ error: 'No Instagram, por enquanto o CRM só manda texto.' }, 400)
+      const { data: blob, error: eb } = await db.storage.from('wa-midia').download(midia.path)
+      if (eb || !blob) return json({ error: 'Não encontrei o arquivo enviado. Tente anexar de novo.' }, 400)
+      bytes = new Uint8Array(await blob.arrayBuffer())
+    }
 
     // ---------------------------------------------------------------- envia
     let externo: string | null = null
     if (canal.tipo === 'evolution') {
-      const r = await evo(`/message/sendText/${canal.instancia}`, {
-        method: 'POST',
-        body: JSON.stringify({ number: conversa.telefone, text: envio }),
-      })
+      const quoted = citada ? {
+        key: { id: citada.externo_id, remoteJid: citada.jid || `${conversa.telefone}@s.whatsapp.net`, fromMe: citada.direcao === 'saida' },
+        message: { conversation: resumoCitada ?? '' },
+      } : undefined
+      let r: any
+      if (midia && bytes && midia.tipo === 'audio') {
+        r = await evo(`/message/sendWhatsAppAudio/${canal.instancia}`, {
+          method: 'POST',
+          body: JSON.stringify({ number: conversa.telefone, audio: base64(bytes), ...(quoted ? { quoted } : {}) }),
+        })
+      } else if (midia && bytes) {
+        const tipoEvo: Record<string, string> = { imagem: 'image', video: 'video', documento: 'document' }
+        r = await evo(`/message/sendMedia/${canal.instancia}`, {
+          method: 'POST',
+          body: JSON.stringify({
+            number: conversa.telefone, mediatype: tipoEvo[midia.tipo], mimetype: midia.mime, media: base64(bytes),
+            caption: envio || undefined, fileName: midia.nome ?? undefined, ...(quoted ? { quoted } : {}),
+          }),
+        })
+      } else {
+        r = await evo(`/message/sendText/${canal.instancia}`, {
+          method: 'POST',
+          body: JSON.stringify({ number: conversa.telefone, text: envio, ...(quoted ? { quoted } : {}) }),
+        })
+      }
       externo = r?.key?.id ?? null
     } else if (canal.tipo === 'instagram') {
       // Instagram: resposta livre até 24 h da última mensagem; depois, até 7 dias com a marca HUMAN_AGENT
@@ -70,6 +120,7 @@ serve(async (req) => {
       const { data: seg } = await db.from('wa_segredos').select('meta_token').eq('canal_id', canal.id).maybeSingle()
       if (!seg?.meta_token) return json({ error: 'Falta o token neste canal do Instagram.' }, 400)
       const corpo: Record<string, unknown> = { recipient: { id: conversa.telefone }, message: { text: envio } }
+      if (citada) corpo.reply_to = { mid: citada.externo_id }
       if (idade > JANELA_MS) { corpo.messaging_type = 'MESSAGE_TAG'; corpo.tag = 'HUMAN_AGENT' }
       const r = await fetch(`${GRAPH}/me/messages?access_token=${encodeURIComponent(seg.meta_token)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
@@ -84,10 +135,30 @@ serve(async (req) => {
       }
       const { data: seg } = await db.from('wa_segredos').select('meta_token').eq('canal_id', canal.id).maybeSingle()
       if (!seg?.meta_token) return json({ error: 'Falta o token da Meta neste canal.' }, 400)
+      let conteudo: Record<string, unknown> = { type: 'text', text: { body: envio, preview_url: true } }
+      if (midia && bytes) {
+        if (midia.tipo === 'audio' && !/ogg|mpeg|mp4|aac|amr/.test(midia.mime)) {
+          return json({ error: 'A API oficial não aceita o áudio gravado pelo navegador (formato webm). Grave pelo celular ou envie um arquivo .ogg/.mp3.' }, 400)
+        }
+        // a Meta pede o arquivo antes (upload) e depois a mensagem com o id dele
+        const fd = new FormData()
+        fd.append('messaging_product', 'whatsapp')
+        fd.append('type', midia.mime)
+        fd.append('file', new Blob([bytes], { type: midia.mime }), midia.nome ?? 'arquivo')
+        const up = await fetch(`${GRAPH}/${canal.meta_phone_number_id}/media`, { method: 'POST', headers: { Authorization: `Bearer ${seg.meta_token}` }, body: fd })
+        const ud = await up.json().catch(() => ({}))
+        if (!up.ok || !ud?.id) return json({ error: `A Meta recusou o arquivo (código ${up.status}).` }, 400)
+        const tipoMeta: Record<string, string> = { imagem: 'image', video: 'video', audio: 'audio', documento: 'document' }
+        const t = tipoMeta[midia.tipo]
+        const obj: Record<string, unknown> = { id: ud.id }
+        if (envio && t !== 'audio') obj.caption = envio
+        if (t === 'document' && midia.nome) obj.filename = midia.nome
+        conteudo = { type: t, [t]: obj }
+      }
       const r = await fetch(`${GRAPH}/${canal.meta_phone_number_id}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${seg.meta_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messaging_product: 'whatsapp', to: conversa.telefone, type: 'text', text: { body: envio, preview_url: true } }),
+        body: JSON.stringify({ messaging_product: 'whatsapp', to: conversa.telefone, ...conteudo, ...(citada ? { context: { message_id: citada.externo_id } } : {}) }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) return json({ error: `A Meta recusou o envio (código ${r.status}). Confira se o número está ativo e se a conversa está dentro de 24 h.` }, 400)
@@ -96,10 +167,19 @@ serve(async (req) => {
 
     const { data: conv } = await db.from('wa_conversas').select('id, nao_lidas').eq('id', conversa.id).single()
     const r = await gravarMensagem(db, canal.id, conv, {
-      direcao: 'saida', tipo: 'texto', texto: envio, externo_id: externo, enviado_por: eu.id, status: 'enviada', origem: 'crm',
+      direcao: 'saida', tipo: midia?.tipo ?? 'texto', texto: envio || null, externo_id: externo, enviado_por: eu.id, status: 'enviada', origem: 'crm',
+      midia_path: midia?.path ?? null, midia_mime: midia?.mime ?? null, midia_nome: midia?.nome ?? null,
+      citada_externo_id: citada?.externo_id ?? null, citada_texto: resumoCitada, citada_de_mim: citada ? citada.direcao === 'saida' : null,
+      jid: canal.tipo === 'evolution' ? `${conversa.telefone}@s.whatsapp.net` : null,
     })
-    // o aviso da Evolution pode chegar antes: aí a mensagem já existe, só falta dizer quem mandou
-    if (r.repetida && r.id) await db.from('wa_mensagens').update({ enviado_por: eu.id, origem: 'crm' }).eq('id', r.id)
+    // o aviso da Evolution pode chegar antes: aí a mensagem já existe, só falta dizer quem mandou (e o arquivo/citação)
+    if (r.repetida && r.id) {
+      await db.from('wa_mensagens').update({
+        enviado_por: eu.id, origem: 'crm',
+        ...(midia ? { midia_path: midia.path, midia_mime: midia.mime, midia_nome: midia.nome } : {}),
+        ...(citada ? { citada_externo_id: citada.externo_id, citada_texto: resumoCitada, citada_de_mim: citada.direcao === 'saida' } : {}),
+      }).eq('id', r.id)
+    }
     // quem respondeu leu a conversa; sem responsável (Entrada) = assume; transferida = sai de "Transferidos"
     const patch: Record<string, unknown> = { nao_lidas: 0, transferida_em: null, situacao: 'aberta' }
     if (!conversa.responsavel_id) patch.responsavel_id = eu.id
@@ -110,6 +190,8 @@ serve(async (req) => {
     return json({ error: (e as Error).message ?? 'Erro inesperado.' }, 400)
   }
 })
+
+const ROTULO: Record<string, string> = { imagem: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio', documento: '📄 Documento', figurinha: 'Figurinha' }
 
 // Número de quem envia: o dela conectado (titular), senão um compartilhado conectado, senão o padrão.
 async function canalDeQuemEnvia(uid: string) {

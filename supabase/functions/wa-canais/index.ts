@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import {
-  admin, corsHeaders, EVENTOS_EVOLUTION, evo, EVO_KEY, EVO_URL, GRAPH, json, quemChama, telefoneCanonico, URL_PUBLICA, urlWebhookEvolution,
+  admin, corsHeaders, EVENTOS_EVOLUTION, evo, EVO_KEY, garantirWebhook, EVO_URL, GRAPH, json, quemChama, telefoneCanonico, URL_PUBLICA, urlWebhookEvolution,
 } from '../_shared/wa.ts'
 
 // Canais de WhatsApp (só admin, exceto "info", leituras e a reconexão: "qr" e "atualizar").
@@ -143,6 +143,8 @@ serve(async (req) => {
     if (acao === 'qr') {
       const c = await canalPorId()
       if (c.tipo !== 'evolution') return json({ error: 'Este canal não usa QR code.' }, 400)
+      // reconectar também atualiza os eventos do webhook (apagada/editada, 31/12/2026)
+      await garantirWebhook(c.instancia).catch((e) => console.error('webhook/set', e.message))
       const r = await evo(`/instance/connect/${c.instancia}`)
       const qr = r?.base64 ?? null
       const { data } = await db.from('wa_canais').update({ qrcode: qr, status: qr ? 'aguardando_qr' : c.status, ultimo_erro: null })
@@ -159,6 +161,7 @@ serve(async (req) => {
       const patch: Record<string, unknown> = { verificado_em: new Date().toISOString() }
       if (estado === 'open') {
         patch.status = 'conectado'; patch.qrcode = null; patch.ultimo_erro = null
+        await garantirWebhook(c.instancia).catch((e) => console.error('webhook/set', e.message))
         const lista = await evo(`/instance/fetchInstances?instanceName=${c.instancia}`).catch(() => null)
         const inst = Array.isArray(lista) ? lista[0] : lista
         const jid = inst?.ownerJid ?? inst?.instance?.owner ?? inst?.owner ?? ''

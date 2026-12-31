@@ -1,7 +1,9 @@
 import { atenderComIa } from '../_shared/ia.ts'
 import { transcrever } from '../_shared/stt.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { admin, conversaDo, deBase64, gravarMensagem, iguais, salvarMidia, segredoWebhookEvolution, telefoneCanonico } from '../_shared/wa.ts'
+import { admin, conversaDo, deBase64, evo, garantirWebhook, gravarMensagem, iguais, salvarMidia, segredoWebhookEvolution, telefoneCanonico } from '../_shared/wa.ts'
+import { bytesDe, decifrarEdicao, paraBase64, textoDaEdicao, textoEditado } from '../_shared/wa-edicao.ts'
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // Recebe os eventos da Evolution (WhatsApp por QR code). Só aceita quem traz ?k=<segredo>,
 // que a própria função wa-canais grava no webhook da instância (rede interna da stack).
@@ -9,17 +11,45 @@ import { admin, conversaDo, deBase64, gravarMensagem, iguais, salvarMidia, segre
 //  CONNECTION_UPDATE  → conectado / desconectado
 //  MESSAGES_UPSERT e SEND_MESSAGE → mensagem recebida ou enviada (também as mandadas pelo celular)
 //  MESSAGES_UPDATE    → entregue / lida
+//  MESSAGES_DELETE    → apagada "para todos" (marca a hora; o texto continua no CRM)
+//  MESSAGES_EDITED    → editada (troca o texto e guarda o anterior no histórico)
+// Reação vira emoji na bolha da mensagem (não é mensagem nova). Resposta (citação) guarda qual foi citada.
 
 const ok = () => new Response('ok')
 
 type MsgEvo = {
-  key?: { remoteJid?: string; remoteJidAlt?: string; senderPn?: string; fromMe?: boolean; id?: string }
+  key?: { remoteJid?: string; remoteJidAlt?: string; senderPn?: string; senderLid?: string; participant?: string; participantAlt?: string; fromMe?: boolean; id?: string }
   pushName?: string
   message?: Record<string, any>
   messageType?: string
   messageTimestamp?: number | string
   senderPn?: string
+  contextInfo?: Record<string, any>
 }
+
+/** contextInfo da mensagem (onde vem a citação): fica dentro do tipo, ou solto em versões da Evolution. */
+function contextoDe(d: MsgEvo): Record<string, any> | null {
+  const m = d.message ?? {}
+  for (const v of Object.values(m)) {
+    if (v && typeof v === 'object' && (v as any).contextInfo?.stanzaId) return (v as any).contextInfo
+  }
+  return d.contextInfo?.stanzaId ? d.contextInfo : null
+}
+
+/** Resumo curto de uma mensagem citada (texto, ou o tipo de mídia). */
+function resumoCitada(q: Record<string, any> | undefined): string | null {
+  if (!q) return null
+  const t = q.conversation ?? q.extendedTextMessage?.text ?? q.imageMessage?.caption ?? q.videoMessage?.caption ?? q.documentMessage?.caption
+  if (typeof t === 'string' && t.trim()) return t.slice(0, 300)
+  if (q.imageMessage) return '📷 Foto'
+  if (q.videoMessage) return '🎥 Vídeo'
+  if (q.audioMessage) return '🎤 Áudio'
+  if (q.documentMessage) return `📄 ${q.documentMessage.fileName ?? 'Documento'}`
+  if (q.stickerMessage) return 'Figurinha'
+  return null
+}
+
+const ORDEM_STATUS = ['pendente', 'enviada', 'entregue', 'lida']
 
 function tipoETexto(m: Record<string, any> = {}): { tipo: string; texto: string | null; mime?: string; nome?: string } {
   if (m.conversation) return { tipo: 'texto', texto: m.conversation }
@@ -64,6 +94,36 @@ serve(async (req) => {
   const { data: canal } = await db.from('wa_canais').select('*').eq('instancia', instancia).maybeSingle()
   if (!canal) return ok() // instância que não é nossa (ou já apagada)
 
+  /** Marca a mensagem como apagada "para todos" (guarda a hora; o texto continua no CRM). */
+  const marcarApagada = async (externoId: string) => {
+    await db.from('wa_mensagens').update({ apagada_em: new Date().toISOString() })
+      .eq('canal_id', canal.id).eq('externo_id', externoId).is('apagada_em', null)
+  }
+
+  /** Edição: o texto atual vira o novo e o anterior entra no histórico com a hora. */
+  const marcarEditada = async (externoId: string, novo: string, quandoSeg?: number) => {
+    const { data: alvo } = await db.from('wa_mensagens').select('id, texto, edicoes')
+      .eq('canal_id', canal.id).eq('externo_id', externoId).maybeSingle()
+    if (!alvo || alvo.texto === novo) return
+    const agora = quandoSeg && quandoSeg > 0 ? new Date(quandoSeg * 1000).toISOString() : new Date().toISOString()
+    const hist = Array.isArray(alvo.edicoes) ? alvo.edicoes : []
+    await db.from('wa_mensagens').update({ texto: novo, editada_em: agora, edicoes: [...hist, { texto: alvo.texto ?? '', ate: agora }] }).eq('id', alvo.id)
+  }
+
+  /** Reação: emoji na bolha da mensagem reagida; texto vazio = tirou a reação. */
+  const reagir = async (externoId: string, emoji: string, deMim: boolean) => {
+    const { data: alvo } = await db.from('wa_mensagens').select('id, reacoes')
+      .eq('canal_id', canal.id).eq('externo_id', externoId).maybeSingle()
+    if (!alvo) return
+    const de = deMim ? 'eu' : 'contato'
+    const lista = (Array.isArray(alvo.reacoes) ? alvo.reacoes : []).filter((r: any) => r?.de !== de)
+    if (emoji) lista.push({ emoji, de, em: new Date().toISOString() })
+    await db.from('wa_mensagens').update({ reacoes: lista.length ? lista : null }).eq('id', alvo.id)
+  }
+
+  const editarCifrada = (d: MsgEvo, secreta: any, alvoId: string, numero: string | null) =>
+    abrirEdicaoCifrada(db, canal, d, secreta, alvoId, numero, marcarEditada)
+
   try {
     if (evento === 'qrcode.updated') {
       const qr = ev.data?.qrcode?.base64 ?? ev.data?.base64 ?? null
@@ -79,6 +139,8 @@ serve(async (req) => {
           status: 'conectado', qrcode: null, ultimo_erro: null, verificado_em: new Date().toISOString(),
           ...(tel ? { telefone: telefoneCanonico(tel) } : {}),
         }).eq('id', canal.id)
+        // instância antiga: passa a receber apagada/editada também
+        await garantirWebhook(instancia).catch((e) => console.error('webhook/set', (e as Error).message))
       } else if (estado === 'close') {
         await db.from('wa_canais').update({ status: 'desconectado', verificado_em: new Date().toISOString() }).eq('id', canal.id)
       }
@@ -93,9 +155,36 @@ serve(async (req) => {
         const status = st === 'READ' || st === 'PLAYED' ? 'lida' : st === 'DELIVERY_ACK' ? 'entregue' : st === 'SERVER_ACK' ? 'enviada' : null
         if (id && status) {
           // não volta status (lida não vira entregue)
-          const ordem = ['pendente', 'enviada', 'entregue', 'lida']
+          const ordem = ORDEM_STATUS
           const { data: m } = await db.from('wa_mensagens').select('id, status').eq('canal_id', canal.id).eq('externo_id', id).maybeSingle()
           if (m && ordem.indexOf(status) > ordem.indexOf(m.status)) await db.from('wa_mensagens').update({ status }).eq('id', m.id)
+        }
+      }
+      return ok()
+    }
+
+    // -------- apagada "para todos" (messages.delete): marca a hora, não some --------
+    if (evento === 'messages.delete') {
+      const itens = Array.isArray(ev.data) ? ev.data : [ev.data]
+      for (const k of itens) {
+        const id: string = k?.id ?? k?.key?.id ?? k?.keyId ?? ''
+        if (id) await marcarApagada(id)
+      }
+      return ok()
+    }
+
+    // -------- editada (messages.edited): troca o texto e guarda o histórico --------
+    if (evento === 'messages.edited' || evento === 'messages.edit') {
+      const itens = Array.isArray(ev.data) ? ev.data : [ev.data]
+      for (const r of itens) {
+        const p = r?.protocolMessage ?? r?.message?.protocolMessage ?? r?.message?.editedMessage?.message?.protocolMessage ?? r
+        const id: string = p?.key?.id ?? ''
+        const novo = textoEditado(p?.editedMessage)
+        const ms = Number(p?.timestampMs ?? 0)
+        if (id && novo != null) await marcarEditada(id, novo, ms > 0 ? ms / 1000 : Number(r?.messageTimestamp ?? 0))
+        else if (r?.message?.secretEncryptedMessage) {
+          const sec = r.message.secretEncryptedMessage
+          if (sec.targetMessageKey?.id) await editarCifrada(r, sec, sec.targetMessageKey.id, numeroDe(r))
         }
       }
       return ok()
@@ -106,10 +195,41 @@ serve(async (req) => {
       for (const d of lista) {
         const jid = d?.key?.remoteJid ?? ''
         if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter')) continue
+        const saida = !!d.key?.fromMe
+        const msg = d.message ?? {}
+
+        // -------- edição cifrada (WhatsApp novo) --------
+        const secreta = msg.secretEncryptedMessage
+        if (secreta) {
+          const t = String(secreta.secretEncType ?? '')
+          const alvoId: string = secreta.targetMessageKey?.id ?? ''
+          if ((t === '2' || t === 'MESSAGE_EDIT') && alvoId) await editarCifrada(d, secreta, alvoId, numeroDe(d))
+          continue
+        }
+        // -------- apagar para todos / edição aberta, que chegam como mensagem de protocolo --------
+        const proto = msg.protocolMessage ?? msg.editedMessage?.message?.protocolMessage
+        if (proto) {
+          const t = String(proto.type ?? '')
+          if ((t === '0' || t === 'REVOKE') && proto.key?.id) await marcarApagada(proto.key.id)
+          else if ((t === '14' || t === 'MESSAGE_EDIT') && proto.key?.id) {
+            const novo = textoEditado(proto.editedMessage)
+            const ms = Number(proto.timestampMs ?? 0)
+            if (novo != null) await marcarEditada(proto.key.id, novo, ms > 0 ? ms / 1000 : Number(d.messageTimestamp ?? 0))
+          }
+          continue
+        }
+        // -------- reação: emoji na bolha da mensagem reagida --------
+        if (msg.reactionMessage) {
+          const r = msg.reactionMessage
+          if (r.key?.id) await reagir(r.key.id, String(r.text ?? ''), saida)
+          continue
+        }
+        // avisos internos do WhatsApp (chaves de grupo etc.) não são mensagem
+        if (msg.senderKeyDistributionMessage && Object.keys(msg).every((k) => ['senderKeyDistributionMessage', 'messageContextInfo'].includes(k))) continue
+
         const numero = numeroDe(d)
         if (!numero) { console.error('sem número (lid?)', jid); continue }
-        const saida = !!d.key?.fromMe
-        const { tipo, texto, mime, nome } = tipoETexto(d.message ?? {})
+        const { tipo, texto, mime, nome } = tipoETexto(msg)
         const conversa = await conversaDo(db, canal, numero, saida ? null : d.pushName ?? null, !saida)
 
         let midia_path: string | null = null
@@ -120,12 +240,35 @@ serve(async (req) => {
           catch (e) { console.error('mídia', (e as Error).message) }
         }
         const ts = Number(d.messageTimestamp ?? 0)
+        // resposta (citação): qual mensagem foi citada e quem tinha mandado
+        const ctx = contextoDe(d)
+        let citada_de_mim: boolean | null = null
+        if (ctx?.stanzaId) {
+          const { data: q } = await db.from('wa_mensagens').select('direcao').eq('canal_id', canal.id).eq('externo_id', ctx.stanzaId).maybeSingle()
+          citada_de_mim = q ? q.direcao === 'saida' : null
+        }
+        const seg = bytesDe(msg.messageContextInfo?.messageSecret)
+        const extras = {
+          citada_externo_id: ctx?.stanzaId ?? null,
+          citada_texto: ctx ? resumoCitada(ctx.quotedMessage) : null,
+          citada_de_mim,
+          segredo: seg ? paraBase64(seg) : null,
+          jid,
+        }
         const g = await gravarMensagem(db, canal.id, conversa, {
           direcao: saida ? 'saida' : 'entrada',
           tipo, texto, midia_path, midia_mime: mime ?? null, midia_nome: nome ?? null,
           externo_id: d.key?.id ?? null,
           quando: ts ? new Date(ts * 1000) : null,
+          ...extras,
         })
+        // enviada pelo CRM: a função wa-enviar gravou antes; completa o que só o WhatsApp sabe
+        if (g.repetida && g.id && (extras.segredo || extras.citada_externo_id)) {
+          const patch: Record<string, unknown> = { jid }
+          if (extras.segredo) patch.segredo = extras.segredo
+          if (extras.citada_externo_id) { patch.citada_externo_id = extras.citada_externo_id; patch.citada_texto = extras.citada_texto; patch.citada_de_mim = extras.citada_de_mim }
+          await db.from('wa_mensagens').update(patch).eq('id', g.id)
+        }
         // Áudio da família: transcreve (Gemini por padrão) e a transcrição fica na mensagem
         let ouviu = false
         if (!saida && !g.repetida && g.id && tipo === 'audio' && bytes) {
@@ -148,3 +291,49 @@ serve(async (req) => {
     return ok()
   }
 })
+
+// ------------------------------------------------------------------ edição cifrada
+/** LIDs (…@lid) que a Evolution conhece (com o nome do contato, ou todos): candidatos a remetente. */
+async function lidsConhecidos(instancia: string, nome: string | null): Promise<string[]> {
+  try {
+    const arr = await evo(`/chat/findContacts/${encodeURIComponent(instancia)}`, {
+      method: 'POST', body: JSON.stringify({ where: nome ? { pushName: nome } : {} }),
+    })
+    return (Array.isArray(arr) ? arr : []).map((c: any) => c?.remoteJid ?? c?.id ?? '').filter((j: string) => typeof j === 'string' && j.endsWith('@lid'))
+  } catch { return [] }
+}
+
+async function abrirEdicaoCifrada(
+  db: SupabaseClient, canal: any, d: MsgEvo, secreta: any, alvoId: string, numero: string | null,
+  marcarEditada: (id: string, novo: string, quandoSeg?: number) => Promise<void>,
+) {
+  const { data: alvo } = await db.from('wa_mensagens').select('segredo, jid, conversa_id').eq('canal_id', canal.id).eq('externo_id', alvoId).maybeSingle()
+  if (!alvo) return
+  let segredo = bytesDe(alvo.segredo)
+  if (!segredo) {
+    // mensagem que o CRM não guardou o segredo (ex.: anterior a 31/12): a Evolution guarda
+    try {
+      const r = await evo(`/chat/findMessages/${encodeURIComponent(canal.instancia)}`, {
+        method: 'POST', body: JSON.stringify({ where: { key: { id: alvoId } }, limit: 1 }),
+      })
+      const lista = r?.messages?.records ?? r?.records ?? (Array.isArray(r) ? r : [])
+      segredo = bytesDe(lista?.[0]?.message?.messageContextInfo?.messageSecret)
+    } catch { /* segue sem */ }
+  }
+  const dado = bytesDe(secreta.encPayload), iv = bytesDe(secreta.encIv)
+  if (!segredo || !dado || !iv) { console.error('edição: sem segredo/payload', alvoId); return }
+  const k = d.key ?? {}
+  const meu = canal.telefone ? `${String(canal.telefone).replace(/\D/g, '')}@s.whatsapp.net` : null
+  const base = [k.participant, k.participantAlt, k.remoteJid, k.remoteJidAlt, k.senderLid, k.senderPn, d.senderPn, alvo.jid,
+    numero ? `${numero}@s.whatsapp.net` : null, meu].filter((j): j is string => typeof j === 'string' && j.includes('@'))
+  let dec = await decifrarEdicao(segredo, alvoId, [...new Set(base)], dado, iv)
+  if (!dec) {
+    const extras = await lidsConhecidos(canal.instancia, d.pushName ?? null)
+    dec = await decifrarEdicao(segredo, alvoId, [...new Set([...extras, ...base])], dado, iv)
+  }
+  // último recurso: todos os LIDs que esta conexão conhece (quem edita é quem mandou)
+  if (!dec) dec = await decifrarEdicao(segredo, alvoId, await lidsConhecidos(canal.instancia, null), dado, iv, true)
+  const novo = dec ? textoDaEdicao(dec) : null
+  if (novo == null) { console.error('edição: não decifrou', alvoId, 'decifrou', !!dec); return }
+  await marcarEditada(alvoId, novo, Number(d.messageTimestamp ?? 0))
+}

@@ -255,6 +255,8 @@ export type WaConversa = {
   favorita?: boolean;
   silenciada_ate?: string | null;
   etiquetas?: string[];
+  /** bloqueada no WhatsApp do número (menu do botão direito) */
+  bloqueada?: boolean;
   contato?: { id: string; nome: string; crianca_nome: string | null } | null;
 };
 export type WaMensagem = {
@@ -273,6 +275,15 @@ export type WaMensagem = {
   created_at: string;
   origem?: 'crm' | 'celular' | 'ia' | null;
   transcricao?: string | null;
+  /** recursos do WhatsApp (31/12/2026): reação na bolha, apagada/editada com hora e histórico, resposta (citação) */
+  externo_id?: string | null;
+  reacoes?: { emoji: string; de: 'eu' | 'contato'; em?: string }[] | null;
+  apagada_em?: string | null;
+  editada_em?: string | null;
+  edicoes?: { texto: string; ate: string }[] | null;
+  citada_externo_id?: string | null;
+  citada_texto?: string | null;
+  citada_de_mim?: boolean | null;
 };
 export const STATUS_CANAL: Record<WaCanal['status'], string> = {
   desconectado: 'Desconectado', aguardando_qr: 'Aguardando leitura do QR', conectado: 'Conectado', erro: 'Com erro',
@@ -293,8 +304,14 @@ export const chamarFuncao = async <T = any>(nome: string, body: Record<string, u
 };
 
 export const contarNaoLidas = async () => {
-  const { data } = await crm.from('wa_conversas').select('nao_lidas').gt('nao_lidas', 0).eq('arquivada', false);
-  return ((data ?? []) as { nao_lidas: number }[]).reduce((s, c) => s + c.nao_lidas, 0);
+  const [{ data }, { data: prefs }] = await Promise.all([
+    crm.from('wa_conversas').select('id, nao_lidas').gt('nao_lidas', 0).eq('arquivada', false),
+    // silenciada ou arquivada por quem está logado (botão direito na conversa) não conta
+    crm.from('wa_conversa_prefs').select('conversa_id, arquivada, silenciada_ate'),
+  ]);
+  const fora = new Set(((prefs ?? []) as { conversa_id: string; arquivada: boolean; silenciada_ate: string | null }[])
+    .filter((p) => p.arquivada || (p.silenciada_ate && new Date(p.silenciada_ate).getTime() > Date.now())).map((p) => p.conversa_id));
+  return ((data ?? []) as { id: string; nao_lidas: number }[]).filter((c) => !fora.has(c.id)).reduce((s, c) => s + c.nao_lidas, 0);
 };
 
 // ------------------------------------------------------------------ Lead Ads da Meta

@@ -78,7 +78,17 @@ export async function evo(caminho: string, init: RequestInit = {}) {
 export async function urlWebhookEvolution() {
   return `http://api-gw:8000/functions/v1/wa-webhook-evolution?k=${await segredoWebhookEvolution()}`
 }
-export const EVENTOS_EVOLUTION = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'SEND_MESSAGE', 'CONNECTION_UPDATE', 'QRCODE_UPDATED']
+// MESSAGES_DELETE / MESSAGES_EDITED: apagada "para todos" e editada aparecem no CRM com a hora (31/12/2026)
+export const EVENTOS_EVOLUTION = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'MESSAGES_DELETE', 'MESSAGES_EDITED', 'SEND_MESSAGE', 'CONNECTION_UPDATE', 'QRCODE_UPDATED']
+
+/** Regrava o webhook da instância com a lista atual de eventos (instâncias antigas não tinham delete/edited). */
+export async function garantirWebhook(instancia: string) {
+  const url = await urlWebhookEvolution()
+  await evo(`/webhook/set/${instancia}`, {
+    method: 'POST',
+    body: JSON.stringify({ webhook: { enabled: true, url, byEvents: false, base64: true, events: EVENTOS_EVOLUTION } }),
+  })
+}
 
 // ------------------------------------------------------------------ mídia
 const EXT: Record<string, string> = {
@@ -187,6 +197,13 @@ export type NovaMensagem = {
   notificacao?: boolean
   /** quem mandou a de saída: CRM (pessoa da equipe), celular (direto no aparelho) ou IA */
   origem?: 'crm' | 'celular' | 'ia' | null
+  /** responde (cita) esta mensagem do WhatsApp */
+  citada_externo_id?: string | null
+  citada_texto?: string | null
+  citada_de_mim?: boolean | null
+  /** messageSecret (base64): abre a edição cifrada do WhatsApp novo */
+  segredo?: string | null
+  jid?: string | null
 }
 
 /** Grava a mensagem (ignora repetida pelo id do WhatsApp) e atualiza o resumo da conversa. */
@@ -211,6 +228,11 @@ export async function gravarMensagem(db: SupabaseClient, canalId: string, conver
     criado_em_whatsapp: quando.toISOString(),
     notificacao: m.notificacao ?? false,
     origem: m.direcao === 'saida' ? (m.origem ?? (m.enviado_por ? 'crm' : 'celular')) : null,
+    citada_externo_id: m.citada_externo_id ?? null,
+    citada_texto: m.citada_texto ?? null,
+    citada_de_mim: m.citada_de_mim ?? null,
+    segredo: m.segredo ?? null,
+    jid: m.jid ?? null,
   }).select('id').single()
   if (error) {
     if (error.code === '23505') return { id: null, repetida: true }

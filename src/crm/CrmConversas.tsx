@@ -4,17 +4,26 @@
 //  * responder ou "Assumir" tira da Entrada; transferir (com histórico); resolver/reabrir; etiquetas
 //  * Agente IA por conversa; autoria das mensagens (IA / Nome · CRM / Celular)
 //  * painel: ficha, Agenda (consultas do contato), registros, notas e tarefas do contato
+//  * recursos do WhatsApp (31/12/2026, trazidos do Vouti CRM): reação na bolha, apagada/editada com hora e histórico,
+//    figurinha no tamanho de figurinha, Responder (citar), botão direito na mensagem (copiar, responder, apagar para todos)
+//    e na conversa (arquivar, silenciar, fixar, não lida, favoritar, bloquear, limpar, apagar — por usuário),
+//    áudio com onda e ouvir antes de enviar, anexos pelo clipe / Ctrl+V / arrastar, lado a lado, com visualizador
 // Sem tempo real no servidor: a lista se atualiza a cada 8 s e a conversa aberta a cada 4 s.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
 import { LinkFicha } from './fichaLink';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle, ArrowDown, Bot, CalendarCheck, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, ClipboardList, Clock,
+  AlertCircle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Bot, CalendarCheck, CircleMinus, CircleSlash, Copy, Heart, HeartOff,
+  MessageSquare, MessageSquareDot, Mic, Paperclip, Pencil, Pin, PinOff, Reply, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, CircleCheck, ClipboardList, Clock,
   Columns3, History, Info, KeyRound, ListTodo, Lock, Mail, MessageCircle, MessageCirclePlus, NotebookPen, PanelRight, Phone, PhoneCall,
   RotateCcw, Search, Send, SendHorizontal, Smartphone, Smile, Tag, Trash2, UserCircle2, UserCog, UserPlus, UserRound, X,
 } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarMinhasCaixas } from './waPessoa';
+import { estaSilenciada, salvarPrefs, SEMPRE, useConversaPrefs, type ConversaPrefs } from './conversas/prefs';
+import { MenuContexto, type ItemMenu, type MenuAberto } from './conversas/MenuContexto';
+import { GravadorAudio } from './conversas/GravadorAudio';
+import { AnexosPendentes, tipoDoArquivo, type AnexoPendente } from './conversas/AnexosPendentes';
 import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
@@ -74,7 +83,9 @@ const formatar = (t: string): ReactNode[] => {
 const Midia = ({ m, url }: { m: WaMensagem; url?: string }) => {
   if (!m.midia_path) return m.tipo !== 'texto' && !m.texto ? <i className="cv-msg-tipo">[{m.tipo}]</i> : null;
   if (!url) return <i className="cv-msg-tipo">carregando {m.tipo}…</i>;
-  if (m.tipo === 'imagem' || m.tipo === 'figurinha') return <a href={url} target="_blank" rel="noreferrer"><img className="cv-msg-img" src={url} alt="Imagem" loading="lazy" /></a>;
+  // figurinha no tamanho de figurinha (como no WhatsApp), não de foto
+  if (m.tipo === 'figurinha') return <a href={url} target="_blank" rel="noreferrer"><img className="cv-msg-fig" src={url} alt="Figurinha" loading="lazy" /></a>;
+  if (m.tipo === 'imagem') return <a href={url} target="_blank" rel="noreferrer"><img className="cv-msg-img" src={url} alt="Imagem" loading="lazy" /></a>;
   if (m.tipo === 'audio') return <audio className="cv-msg-audio" controls src={url} preload="none" />;
   if (m.tipo === 'video') return <video className="cv-msg-img" controls src={url} preload="metadata" />;
   return <a className="cv-msg-doc" href={url} target="_blank" rel="noreferrer">📄 {m.midia_nome ?? 'Abrir documento'}</a>;
@@ -86,6 +97,25 @@ const Tique = ({ s }: { s: string }) => {
   if (s === 'lida') return <CheckCheck className="cv-tique lida" aria-label="lida" />;
   if (s === 'entregue') return <CheckCheck className="cv-tique" aria-label="entregue" />;
   return <Check className="cv-tique" aria-label="enviada" />;
+};
+
+const ROTULO_MIDIA: Record<string, string> = { imagem: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio', documento: '📄 Documento', figurinha: 'Figurinha', localizacao: '📍 Localização', contato: '👤 Contato' };
+/** Texto curto de uma mensagem (para citação). */
+const resumoMsg = (m: WaMensagem) => (m.texto?.trim() || (m.tipo === 'documento' && m.midia_nome ? `📄 ${m.midia_nome}` : ROTULO_MIDIA[m.tipo]) || 'Mensagem').slice(0, 300);
+const mesmoDia = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
+const horaDia = (iso: string, base: string) => `${horaMsg(iso)}${mesmoDia(iso, base) ? '' : ` de ${new Date(iso).toLocaleDateString('pt-BR')}`}`;
+
+/** Reação como no WhatsApp: pílula com os emojis encostada embaixo da bolha. */
+const Reacoes = ({ m }: { m: WaMensagem }) => {
+  const lista = (m.reacoes ?? []).filter((r) => r?.emoji);
+  if (!lista.length) return null;
+  const emojis = [...new Set(lista.map((r) => r.emoji))];
+  return (
+    <span className="cv-reacoes" title={lista.map((r) => `${r.emoji} ${r.de === 'eu' ? 'Nós' : 'Contato'}`).join('\n')}>
+      {emojis.map((e) => <span key={e}>{e}</span>)}
+      {lista.length > 1 && <small>{lista.length}</small>}
+    </span>
+  );
 };
 
 const Avatar = ({ nome, tam = 40 }: { nome: string; tam?: number }) => (
@@ -140,6 +170,20 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const pertoDoFim = useRef(true);
   const ultimaQtd = useRef(0);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const arquivoRef = useRef<HTMLInputElement>(null);
+  // recursos do WhatsApp (31/12/2026)
+  const prefs = useConversaPrefs(user?.id);
+  const [verArquivadas, setVerArquivadas] = useState(false);
+  const [soFavoritas, setSoFavoritas] = useState(false);
+  const [menu, setMenu] = useState<MenuAberto>(null);
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  const [respondendo, setRespondendo] = useState<WaMensagem | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const [anexos, setAnexos] = useState<AnexoPendente[]>([]);
+  const [enviandoArq, setEnviandoArq] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
+  const [apagadasLocais, setApagadasLocais] = useState<Record<string, string>>({});
+  const [historicoDe, setHistoricoDe] = useState<WaMensagem | null>(null);
 
   useEffect(() => { void carregarPessoas().then(setPessoas); }, []);
   const nomePessoa = useCallback((id: string | null | undefined) => (id ? pessoas.find((p) => p.user_id === id)?.nome ?? 'Alguém da equipe' : ''), [pessoas]);
@@ -187,6 +231,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
   useEffect(() => {
     setMensagens([]); ultimaQtd.current = 0; pertoDoFim.current = true; setNovas(0); setLonge(false); setErro(''); setEmojis(false);
+    setRespondendo(null); setGravando(false);
     if (!abertaId) return;
     void carregarMensagens(abertaId);
     void crm.from('wa_conversas').update({ nao_lidas: 0 }).eq('id', abertaId).then(() => {
@@ -243,7 +288,16 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const passaDono = (c: WaConversa) => escopo === 'todas' || c.responsavel_id === eu;
   const passaAgente = (c: WaConversa) => !ehAdmin || agente === 'todos' || (agente === 'ninguem' ? !c.responsavel_id : c.responsavel_id === agente);
   // quem não é da administração não vê conversa que é de outra pessoa (fora da caixa de um número em que atende)
-  const visiveis = useMemo(() => (conversas ?? []).filter((c) => !c.arquivada && (ehAdmin || !!canalId || !c.responsavel_id || c.responsavel_id === eu)), [conversas, ehAdmin, eu, canalId]);
+  // "Apagar conversa" (botão direito) tira da lista de quem pediu até chegar mensagem nova
+  const apagadaPraMim = (c: WaConversa) => {
+    const em = prefs[c.id]?.apagada_em;
+    return !!em && (!c.ultima_em || new Date(c.ultima_em) <= new Date(em));
+  };
+  const permitidas = useMemo(() => (conversas ?? []).filter((c) => !c.arquivada && !apagadaPraMim(c) && (ehAdmin || !!canalId || !c.responsavel_id || c.responsavel_id === eu)),
+    [conversas, ehAdmin, eu, canalId, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const arquivadas = useMemo(() => permitidas.filter((c) => prefs[c.id]?.arquivada), [permitidas, prefs]);
+  const visiveis = useMemo(() => permitidas.filter((c) => !!prefs[c.id]?.arquivada === verArquivadas && (!soFavoritas || !!prefs[c.id]?.favorita)),
+    [permitidas, prefs, verArquivadas, soFavoritas]);
   const naAba = (c: WaConversa, a: Aba) => {
     if (a === 'entrada') return naEntrada(c);
     if (!passaDono(c)) return false;
@@ -255,6 +309,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     .map((a) => [a, visiveis.filter((c) => passaAgente(c) && naAba(c, a)).length])) as Record<Aba, number>,
   [visiveis, escopo, agente]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const fixada = (c: WaConversa) => !!prefs[c.id]?.fixada;
   const lista = useMemo(() => {
     const t = busca.trim().toLowerCase();
     const dig = t.replace(/\D/g, '');
@@ -263,8 +318,8 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
       if (!t) return true;
       return [c.nome, c.contato?.nome, c.contato?.crianca_nome, c.ultima_mensagem, ...(c.etiquetas ?? [])].some((v) => v?.toLowerCase().includes(t))
         || (dig.length >= 4 && c.telefone.includes(dig));
-    }).sort((a, b) => new Date(b.ultima_em ?? 0).getTime() - new Date(a.ultima_em ?? 0).getTime());
-  }, [visiveis, busca, aba, escopo, agente]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).sort((a, b) => Number(fixada(b)) - Number(fixada(a)) || new Date(b.ultima_em ?? 0).getTime() - new Date(a.ultima_em ?? 0).getTime());
+  }, [visiveis, busca, aba, escopo, agente, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ehCrm) return <Navigate to="/app" replace />;
 
@@ -290,24 +345,30 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     if (outro) await crm.from('wa_transferencias').insert({ conversa_id: c.id, de_id: eu, para_id: para, nome: nomeConversa(c) });
   };
 
+  /** Para quem vai: a conversa aberta, ou o contato de uma conversa nova. */
+  const destino = () => (aberta ? { conversa_id: aberta.id } : { contato_id: novoContato?.id, ...(canalId ? { canal_id: canalId } : {}) });
+
   const enviar = async (e?: FormEvent) => {
     e?.preventDefault();
+    if (anexos.length) { void enviarAnexos(); return; }
     const msg = texto.trim();
     if (!msg) return;
     setErro(''); setEmojis(false);
     const conversaId = aberta?.id ?? null;
+    const citada = respondendo && !respondendo.id.startsWith('tmp-') ? respondendo : null;
     const tmp: WaMensagem = {
       id: `tmp-${Date.now()}`, conversa_id: conversaId ?? 'nova', direcao: 'saida', tipo: 'texto', texto: msg, midia_path: null,
       midia_mime: null, midia_nome: null, status: 'pendente', erro: null, enviado_por: eu || null, criado_em_whatsapp: null,
       created_at: new Date().toISOString(), origem: 'crm',
+      citada_externo_id: citada?.externo_id ?? null, citada_texto: citada ? resumoMsg(citada) : null, citada_de_mim: citada ? citada.direcao === 'saida' : null,
     };
     pertoDoFim.current = true;
     setMensagens((l) => [...l, tmp]);
-    setTexto('');
-    const r = await chamarFuncao<{ conversa_id: string }>('wa-enviar', conversaId ? { conversa_id: conversaId, texto: msg } : { contato_id: novoContato?.id, texto: msg, ...(canalId ? { canal_id: canalId } : {}) });
+    setTexto(''); setRespondendo(null);
+    const r = await chamarFuncao<{ conversa_id: string }>('wa-enviar', { ...destino(), texto: msg, ...(citada ? { citada_id: citada.id } : {}) });
     if (r.error) {
       setMensagens((l) => l.map((m) => (m.id === tmp.id ? { ...m, status: 'erro', erro: r.error ?? null } : m)));
-      setErro(r.error); setTexto(msg);
+      setErro(r.error); setTexto(msg); if (citada) setRespondendo(citada);
       return;
     }
     if (!conversaId && r.data?.conversa_id) {
@@ -316,7 +377,158 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
       void carregarMensagens(conversaId); void carregarLista();
     }
   };
-  const teclar = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(); } };
+  const teclar = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape' && respondendo) { e.preventDefault(); setRespondendo(null); return; }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(); }
+  };
+
+  // ---------------------------------------------------------------- arquivos (clipe, Ctrl+V, arrastar) e áudio
+  const adicionarAnexos = (files: File[]) => {
+    const novos: AnexoPendente[] = [];
+    for (const f of files) {
+      if (f.size > 100 * 1024 * 1024) { setAviso(`"${f.name}" passa de 100 MB.`); continue; }
+      // print colado vem como "image.png": ganha um nome com a hora
+      const file = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name)
+        ? new File([f], `print-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${f.name.split('.').pop()}`, { type: f.type })
+        : f;
+      novos.push({ id: crypto.randomUUID(), file, tipo: tipoDoArquivo(file), preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined });
+    }
+    if (novos.length) { setAnexos((a) => [...a, ...novos]); campo.current?.focus(); }
+  };
+  const removerAnexo = (id: string) => setAnexos((lista) => {
+    const a = lista.find((x) => x.id === id);
+    if (a?.preview) URL.revokeObjectURL(a.preview);
+    return lista.filter((x) => x.id !== id);
+  });
+  const limparAnexos = () => setAnexos((lista) => { lista.forEach((a) => a.preview && URL.revokeObjectURL(a.preview)); return []; });
+  const aoColar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const arquivos = Array.from(e.clipboardData?.files ?? []);
+    if (arquivos.length === 0) return; // texto cola normal
+    e.preventDefault();
+    adicionarAnexos(arquivos);
+  };
+
+  /** Sobe o arquivo (wa-midia/envios/<eu>/…) e pede para a função mandar pelo WhatsApp. */
+  const mandarArquivo = async (file: Blob, nome: string, tipo: string, legenda: string, citada: WaMensagem | null) => {
+    const ext = (nome.includes('.') ? nome.split('.').pop() : (file.type.split('/')[1] ?? 'bin').split(';')[0]) || 'bin';
+    const path = `envios/${eu}/${crypto.randomUUID()}.${ext.toLowerCase().slice(0, 8)}`;
+    const mime = (file.type || 'application/octet-stream').split(';')[0];
+    const { error: eu1 } = await crm.storage.from('wa-midia').upload(path, file, { contentType: mime, upsert: false });
+    if (eu1) return { error: 'Não foi possível subir o arquivo. Tente de novo.' };
+    return chamarFuncao<{ conversa_id: string }>('wa-enviar', {
+      ...destino(), texto: legenda, midia: { path, mime, nome, tipo }, ...(citada ? { citada_id: citada.id } : {}),
+    });
+  };
+  const depoisDeEnviar = async (conversaId?: string) => {
+    if (!aberta && conversaId) { await carregarLista(); setNovoContato(null); setParams({ c: conversaId }, { replace: true }); }
+    else if (aberta) { pertoDoFim.current = true; void carregarMensagens(aberta.id); void carregarLista(); }
+  };
+
+  // Envia os anexos em ordem; a legenda (o texto do campo) vai junto do primeiro. Se um falhar, ele fica na lista.
+  const enviarAnexos = async () => {
+    if (!anexos.length || enviandoArq) return;
+    setErro(''); setEnviandoArq(true);
+    let legenda = texto.trim();
+    let citada = respondendo && !respondendo.id.startsWith('tmp-') ? respondendo : null;
+    setTexto(''); setRespondendo(null);
+    let ultima: string | undefined;
+    for (const a of anexos) {
+      const r = await mandarArquivo(a.file, a.file.name, a.tipo, legenda, citada);
+      if (r.error) { setErro(`"${a.file.name}": ${r.error}`); continue; }
+      ultima = r.data?.conversa_id; legenda = ''; citada = null;
+      removerAnexo(a.id);
+    }
+    if (legenda) setTexto(legenda);
+    setEnviandoArq(false);
+    await depoisDeEnviar(ultima);
+  };
+
+  const enviarAudio = async (blob: Blob) => {
+    if (blob.size < 1000) { setAviso('Áudio muito curto.'); setGravando(false); return; }
+    setErro(''); setEnviandoArq(true);
+    const citada = respondendo && !respondendo.id.startsWith('tmp-') ? respondendo : null;
+    const ext = blob.type.includes('ogg') ? 'ogg' : 'webm';
+    const r = await mandarArquivo(blob, `audio-${Date.now()}.${ext}`, 'audio', '', citada);
+    setEnviandoArq(false);
+    if (r.error) { setErro(r.error); return; }
+    setGravando(false); setRespondendo(null);
+    await depoisDeEnviar(r.data?.conversa_id);
+  };
+
+  // ---------------------------------------------------------------- botão direito na mensagem
+  const responder = (m: WaMensagem) => { setRespondendo(m); setTimeout(() => campo.current?.focus(), 0); };
+  const apagarParaTodos = async (m: WaMensagem) => {
+    if (!window.confirm('Apagar para todos?\n\nA mensagem some do WhatsApp do contato. No CRM ela continua visível com a nota "Apagada às HH:MM".')) return;
+    const agora = new Date().toISOString();
+    setApagadasLocais((a) => ({ ...a, [m.id]: agora }));
+    const r = await chamarFuncao('wa-acoes', { acao: 'apagar', mensagem_id: m.id });
+    if (r.error) {
+      setApagadasLocais((a) => { const n = { ...a }; delete n[m.id]; return n; });
+      setAviso(r.error);
+    }
+  };
+  const menuMensagem = (e: RMouseEvent, m: WaMensagem) => {
+    e.preventDefault();
+    const txt = (m.texto ?? '').trim();
+    const apagada = !!(m.apagada_em || apagadasLocais[m.id]);
+    const provisoria = m.id.startsWith('tmp-');
+    const itens: ItemMenu[] = [
+      { rotulo: 'Responder', icone: <Reply />, desabilitado: provisoria || !m.externo_id, acao: () => responder(m) },
+      { rotulo: 'Copiar texto', icone: <Copy />, desabilitado: !txt, acao: () => { void navigator.clipboard.writeText(txt).then(() => setAviso('Texto copiado.')); } },
+    ];
+    if (m.direcao === 'saida' && canalAberta?.tipo === 'evolution') {
+      itens.push('sep', { rotulo: 'Apagar para todos', icone: <Trash2 />, perigo: true, desabilitado: apagada || provisoria || !m.externo_id, nota: apagada ? 'Já foi apagada.' : undefined, acao: () => void apagarParaTodos(m) });
+    }
+    setMenu({ x: e.clientX, y: e.clientY, itens });
+  };
+
+  // ---------------------------------------------------------------- botão direito na conversa (por usuário, como no WhatsApp)
+  const salvarPref = async (c: WaConversa, patch: ConversaPrefs, ok?: string) => {
+    try { await salvarPrefs(c.id, patch); if (ok) setAviso(ok); } catch { setAviso('Não foi possível salvar. Tente de novo.'); }
+  };
+  const bloquear = async (c: WaConversa) => {
+    const vai = !c.bloqueada;
+    if (vai && !window.confirm(`Bloquear ${nomeConversa(c)}?\n\nO contato não vai mais conseguir mandar mensagens nem ligar para este WhatsApp. Dá para desbloquear depois pelo mesmo menu.`)) return;
+    setAviso(vai ? 'Bloqueando…' : 'Desbloqueando…');
+    const r = await chamarFuncao('wa-acoes', { acao: 'bloquear', conversa_id: c.id, bloquear: vai });
+    if (r.error) { setAviso(r.error); return; }
+    setConversas((l) => (l ?? []).map((x) => (x.id === c.id ? { ...x, bloqueada: vai } : x)));
+    setAviso(vai ? 'Contato bloqueado.' : 'Contato desbloqueado.');
+  };
+  const menuConversa = (e: RMouseEvent, c: WaConversa) => {
+    e.preventDefault();
+    const p = prefs[c.id] ?? {};
+    const silenciar = (horas: number | null) => void salvarPref(c, { silenciada_ate: horas == null ? SEMPRE : new Date(Date.now() + horas * 3600_000).toISOString() }, 'Notificações silenciadas.');
+    const evolution = canalPor[c.canal_id]?.tipo === 'evolution';
+    const itens: ItemMenu[] = [
+      { rotulo: p.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa', icone: p.arquivada ? <ArchiveRestore /> : <Archive />,
+        acao: () => void salvarPref(c, { arquivada: !p.arquivada }, p.arquivada ? 'Conversa desarquivada.' : 'Conversa arquivada (só para você).') },
+      estaSilenciada(p)
+        ? { rotulo: 'Reativar notificações', icone: <Bell />, acao: () => void salvarPref(c, { silenciada_ate: null }, 'Notificações reativadas.') }
+        : { rotulo: 'Silenciar notificações', icone: <BellOff />, sub: [
+          { rotulo: 'Por 8 horas', acao: () => silenciar(8) },
+          { rotulo: 'Por 1 semana', acao: () => silenciar(24 * 7) },
+          { rotulo: 'Sempre', acao: () => silenciar(null) },
+        ] },
+      { rotulo: p.fixada ? 'Desafixar conversa' : 'Fixar conversa', icone: p.fixada ? <PinOff /> : <Pin />, acao: () => void salvarPref(c, { fixada: !p.fixada }) },
+      { rotulo: p.nao_lida ? 'Marcar como lida' : 'Marcar como não lida', icone: p.nao_lida ? <MessageSquare /> : <MessageSquareDot />, acao: () => void salvarPref(c, { nao_lida: !p.nao_lida }) },
+      { rotulo: p.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos', icone: p.favorita ? <HeartOff /> : <Heart />,
+        acao: () => void salvarPref(c, { favorita: !p.favorita }, p.favorita ? 'Removida dos favoritos.' : 'Adicionada aos favoritos.') },
+      'sep',
+      ...(evolution ? [{ rotulo: c.bloqueada ? 'Desbloquear' : 'Bloquear', icone: c.bloqueada ? <CircleSlash /> : <Ban />, perigo: !c.bloqueada, acao: () => void bloquear(c) } as ItemMenu] : []),
+      { rotulo: 'Limpar conversa', icone: <CircleMinus />, acao: () => {
+        if (!window.confirm('Limpar esta conversa?\n\nAs mensagens até agora somem da SUA tela. A conversa continua na lista e as próximas mensagens aparecem normalmente. Nada é apagado do celular nem do histórico do CRM.')) return;
+        void salvarPref(c, { limpa_em: new Date().toISOString() }, 'Conversa limpa.');
+      } },
+      { rotulo: 'Apagar conversa', icone: <Trash2 />, perigo: true, acao: () => {
+        if (!window.confirm(`Apagar a conversa com ${nomeConversa(c)}?\n\nEla sai da SUA lista e as mensagens até agora somem da sua tela. Se o contato mandar mensagem de novo, a conversa volta. Nada é apagado do celular nem do histórico do CRM.`)) return;
+        const agora = new Date().toISOString();
+        void salvarPref(c, { apagada_em: agora, limpa_em: agora, fixada: false, arquivada: false }, 'Conversa apagada da sua lista.');
+        if (c.id === abertaId) setParams({});
+      } },
+    ];
+    setMenu({ x: e.clientX, y: e.clientY, itens });
+  };
 
   const criarContato = async () => {
     if (!aberta) return;
@@ -335,7 +547,10 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     setAviso('Contato cadastrado no funil.');
   };
 
-  const abrir = (id: string) => { setNovoContato(null); setParams({ c: id }); };
+  const abrir = (id: string) => {
+    if (prefs[id]?.nao_lida) void salvarPrefs(id, { nao_lida: false }).catch(() => {});
+    setNovoContato(null); setParams({ c: id });
+  };
 
   // ---------------------------------------------------------------- sem canal
   if (canais && canais.length === 0) {
@@ -354,9 +569,20 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const desconectado = !!canalAberta && canalAberta.tipo === 'evolution' && canalAberta.status !== 'conectado';
   const donoCanal = canalAberta?.dono_id ? nomePessoa(canalAberta.dono_id) : null;
 
+  // reação antiga (era gravada como mensagem solta) não vira bolha; "Limpar conversa" esconde o que veio antes
+  const limpaEm = aberta ? prefs[aberta.id]?.limpa_em : null;
+  const naTela = mensagens.filter((m) => m.tipo !== 'reacao' && (!limpaEm || new Date(m.criado_em_whatsapp ?? m.created_at) > new Date(limpaEm)));
+  const porExterno = new Map(naTela.filter((m) => m.externo_id).map((m) => [m.externo_id as string, m]));
+  const irPara = (externo: string) => {
+    const alvo = porExterno.get(externo);
+    const el = alvo ? document.getElementById(`msg-${alvo.id}`) : null;
+    if (!el) { setAviso('A mensagem citada não está entre as carregadas.'); return; }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('cv-pisca'); setTimeout(() => el.classList.remove('cv-pisca'), 1600);
+  };
   const blocos: ({ dia: string } | { m: WaMensagem })[] = [];
   let diaAnt = '';
-  for (const m of mensagens) {
+  for (const m of naTela) {
     const d = diaMsg(m.criado_em_whatsapp ?? m.created_at);
     if (d !== diaAnt) { blocos.push({ dia: d }); diaAnt = d; }
     blocos.push({ m });
@@ -399,6 +625,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
               {([['minhas', 'Minhas'], ['todas', 'Todas']] as const).map(([v, r]) => (
                 <button key={v} type="button" aria-pressed={escopo === v} className={escopo === v ? 'sel' : ''} onClick={() => setEscopo(v)}>{r}</button>
               ))}
+              <button type="button" aria-pressed={soFavoritas} className={`cv-pil-fav ${soFavoritas ? 'sel' : ''}`} onClick={() => setSoFavoritas((v) => !v)} title="Só as favoritas"><Heart /> Favoritas</button>
             </div>
           )}
           {aba === 'transferidos' && (
@@ -422,6 +649,13 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
         </div>
 
         <div className="cv-itens">
+          {(verArquivadas || arquivadas.length > 0) && !(aba === 'transferidos' && subTransf === 'historico') && (
+            <button type="button" className="cv-arquivadas" onClick={() => setVerArquivadas((v) => !v)}>
+              {verArquivadas ? <ArrowLeft /> : <Archive />}
+              <span>{verArquivadas ? 'Voltar para as conversas' : 'Arquivadas'}</span>
+              {!verArquivadas && <small>{arquivadas.length}</small>}
+            </button>
+          )}
           {aba === 'transferidos' && subTransf === 'historico' ? (
             historico === null ? <p className="cv-vazio">Carregando…</p> : historico.length === 0 ? <p className="cv-vazio">Nenhuma transferência registrada ainda.</p> : historico.map((h) => (
               <button key={h.id} type="button" className="cv-hist" onClick={() => { setAba('abertas'); abrir(h.conversa_id); }}>
@@ -441,15 +675,28 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
             const canal = canalPor[c.canal_id];
             const dono = canal?.dono_id ?? null;
             const restante = canal?.tipo === 'meta' && c.ultima_entrada_em ? new Date(c.ultima_entrada_em).getTime() + JANELA_MS - Date.now() : null;
+            const p = prefs[c.id] ?? {};
+            const silenciada = estaSilenciada(p);
+            const limpa = !!p.limpa_em && !!c.ultima_em && new Date(c.ultima_em) <= new Date(p.limpa_em);
             return (
-              <button key={c.id} type="button" className={`cv-item ${tem ? 'nao-lida' : ''} ${c.id === abertaId ? 'aberta' : ''}`} onClick={() => abrir(c.id)}>
+              <button key={c.id} type="button" className={`cv-item ${tem || p.nao_lida ? 'nao-lida' : ''} ${c.id === abertaId ? 'aberta' : ''}`}
+                onClick={() => abrir(c.id)} onContextMenu={(e) => menuConversa(e, c)} title="Botão direito: arquivar, fixar, silenciar…">
                 <Avatar nome={nome} />
                 <span className="cv-item-corpo">
                   <span className="cv-item-l1">
                     <b>{nome}</b>
-                    <span className="cv-item-dir"><time>{horaLista(c.ultima_em)}</time>{tem && <span className="cv-badge">{c.nao_lidas}</span>}</span>
+                    <span className="cv-item-dir">
+                      <span className="cv-item-icones">
+                        {c.bloqueada && <Ban className="bloq" aria-label="Bloqueado" />}
+                        {silenciada && <BellOff aria-label="Silenciada" />}
+                        {p.favorita && <Heart className="fav" aria-label="Favorita" />}
+                        {p.fixada && <Pin className="pin" aria-label="Fixada" />}
+                      </span>
+                      <time>{horaLista(c.ultima_em)}</time>
+                      {tem ? <span className={`cv-badge ${silenciada ? 'mudo' : ''}`}>{c.nao_lidas}</span> : p.nao_lida && <span className="cv-badge-ponto" title="Marcada como não lida" />}
+                    </span>
                   </span>
-                  <span className="cv-previa">{c.modo === 'ia' && <Bot className="cv-mini" aria-label="IA atendendo" />}{c.ultima_mensagem || '—'}</span>
+                  <span className="cv-previa">{c.modo === 'ia' && <Bot className="cv-mini" aria-label="IA atendendo" />}{limpa ? '' : c.ultima_mensagem || '—'}</span>
                   <span className="cv-item-selos">
                     <CanalSelo tipo={canal?.tipo} />
                     {restante !== null && (restante > 0
@@ -468,7 +715,11 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
       </aside>
 
       {/* ============================================================ CONVERSA */}
-      <section className="cv-cartao cv-conversa" aria-label="Conversa">
+      <section className={`cv-cartao cv-conversa ${arrastando ? 'arrastando' : ''}`} aria-label="Conversa"
+        onDragOver={(e) => { if (mostrarConversa && canalAberta?.tipo !== 'instagram' && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastando(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastando(false); }}
+        onDrop={(e) => { if (!arrastando) return; e.preventDefault(); setArrastando(false); adicionarAnexos(Array.from(e.dataTransfer.files ?? [])); }}>
+        {arrastando && <div className="cv-soltar"><Paperclip /> Solte para anexar</div>}
         {!mostrarConversa ? (
           <div className="cv-nada"><MessageCircle aria-hidden="true" /><p>Selecione uma conversa para visualizar.</p></div>
         ) : (
@@ -485,16 +736,39 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
             <div className="cv-msgs" ref={msgsRef} onScroll={aoRolar}>
               {novoContato && !aberta && <p className="cv-dia"><span>Nova conversa com {novoContato.nome}. A primeira mensagem sai {canalId ? 'por este número' : 'pelo seu número (ou o padrão da clínica)'}.</span></p>}
               {aberta && mensagens.length === 0 && <p className="cv-dia"><span>Sem mensagens ainda.</span></p>}
-              {blocos.map((b, i) => ('dia' in b ? <p key={`d${i}`} className="cv-dia"><span>{b.dia}</span></p> : (
-                <div key={b.m.id} className={`cv-bolha ${b.m.direcao === 'saida' ? 'eu' : 'ela'}`}>
-                  {b.m.direcao === 'saida' && <span className="cv-autor">{autoria(b.m)}</span>}
-                  <Midia m={b.m} url={b.m.midia_path ? urls[b.m.midia_path] : undefined} />
-                  {b.m.texto && <span className="cv-texto">{formatar(b.m.texto)}</span>}
-                  {b.m.transcricao && <span className="cv-transcricao" title="Transcrição automática do áudio">“{b.m.transcricao}”</span>}
-                  <span className="cv-pe">{horaMsg(b.m.criado_em_whatsapp ?? b.m.created_at)}{b.m.direcao === 'saida' && <Tique s={b.m.status} />}</span>
-                  {b.m.status === 'erro' && b.m.erro && <span className="cv-msg-erro">{b.m.erro}</span>}
-                </div>
-              )))}
+              {blocos.map((b, i) => {
+                if ('dia' in b) return <p key={`d${i}`} className="cv-dia"><span>{b.dia}</span></p>;
+                const m = b.m;
+                const eu2 = m.direcao === 'saida';
+                const hora = m.criado_em_whatsapp ?? m.created_at;
+                const apagadaEm = m.apagada_em || apagadasLocais[m.id];
+                const citada = m.citada_externo_id ? porExterno.get(m.citada_externo_id) : undefined;
+                const deMimCitada = citada ? citada.direcao === 'saida' : !!m.citada_de_mim;
+                return (
+                  <div key={m.id} id={`msg-${m.id}`} onContextMenu={(e) => menuMensagem(e, m)}
+                    className={`cv-bolha ${eu2 ? 'eu' : 'ela'} ${m.tipo === 'figurinha' && !m.texto ? 'fig' : ''} ${m.reacoes?.length ? 'com-reacao' : ''}`}>
+                    {eu2 && <span className="cv-autor">{autoria(m)}</span>}
+                    {m.citada_externo_id && (
+                      <button type="button" className={`cv-citada ${deMimCitada ? 'minha' : ''}`} onClick={() => irPara(m.citada_externo_id as string)} title="Ir para a mensagem citada">
+                        <b>{deMimCitada ? 'Você' : titulo}</b>
+                        <span>{citada ? resumoMsg(citada) : m.citada_texto || 'Mensagem'}</span>
+                      </button>
+                    )}
+                    <Midia m={m} url={m.midia_path ? urls[m.midia_path] : undefined} />
+                    {m.texto && <span className="cv-texto">{formatar(m.texto)}</span>}
+                    {m.transcricao && <span className="cv-transcricao" title="Transcrição automática do áudio">“{m.transcricao}”</span>}
+                    <span className="cv-pe">{horaMsg(hora)}{eu2 && <Tique s={m.status} />}</span>
+                    {m.editada_em && (
+                      <button type="button" className="cv-nota-msg" onClick={() => setHistoricoDe(m)} title="Ver como era antes">
+                        <Pencil /> Editada às {horaDia(m.editada_em, hora)}{(m.edicoes?.length ?? 0) > 0 && <b> · ver histórico</b>}
+                      </button>
+                    )}
+                    {apagadaEm && <span className="cv-nota-msg"><Ban /> Apagada {eu2 ? '' : 'pelo contato '}às {horaDia(apagadaEm, hora)}</span>}
+                    {m.status === 'erro' && m.erro && <span className="cv-msg-erro">{m.erro}</span>}
+                    <Reacoes m={m} />
+                  </div>
+                );
+              })}
             </div>
             {(longe || novas > 0) && (
               <button type="button" className="cv-fim" onClick={irProFim} aria-label="Ir para o fim"><ArrowDown />{novas > 0 && <span>{novas}</span>}</button>
@@ -522,18 +796,44 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
             )}
             {erro && <p className="cv-erro" role="alert">{erro}</p>}
 
-            <form className="cv-compor" onSubmit={enviar}>
-              <div className="cv-ancora">
-                <button type="button" className="cv-ico-btn" aria-label="Emojis" aria-expanded={emojis} onClick={(e) => { e.stopPropagation(); setEmojis((v) => !v); }}><Smile /></button>
-                {emojis && (
-                  <div className="cv-emojis" onClick={(e) => e.stopPropagation()}>
-                    {EMOJIS.map((em) => <button key={em} type="button" onClick={() => { setTexto((t) => t + em); campo.current?.focus(); }}>{em}</button>)}
-                  </div>
-                )}
+            {respondendo && (
+              <div className="cv-respondendo">
+                <span>
+                  <b><Reply /> Respondendo a {respondendo.direcao === 'saida' ? 'você' : titulo}</b>
+                  <small>{resumoMsg(respondendo)}</small>
+                </span>
+                <button type="button" className="cv-ico-btn" aria-label="Cancelar resposta" title="Cancelar resposta (Esc)" onClick={() => setRespondendo(null)}><X /></button>
               </div>
-              <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar} placeholder="Escreva uma mensagem…" aria-label="Mensagem" />
-              <button type="submit" className="cv-enviar" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal /></button>
-            </form>
+            )}
+            <AnexosPendentes anexos={anexos} onRemover={removerAnexo} onLimpar={limparAnexos} onEnviar={() => void enviarAnexos()} enviando={enviandoArq} />
+
+            {gravando ? (
+              <div className="cv-compor">
+                <GravadorAudio onCancelar={() => setGravando(false)} onEnviar={enviarAudio} onErro={setAviso} enviando={enviandoArq} />
+              </div>
+            ) : (
+              <form className="cv-compor" onSubmit={enviar}>
+                <div className="cv-ancora">
+                  <button type="button" className="cv-ico-btn" aria-label="Emojis" aria-expanded={emojis} onClick={(e) => { e.stopPropagation(); setEmojis((v) => !v); }}><Smile /></button>
+                  {emojis && (
+                    <div className="cv-emojis" onClick={(e) => e.stopPropagation()}>
+                      {EMOJIS.map((em) => <button key={em} type="button" onClick={() => { setTexto((t) => t + em); campo.current?.focus(); }}>{em}</button>)}
+                    </div>
+                  )}
+                </div>
+                {canalAberta?.tipo !== 'instagram' && (
+                  <>
+                    <button type="button" className="cv-ico-btn" aria-label="Anexar arquivos" title="Anexar (também dá para colar com Ctrl+V ou arrastar para a conversa)" onClick={() => arquivoRef.current?.click()}><Paperclip /></button>
+                    <input ref={arquivoRef} type="file" multiple hidden onChange={(e) => { adicionarAnexos(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+                  </>
+                )}
+                <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclar} onPaste={aoColar}
+                  placeholder={anexos.length ? 'Adicione uma legenda (vai com o 1º anexo)…' : 'Escreva uma mensagem…'} aria-label="Mensagem" />
+                {texto.trim() || anexos.length || canalAberta?.tipo === 'instagram'
+                  ? <button type="submit" className="cv-enviar" aria-label="Enviar" disabled={(!texto.trim() && !anexos.length) || enviandoArq}><SendHorizontal /></button>
+                  : <button type="button" className="cv-enviar" aria-label="Gravar áudio" title="Gravar áudio" onClick={() => { setErro(''); setGravando(true); }}><Mic /></button>}
+              </form>
+            )}
           </>
         )}
       </section>
@@ -551,6 +851,30 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
       {nova && <NovaConversa fechar={() => setNova(false)} escolher={(id) => { setNova(false); setParams({ contato: id }); }} />}
       {aviso && <p className="cv-toast" role="status">{aviso}</p>}
+      <MenuContexto menu={menu} fechar={fecharMenu} />
+      {historicoDe && (
+        <div className="cv-gaveta-fundo centro" onClick={() => setHistoricoDe(null)}>
+          <div className="cv-modal" role="dialog" aria-modal="true" aria-label="Histórico da mensagem" onClick={(e) => e.stopPropagation()}>
+            <header><b>Histórico da mensagem</b><button type="button" className="cv-ico-btn" aria-label="Fechar" onClick={() => setHistoricoDe(null)}><X /></button></header>
+            {!(historicoDe.edicoes?.length) && <p className="cv-dica">O WhatsApp não deixou ler o texto anterior desta edição.</p>}
+            <ol className="cv-versoes">
+              {(historicoDe.edicoes ?? []).map((v, i) => {
+                const base = historicoDe.criado_em_whatsapp ?? historicoDe.created_at;
+                return (
+                  <li key={i}>
+                    <p>{v.texto || <i>(sem texto)</i>}</p>
+                    <small>{i === 0 ? `Original, enviada às ${horaDia(base, base)}` : `Versão ${i + 1}`} · trocada às {horaDia(v.ate, base)}</small>
+                  </li>
+                );
+              })}
+              <li className="atual">
+                <p>{historicoDe.texto}</p>
+                <small>Atual{historicoDe.editada_em ? ` · editada às ${horaDia(historicoDe.editada_em, historicoDe.criado_em_whatsapp ?? historicoDe.created_at)}` : ''}</small>
+              </li>
+            </ol>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
