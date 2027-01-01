@@ -24,13 +24,22 @@ const resumir = (niveis: number[], n: number) => {
   return out;
 };
 
-type Props = { onCancelar: () => void; onEnviar: (blob: Blob) => Promise<void> | void; onErro: (msg: string) => void; enviando?: boolean };
+// Rascunho de áudio por conversa (como no WhatsApp): trocou de conversa no meio da gravação ou antes
+// de enviar, o áudio fica guardado e volta quando a conversa é aberta de novo (até recarregar a página).
+type Rascunho = { blob: Blob; barras: number[]; duracao: number };
+const rascunhos = new Map<string, Rascunho>();
+export const temRascunhoAudio = (chave: string) => rascunhos.has(chave);
+export const apagarRascunhoAudio = (chave: string) => { rascunhos.delete(chave); };
 
-export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props) => {
-  const [fase, setFase] = useState<'gravando' | 'ouvindo'>('gravando');
+type Props = { chave?: string; onCancelar: () => void; onEnviar: (blob: Blob) => Promise<void> | void; onErro: (msg: string) => void; enviando?: boolean };
+
+export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }: Props) => {
+  const rascunhoInicial = chave ? rascunhos.get(chave) : undefined;
+  const [fase, setFase] = useState<'gravando' | 'ouvindo'>(rascunhoInicial ? 'ouvindo' : 'gravando');
   const [tempo, setTempo] = useState(0);
   const [aoVivo, setAoVivo] = useState<number[]>(() => Array(BARRAS).fill(0.05));
-  const [gravado, setGravado] = useState<{ blob: Blob; url: string; barras: number[]; duracao: number } | null>(null);
+  const [gravado, setGravado] = useState<{ blob: Blob; url: string; barras: number[]; duracao: number } | null>(
+    () => rascunhoInicial ? { ...rascunhoInicial, url: URL.createObjectURL(rascunhoInicial.blob) } : null);
   const [tocando, setTocando] = useState(false);
   const [posicao, setPosicao] = useState(0);
 
@@ -64,6 +73,7 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
 
   // começa a gravar assim que aparece
   useEffect(() => {
+    if (rascunhoInicial) return; // já tem áudio gravado desta conversa: não abre o microfone
     let vivo = true;
     (async () => {
       try {
@@ -115,9 +125,17 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
       vivo = false;
       finalizado.current = true;
       window.clearTimeout(vigia.current);
-      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-        recorderRef.current.onstop = null;
-        recorderRef.current.stop();
+      const rec = recorderRef.current;
+      if (rec && rec.state !== 'inactive') {
+        // saiu da conversa no meio da gravação: guarda o que foi gravado como rascunho
+        const duracao = (performance.now() - inicio.current) / 1000;
+        const barras = resumir(niveis.current, BARRAS);
+        rec.onstop = () => {
+          const blob = new Blob(pedacos.current, { type: tipoRef.current });
+          if (chave && blob.size >= 1000) rascunhos.set(chave, { blob, barras, duracao });
+        };
+        try { rec.requestData(); } catch { /* ignora */ }
+        rec.stop();
       }
       liberar();
     };
@@ -136,7 +154,9 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
     liberar();
     const blob = new Blob(pedacos.current, { type: tipoRef.current });
     if (blob.size < 1000) { onErroRef.current('Áudio muito curto.'); onCancelarRef.current(); return; }
-    setGravado({ blob, url: URL.createObjectURL(blob), barras: resumir(niveis.current, BARRAS), duracao });
+    const barras = resumir(niveis.current, BARRAS);
+    if (chave) rascunhos.set(chave, { blob, barras, duracao });
+    setGravado({ blob, url: URL.createObjectURL(blob), barras, duracao });
     setFase('ouvindo');
     if (enviarAoParar.current) void onEnviarRef.current(blob);
   };
@@ -163,6 +183,7 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
       recorderRef.current.stop();
     }
     liberar();
+    if (chave) rascunhos.delete(chave);
     onCancelar();
   };
 

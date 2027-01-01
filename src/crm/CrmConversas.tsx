@@ -22,7 +22,7 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarMinhasCaixas } from './waPessoa';
 import { estaSilenciada, salvarPrefs, SEMPRE, useConversaPrefs, type ConversaPrefs } from './conversas/prefs';
 import { MenuContexto, type ItemMenu, type MenuAberto } from './conversas/MenuContexto';
-import { GravadorAudio } from './conversas/GravadorAudio';
+import { GravadorAudio, temRascunhoAudio, apagarRascunhoAudio } from './conversas/GravadorAudio';
 import { AnexosPendentes, tipoDoArquivo, type AnexoPendente } from './conversas/AnexosPendentes';
 import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
@@ -178,7 +178,12 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const [menu, setMenu] = useState<MenuAberto>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   const [respondendo, setRespondendo] = useState<WaMensagem | null>(null);
-  const [gravando, setGravando] = useState(false);
+  // a gravação pertence a uma conversa; ao trocar, o áudio fica como rascunho dela
+  const [gravandoEm, setGravandoEm] = useState<string | null>(null);
+  const gravando = gravandoEm !== null && gravandoEm === (abertaId ?? 'nova');
+  const setGravando = (v: boolean) => setGravandoEm(v ? (abertaId ?? 'nova') : null);
+  const abertaRef = useRef(abertaId);
+  abertaRef.current = abertaId;
   const [anexos, setAnexos] = useState<AnexoPendente[]>([]);
   const [enviandoArq, setEnviandoArq] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -231,7 +236,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
   useEffect(() => {
     setMensagens([]); ultimaQtd.current = 0; pertoDoFim.current = true; setNovas(0); setLonge(false); setErro(''); setEmojis(false);
-    setRespondendo(null); setGravando(false);
+    setRespondendo(null); setGravandoEm(abertaId && temRascunhoAudio(abertaId) ? abertaId : null);
     if (!abertaId) return;
     void carregarMensagens(abertaId);
     void crm.from('wa_conversas').update({ nao_lidas: 0 }).eq('id', abertaId).then(() => {
@@ -444,18 +449,24 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   };
 
   const enviarAudio = async (blob: Blob) => {
-    if (blob.size < 1000) { setAviso('Áudio muito curto.'); setGravando(false); return; }
+    const chave = abertaId ?? 'nova';
+    if (blob.size < 1000) { setAviso('Áudio muito curto.'); apagarRascunhoAudio(chave); setGravando(false); return; }
     setErro(''); setEnviandoArq(true);
     const citada = respondendo && !respondendo.id.startsWith('tmp-') ? respondendo : null;
     const ext = blob.type.includes('ogg') ? 'ogg' : 'webm';
-    let r: Awaited<ReturnType<typeof mandarArquivo>>;
-    try { r = await mandarArquivo(blob, `audio-${Date.now()}.${ext}`, 'audio', '', citada); }
-    catch { setEnviandoArq(false); setErro('Não consegui enviar o áudio. Ele continua aqui: toque em enviar para tentar de novo.'); return; }
+    // tempo limite: nunca fica "enviando" para sempre sem avisar
+    const prazo = new Promise<{ error: string }>((r) => setTimeout(() => r({ error: 'A internet demorou demais para enviar o áudio.' }), 120000));
+    let r: Awaited<ReturnType<typeof mandarArquivo>> | { error: string };
+    try { r = await Promise.race([mandarArquivo(blob, `audio-${Date.now()}.${ext}`, 'audio', '', citada), prazo]); }
+    catch { r = { error: 'Falha de conexão ao enviar o áudio.' }; }
     setEnviandoArq(false);
-    if (r.error) { setErro(r.error); return; }
-    setGravando(false); setRespondendo(null);
-    await depoisDeEnviar(r.data?.conversa_id);
+    if (r.error) { setErro(`Áudio não enviado: ${r.error} Ele continua aqui para tentar de novo.`); return; }
+    apagarRascunhoAudio(chave);
+    if ((abertaRef.current ?? 'nova') === chave) setGravando(false);
+    setRespondendo(null);
+    await depoisDeEnviar((r as { data?: { conversa_id?: string } }).data?.conversa_id);
   };
+
 
   // ---------------------------------------------------------------- botão direito na mensagem
   const responder = (m: WaMensagem) => { setRespondendo(m); setTimeout(() => campo.current?.focus(), 0); };
@@ -811,7 +822,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
             {gravando ? (
               <div className="cv-compor">
-                <GravadorAudio key={abertaId ?? 'nenhuma'} onCancelar={() => setGravando(false)} onEnviar={enviarAudio} onErro={setAviso} enviando={enviandoArq} />
+                <GravadorAudio key={abertaId ?? 'nova'} chave={abertaId ?? 'nova'} onCancelar={() => setGravando(false)} onEnviar={enviarAudio} onErro={setAviso} enviando={enviandoArq} />
               </div>
             ) : (
               <form className="cv-compor" onSubmit={enviar}>
