@@ -44,6 +44,15 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
   const enviarAoParar = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tipoRef = useRef('audio/webm');
+  const finalizado = useRef(false);
+  const vigia = useRef<number>(0);
+  // sempre a versão mais nova das funções do pai (o onstop nasce no 1º render)
+  const onEnviarRef = useRef(onEnviar);
+  const onCancelarRef = useRef(onCancelar);
+  const onErroRef = useRef(onErro);
+  onEnviarRef.current = onEnviar;
+  onCancelarRef.current = onCancelar;
+  onErroRef.current = onErro;
 
   const liberar = () => {
     cancelAnimationFrame(raf.current);
@@ -69,15 +78,7 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
         pedacos.current = [];
         niveis.current = [];
         rec.ondataavailable = (e) => { if (e.data.size > 0) pedacos.current.push(e.data); };
-        rec.onstop = () => {
-          const duracao = (performance.now() - inicio.current) / 1000;
-          liberar();
-          const blob = new Blob(pedacos.current, { type: tipoRef.current });
-          if (enviarAoParar.current) { void onEnviar(blob); return; }
-          if (blob.size < 1000) { onErro('Áudio muito curto.'); onCancelar(); return; }
-          setGravado({ blob, url: URL.createObjectURL(blob), barras: resumir(niveis.current, BARRAS), duracao });
-          setFase('ouvindo');
-        };
+        rec.onstop = () => finalizar();
 
         // onda ao vivo: volume do microfone a cada quadro
         const ctx = new AudioContext();
@@ -112,6 +113,8 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
     })();
     return () => {
       vivo = false;
+      finalizado.current = true;
+      window.clearTimeout(vigia.current);
       if (recorderRef.current && recorderRef.current.state !== 'inactive') {
         recorderRef.current.onstop = null;
         recorderRef.current.stop();
@@ -123,14 +126,38 @@ export const GravadorAudio = ({ onCancelar, onEnviar, onErro, enviando }: Props)
 
   useEffect(() => () => { if (gravado) URL.revokeObjectURL(gravado.url); }, [gravado]);
 
+  // Fecha a gravação: vira a tela de "ouvir" (com o áudio pronto) e, se pediu, já envia.
+  // Se o envio falhar, o áudio continua ali para tentar de novo — nunca fica congelado em "gravando".
+  const finalizar = () => {
+    if (finalizado.current) return;
+    finalizado.current = true;
+    window.clearTimeout(vigia.current);
+    const duracao = (performance.now() - inicio.current) / 1000;
+    liberar();
+    const blob = new Blob(pedacos.current, { type: tipoRef.current });
+    if (blob.size < 1000) { onErroRef.current('Áudio muito curto.'); onCancelarRef.current(); return; }
+    setGravado({ blob, url: URL.createObjectURL(blob), barras: resumir(niveis.current, BARRAS), duracao });
+    setFase('ouvindo');
+    if (enviarAoParar.current) void onEnviarRef.current(blob);
+  };
+
   const parar = (enviar: boolean) => {
     enviarAoParar.current = enviar;
     const rec = recorderRef.current;
-    if (rec && rec.state !== 'inactive') rec.stop();
+    if (rec && rec.state !== 'inactive') {
+      try { rec.requestData(); } catch { /* ignora */ }
+      rec.stop();
+      // rede de segurança: se o navegador não avisar que parou, fecha com o que já foi gravado
+      vigia.current = window.setTimeout(finalizar, 1500);
+    } else {
+      finalizar();
+    }
   };
 
   const descartar = () => {
     audioRef.current?.pause();
+    finalizado.current = true;
+    window.clearTimeout(vigia.current);
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.onstop = null;
       recorderRef.current.stop();

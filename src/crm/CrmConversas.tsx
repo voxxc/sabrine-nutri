@@ -448,7 +448,9 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     setErro(''); setEnviandoArq(true);
     const citada = respondendo && !respondendo.id.startsWith('tmp-') ? respondendo : null;
     const ext = blob.type.includes('ogg') ? 'ogg' : 'webm';
-    const r = await mandarArquivo(blob, `audio-${Date.now()}.${ext}`, 'audio', '', citada);
+    let r: Awaited<ReturnType<typeof mandarArquivo>>;
+    try { r = await mandarArquivo(blob, `audio-${Date.now()}.${ext}`, 'audio', '', citada); }
+    catch { setEnviandoArq(false); setErro('Não consegui enviar o áudio. Ele continua aqui: toque em enviar para tentar de novo.'); return; }
     setEnviandoArq(false);
     if (r.error) { setErro(r.error); return; }
     setGravando(false); setRespondendo(null);
@@ -809,7 +811,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
 
             {gravando ? (
               <div className="cv-compor">
-                <GravadorAudio onCancelar={() => setGravando(false)} onEnviar={enviarAudio} onErro={setAviso} enviando={enviandoArq} />
+                <GravadorAudio key={abertaId ?? 'nenhuma'} onCancelar={() => setGravando(false)} onEnviar={enviarAudio} onErro={setAviso} enviando={enviandoArq} />
               </div>
             ) : (
               <form className="cv-compor" onSubmit={enviar}>
