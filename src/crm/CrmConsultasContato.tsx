@@ -6,7 +6,7 @@ import { carregarTiposConsulta, crm, dinheiro, STATUS_CONSULTA, TIPO_CONSULTA, t
 import { confirmar } from '@/lib/dialogo';
 
 export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa, iniciarAgendando = false, jaPaciente = false }: {
-  contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean; jaPaciente?: boolean;
+  contatoId: string; funilId: string | null; etapaId: string | null; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean; jaPaciente?: boolean;
 }) => {
   const { user } = useNpAuth();
   const [lista, setLista] = useState<CrmConsulta[]>([]);

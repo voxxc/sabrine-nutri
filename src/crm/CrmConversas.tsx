@@ -28,6 +28,7 @@ import { useFotoUrl, VerFoto } from './conversas/fotos';
 import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
+  patchDaEtapa, type CrmFunil,
 } from './crmClient';
 import { confirmar, avisar } from '@/lib/dialogo';
 
@@ -573,18 +574,15 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   const criarContato = async () => {
     if (!aberta) return;
     const cfg = await carregarConfig();
-    const funil = cfg.funis.find((f) => f.padrao && !f.arquivado) ?? cfg.funis[0];
-    const etapa = cfg.etapas.filter((x) => x.funil_id === funil?.id).sort((a, b) => a.ordem - b.ordem)[0];
     const origem = cfg.origens.find((o) => o.nome.toLowerCase() === 'whatsapp');
-    if (!funil || !etapa) { setAviso('Configure um funil antes (CRM › Configurações).'); return; }
     const { data, error } = await crm.from('crm_contatos').insert({
       nome: aberta.nome?.trim() || telefoneBonito(aberta.telefone), telefone: aberta.telefone,
-      funil_id: funil.id, etapa_id: etapa.id, origem_id: origem?.id ?? null, responsavel_id: aberta.responsavel_id ?? (eu || null), posicao: Date.now() / 1000,
+      origem_id: origem?.id ?? null, responsavel_id: aberta.responsavel_id ?? (eu || null),
     }).select('id, nome, crianca_nome').single();
     if (error || !data) { setAviso('Não foi possível cadastrar o contato.'); return; }
     await crm.from('wa_conversas').update({ contato_id: data.id }).eq('id', aberta.id);
     setConversas((l) => (l ?? []).map((c) => (c.id === aberta.id ? { ...c, contato_id: data.id, contato: data } : c)));
-    setAviso('Contato cadastrado no funil.');
+    setAviso('Contato cadastrado. Para entrar na pipeline, escolha a etapa em Funil.');
   };
 
   const abrir = (id: string) => {
@@ -949,6 +947,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
   const contatoId = conversa?.contato_id ?? contatoNovo?.id ?? null;
   const [contato, setContato] = useState<CrmContato | null>(null);
   const [etapas, setEtapas] = useState<CrmEtapa[]>([]);
+  const [funis, setFunis] = useState<CrmFunil[]>([]);
   const [origens, setOrigens] = useState<CrmOrigem[]>([]);
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
@@ -990,7 +989,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
   }, [contatoId, conversa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void recarregar(); }, [recarregar]);
   useEffect(() => {
-    void carregarConfig().then((cfg) => { setEtapas(cfg.etapas); setOrigens(cfg.origens); });
+    void carregarConfig().then((cfg) => { setEtapas(cfg.etapas); setFunis(cfg.funis); setOrigens(cfg.origens); });
     void carregarTiposConsulta().then(setTipos);
   }, []);
   useEffect(() => {
@@ -1030,12 +1029,12 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
     setEtq('');
   };
   const moverEtapa = async (etapaId: string) => {
-    if (!contato || etapaId === contato.etapa_id) return;
-    const antes = contato;
-    setContato({ ...contato, etapa_id: etapaId });
-    const { error } = await crm.from('crm_contatos').update({ etapa_id: etapaId }).eq('id', contato.id);
-    if (error) { setContato(antes); avisar('Não foi possível mudar a etapa.'); return; }
-    avisar(`Etapa: ${etapas.find((x) => x.id === etapaId)?.nome ?? ''}`); void recarregar();
+    if (!contato || etapaId === (contato.etapa_id ?? '')) return;
+    const antes = contato; const nova = etapas.find((x) => x.id === etapaId) ?? null;
+    setContato({ ...contato, funil_id: nova?.funil_id ?? null, etapa_id: nova?.id ?? null });
+    const { error } = await crm.from('crm_contatos').update(await patchDaEtapa(nova)).eq('id', contato.id);
+    if (error) { setContato(antes); avisar('Não foi possível mudar o funil.'); return; }
+    avisar(nova ? `Na pipeline, em ${nova.nome}.` : 'Saiu da pipeline.'); void recarregar();
   };
   const abrirAgendar = () => {
     const d = new Date(Date.now() + 86_400_000);
@@ -1074,7 +1073,8 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
   const registros = eventos.filter((e) => e.tipo !== 'nota');
   const resolvida = conversa?.situacao === 'resolvida';
   const etapa = etapas.find((x) => x.id === contato?.etapa_id);
-  const etapasDoFunil = etapas.filter((x) => x.funil_id === contato?.funil_id).sort((a, b) => a.ordem - b.ordem);
+  const funisVisiveis = funis.filter((x) => !x.arquivado || x.id === contato?.funil_id);
+  const etapasDe = (funil: string) => etapas.filter((x) => x.funil_id === funil).sort((a, b) => a.ordem - b.ordem);
   const origem = contato ? origemDe(contato, origens).nome : null;
   const pendentes = programadas.filter((p) => p.status === 'pendente');
   const nomeTipo = (t: string) => tipos.find((x) => x.codigo === t)?.nome ?? (t === 'primeira' ? 'Primeira consulta' : t);
@@ -1101,7 +1101,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
 
         {contatoId && (
           <div className="cv-ctrl-botoes">
-            <LinkFicha className="cv-btn largo" id={contatoId}><UserRound /> Abrir ficha do lead</LinkFicha>
+            <LinkFicha className="cv-btn largo" id={contatoId}><UserRound /> {etapa ? 'Abrir ficha do lead' : 'Abrir ficha'}</LinkFicha>
             {tel && <a className="cv-btn largo" href={`tel:+${String(tel).replace(/\D/g, '')}`}><PhoneCall /> Iniciar ligação</a>}
             <div className="cv-ancora" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="cv-btn largo" aria-expanded={menuConsulta} onClick={() => setMenuConsulta((v) => !v)}>
@@ -1151,11 +1151,14 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
             </select>
           </label>
           {conversa.responsavel_id !== eu && <button type="button" className="cv-link" onClick={() => void transferir(conversa, eu)}>Atribuir para mim</button>}
-          {contato && etapasDoFunil.length > 0 && (
+          {contato && funisVisiveis.length > 0 && (
             <label className="cv-btn largo cv-select">
               <Columns3 />
-              <select value={contato.etapa_id} onChange={(e) => void moverEtapa(e.target.value)} aria-label="Funil (mover etapa)">
-                {etapasDoFunil.map((x) => <option key={x.id} value={x.id}>Funil: {x.nome}</option>)}
+              <select value={contato.etapa_id ?? ''} onChange={(e) => void moverEtapa(e.target.value)} aria-label="Funil (mover etapa)">
+                <option value="">Funil: Nenhum</option>
+                {funisVisiveis.length === 1
+                  ? etapasDe(funisVisiveis[0].id).map((x) => <option key={x.id} value={x.id}>Funil: {x.nome}</option>)
+                  : funisVisiveis.map((f) => <optgroup key={f.id} label={f.nome}>{etapasDe(f.id).map((x) => <option key={x.id} value={x.id}>Funil: {x.nome}</option>)}</optgroup>)}
               </select>
             </label>
           )}

@@ -68,9 +68,9 @@ const CrmFunil = () => {
   const resumo = useMemo(() => {
     const tipo = Object.fromEntries(colunas.map((e) => [e.id, e.tipo]));
     const todos = contatos ?? [];
-    const abertos = todos.filter((c) => tipo[c.etapa_id] === 'aberta');
-    const ganhos = todos.filter((c) => tipo[c.etapa_id] === 'ganho');
-    const perdidos = todos.filter((c) => tipo[c.etapa_id] === 'perdido');
+    const abertos = todos.filter((c) => tipo[c.etapa_id ?? ''] === 'aberta');
+    const ganhos = todos.filter((c) => tipo[c.etapa_id ?? ''] === 'ganho');
+    const perdidos = todos.filter((c) => tipo[c.etapa_id ?? ''] === 'perdido');
     const novos30 = todos.filter((c) => (diasDesde(c.created_at) ?? 99) <= 30).length;
     const mes = new Date(); mes.setDate(1); mes.setHours(0, 0, 0, 0);
     const ganhosMes = ganhos.filter((c) => c.fechado_em && new Date(c.fechado_em) >= mes);

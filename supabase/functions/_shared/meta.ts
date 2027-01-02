@@ -79,14 +79,22 @@ export async function processarLead(db: SupabaseClient, conexao: Conexao, lead: 
   const resumoRespostas = c.respostas.filter((r) => !['Nome', 'Sobrenome', 'Telefone', 'E-mail'].includes(r.campo))
     .map((r) => `${r.campo}: ${r.valor}`).join('\n')
   let novo = false
-  if (!contatoId) {
+  // contato que já existe mas está fora do funil (só conversava): o lead da Meta coloca ele na pipeline
+  const foraDoFunil = contatoId
+    ? !!(await db.from('crm_contatos').select('id').eq('id', contatoId).is('etapa_id', null).is('arquivado_em', null).maybeSingle()).data
+    : false
+  if (!contatoId || foraDoFunil) {
     let funil = conexao.funil_id
     let etapa = conexao.etapa_id
     if (!funil) funil = (await db.from('crm_funis').select('id').eq('padrao', true).maybeSingle()).data?.id ?? null
     if (funil && (!etapa || !(await db.from('crm_etapas').select('id').eq('id', etapa).eq('funil_id', funil).maybeSingle()).data)) {
       etapa = (await db.from('crm_etapas').select('id').eq('funil_id', funil).order('ordem').limit(1).maybeSingle()).data?.id ?? null
     }
-    if (funil && etapa) {
+    if (funil && etapa && contatoId) {
+      const { data: ult } = await db.from('crm_contatos').select('posicao').eq('etapa_id', etapa).order('posicao', { ascending: false }).limit(1)
+      const { error } = await db.from('crm_contatos').update({ funil_id: funil, etapa_id: etapa, posicao: ((ult?.[0]?.posicao as number | undefined) ?? 0) + 1000 }).eq('id', contatoId)
+      if (error) console.error('lead → funil', error.message)
+    } else if (funil && etapa) {
       const { data: origemRow } = await db.from('crm_origens').select('id').or('nome.ilike.%meta%,nome.ilike.%anúncio%,nome.ilike.%anuncio%').limit(1)
       const { data: ult } = await db.from('crm_contatos').select('posicao').eq('etapa_id', etapa).order('posicao', { ascending: false }).limit(1)
       const { data: novoC, error } = await db.from('crm_contatos').insert({

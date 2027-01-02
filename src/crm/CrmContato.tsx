@@ -10,6 +10,7 @@ import {
   OFF_TRAFEGO, carregarConfig, carregarPessoas, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, linkWhatsApp,
   numeroOuNulo, telefoneBonito, telefoneCanonico,
   type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
+  patchDaEtapa,
 } from './crmClient';
 import { confirmar } from '@/lib/dialogo';
 
@@ -82,7 +83,8 @@ const CrmContato = () => {
   }
 
   const etapa = etapas.find((e) => e.id === c.etapa_id);
-  const etapasDoFunil = etapas.filter((e) => e.funil_id === c.funil_id).sort((a, b) => a.ordem - b.ordem);
+  const funilVisto = c.funil_id ?? (funis.find((f) => f.padrao && !f.arquivado) ?? funis[0])?.id;
+  const etapasDoFunil = etapas.filter((e) => e.funil_id === funilVisto).sort((a, b) => a.ordem - b.ordem);
   const wa = linkWhatsApp(c.telefone);
   const campo = (k: keyof Form) => ({
     value: form[k],
@@ -124,11 +126,8 @@ const CrmContato = () => {
     setSalvando(false);
   };
 
-  const mudarEtapa = async (etapaId: string) => {
-    // coloca no fim da nova coluna
-    const { data } = await crm.from('crm_contatos').select('posicao').eq('etapa_id', etapaId).order('posicao', { ascending: false }).limit(1);
-    const ult = ((data ?? [])[0] as { posicao: number } | undefined)?.posicao;
-    await mudar({ etapa_id: etapaId, posicao: (ult ?? 0) + 1000 }, 'Etapa alterada.');
+  const mudarEtapa = async (etapaId: string | null) => {
+    await mudar(await patchDaEtapa(etapas.find((x) => x.id === etapaId) ?? null), etapaId ? 'Etapa alterada.' : 'Saiu da pipeline.');
   };
 
   const registrar = async (e: FormEvent) => {
@@ -198,6 +197,7 @@ const CrmContato = () => {
               {etapa && <span className="crm-etapa-atual"><CorEtapa cor={etapa.cor} />{etapa.nome}</span>}
             </div>
             <div className="crm-etapas-trilho" role="group" aria-label="Mudar etapa">
+              <button type="button" className="crm-etapa-btn" aria-pressed={!c.etapa_id} onClick={() => c.etapa_id && void mudarEtapa(null)}>Nenhum</button>
               {etapasDoFunil.map((e) => (
                 <button key={e.id} type="button" className={`crm-etapa-btn ${e.tipo}`} aria-pressed={e.id === c.etapa_id} onClick={() => e.id !== c.etapa_id && void mudarEtapa(e.id)}>
                   <CorEtapa cor={e.cor} />{e.nome}
@@ -211,7 +211,7 @@ const CrmContato = () => {
                   {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}
                 </select>
               </label>
-              {funis.filter((f) => !f.arquivado).length > 1 && (
+              {c.funil_id && funis.filter((f) => !f.arquivado).length > 1 && (
                 <label className="cx-campo"><span>Funil</span>
                   <select className="cx-input" value={c.funil_id} onChange={(e) => {
                     const prim = etapas.filter((x) => x.funil_id === e.target.value).sort((a, b) => a.ordem - b.ordem)[0];

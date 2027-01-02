@@ -248,7 +248,7 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
               {!selEvo.vinculada && (
                 <div className="eqw-caixa">
                   <div className="eqw-caixa-cab"><b>Comportamento deste número</b></div>
-                  <label className="crm-check"><input type="checkbox" checked={selEvo.criar_contato} onChange={(e) => void ajustar(selEvo, { criar_contato: e.target.checked })} /> Número novo que escrever vira contato no funil, com {primeiroNome(pessoa.nome)} como responsável</label>
+                  <label className="crm-check"><input type="checkbox" checked={selEvo.criar_contato} onChange={(e) => void ajustar(selEvo, { criar_contato: e.target.checked })} /> Número novo que escrever vira contato (fora da pipeline), com {primeiroNome(pessoa.nome)} como responsável</label>
                   <label className="crm-check"><input type="checkbox" checked={selEvo.padrao} disabled={selEvo.padrao} onChange={() => void ajustar(selEvo, { padrao: true })} /> Padrão da clínica para conversas novas (quem não tem número próprio envia por ele)</label>
                   <p className="eqw-dica">As conversas deste número ficam numa caixa própria no menu de {primeiroNome(pessoa.nome)}{selEvo.compartilhado ? ' e de quem compartilha' : ''}. O nome do botão e a assinatura ficam na aba <button type="button" className="crm-link" onClick={() => { setCfgId(selEvo.id); setAba('config'); }}>Config.</button></p>
                   <button type="button" className="crm-link eqw-tirar" disabled={ocupado} onClick={() => void tirarTitular(selEvo)}>Deixar este número sem titular</button>

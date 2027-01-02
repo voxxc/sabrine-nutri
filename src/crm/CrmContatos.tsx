@@ -46,7 +46,7 @@ const CrmContatos = () => {
     const tDig = t.replace(/\D/g, '');
     return (contatos ?? []).filter((c) => {
       if (arquivados && !c.arquivado_em) return false;
-      if (etapa && c.etapa_id !== etapa) return false;
+      if (etapa && (c.etapa_id ?? 'sem') !== etapa) return false;
       if (origem && origemDe(c, origens).id !== origem) return false;
       if (!t) return true;
       return [c.nome, c.crianca_nome, c.email, c.queixa, c.cidade].some((v) => v?.toLowerCase().includes(t))
@@ -60,7 +60,7 @@ const CrmContatos = () => {
     const cab = ['Nome', 'Telefone', 'E-mail', 'Cidade', 'Criança', 'Nascimento', 'Queixa', 'Origem', 'Indicado por', 'Funil', 'Etapa', 'Responsável', 'Valor previsto', 'Valor fechado', 'Criado em'];
     const linhas = lista.map((c) => [
       c.nome, telefoneBonito(c.telefone), c.email, c.cidade, c.crianca_nome, c.crianca_nascimento, c.queixa,
-      origemDe(c, origens).nome, c.indicado_por, funilNome[c.funil_id], etapaPor[c.etapa_id]?.nome,
+      origemDe(c, origens).nome, c.indicado_por, funilNome[c.funil_id ?? ''] ?? 'Nenhum', etapaPor[c.etapa_id ?? '']?.nome,
       c.responsavel_id ? pessoaNome[c.responsavel_id] : '', c.valor_previsto, c.valor_fechado, c.created_at.slice(0, 10),
     ]);
     const blob = new Blob([`﻿${csv([cab, ...linhas])}`], { type: 'text/csv;charset=utf-8' });
@@ -86,6 +86,7 @@ const CrmContatos = () => {
         <input className="cx-input crm-busca" type="search" placeholder="Buscar por nome, criança, telefone, cidade…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
         <select className="cx-input" value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Etapa">
           <option value="">Todas as etapas</option>
+          <option value="sem">Nenhum funil</option>
           {funis.map((f) => (
             <optgroup key={f.id} label={f.nome}>
               {etapas.filter((e) => e.funil_id === f.id).sort((a, b) => a.ordem - b.ordem).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
@@ -105,7 +106,7 @@ const CrmContatos = () => {
       ) : lista.length === 0 ? (
         <article className="cx-card">
           <h3>{contatos.length ? 'Nenhum contato com esse filtro' : 'Nenhum contato ainda'}</h3>
-          <p>{contatos.length ? 'Mude a busca ou os filtros.' : 'Cadastre o primeiro contato. Ele aparece no funil, na primeira etapa.'}</p>
+          <p>{contatos.length ? 'Mude a busca ou os filtros.' : 'Cadastre o primeiro contato. Se quiser, já escolha a etapa dele na pipeline.'}</p>
         </article>
       ) : (
         <div className="cx-card crm-tabela-wrap">
@@ -115,13 +116,13 @@ const CrmContatos = () => {
             </thead>
             <tbody>
               {lista.map((c) => {
-                const e = etapaPor[c.etapa_id];
+                const e = etapaPor[c.etapa_id ?? ''];
                 return (
                   <tr key={c.id}>
                     <td className="nome"><LinkFicha id={c.id}>{c.nome}</LinkFicha></td>
                     <td>{c.crianca_nome ?? '—'}{c.crianca_nascimento ? <small> · {idadeTexto(c.crianca_nascimento)}</small> : null}</td>
                     <td>{telefoneBonito(c.telefone) || '—'}</td>
-                    <td>{e ? <span className="crm-etapa-atual"><CorEtapa cor={e.cor} />{e.nome}</span> : '—'}</td>
+                    <td>{e ? <span className="crm-etapa-atual"><CorEtapa cor={e.cor} />{e.nome}</span> : 'Nenhum'}</td>
                     <td>{origemDe(c, origens).nome}</td>
                     <td>{c.responsavel_id ? pessoaNome[c.responsavel_id] ?? '—' : '—'}</td>
                     <td>{dataCurta(c.created_at)}</td>
@@ -136,7 +137,7 @@ const CrmContatos = () => {
 
       {novo && (
         <CrmNovoContato
-          funis={funis} etapas={etapas} origens={origens} pessoas={pessoas}
+          funis={funis} etapas={etapas} origens={origens} pessoas={pessoas} podeSemFunil
           aoFechar={() => setNovo(false)}
           aoCriar={(c) => { setNovo(false); setContatos((l) => [c, ...(l ?? [])]); }}
         />

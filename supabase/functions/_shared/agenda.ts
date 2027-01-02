@@ -126,7 +126,7 @@ export async function profissionalPadrao(db: SupabaseClient) {
 /** Leva o contato para a etapa (ex.: /consulta agendada/i) se ele ainda estiver antes dela. */
 export async function avancarEtapa(db: SupabaseClient, contatoId: string, padrao: RegExp) {
   const { data: c } = await db.from('crm_contatos').select('funil_id, etapa_id').eq('id', contatoId).maybeSingle()
-  if (!c) return
+  if (!c?.funil_id) return // fora do funil: só a equipe coloca
   const { data: es } = await db.from('crm_etapas').select('id, nome, ordem, tipo').eq('funil_id', c.funil_id).order('ordem')
   const alvo = (es ?? []).find((x: any) => padrao.test(x.nome))
   const atual = (es ?? []).find((x: any) => x.id === c.etapa_id)

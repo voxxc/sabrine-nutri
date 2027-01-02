@@ -4,8 +4,9 @@ import { Info } from 'lucide-react';
 import { useAbrirFicha } from './fichaLink';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { OFF_TRAFEGO,
-  acharDuplicado, crm, numeroOuNulo, posicaoEntre,
+  acharDuplicado, crm, numeroOuNulo,
   type CrmContato, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa,
+  patchDaEtapa,
 } from './crmClient';
 
 /** Cabeçalho da página (o caminho fica na barra de vidro do topo). */
@@ -55,11 +56,13 @@ type NovoProps = {
   pessoas: CrmPessoa[];
   funilInicial?: string;
   etapaInicial?: string;
+  /** fora da pipeline (tela Contatos): começa em "Nenhum" e o funil é opcional */
+  podeSemFunil?: boolean;
   aoFechar: () => void;
   aoCriar: (c: CrmContato) => void;
 };
 
-export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, etapaInicial, aoFechar, aoCriar }: NovoProps) => {
+export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, etapaInicial, podeSemFunil, aoFechar, aoCriar }: NovoProps) => {
   const { user } = useNpAuth();
   const abrirFicha = useAbrirFicha();
   const funilPadrao = funilInicial ?? funis.find((f) => f.padrao && !f.arquivado)?.id ?? funis[0]?.id ?? '';
@@ -74,6 +77,7 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
 
   const etapasDoFunil = etapas.filter((e) => e.funil_id === f.funil_id);
   useEffect(() => {
+    if (podeSemFunil && !f.etapa_id) return;
     if (!etapasDoFunil.some((e) => e.id === f.etapa_id)) setF((x) => ({ ...x, etapa_id: etapasDoFunil[0]?.id ?? '' }));
   }, [f.funil_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -93,12 +97,10 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
     setErro('');
     if (f.nome.trim().length < 2) { setErro('Informe o nome de quem entrou em contato.'); return; }
     if (!f.telefone.trim() && !f.email.trim()) { setErro('Informe ao menos um telefone ou e-mail.'); return; }
-    if (!f.etapa_id) { setErro('Escolha a etapa.'); return; }
+    if (!f.etapa_id && !podeSemFunil) { setErro('Escolha a etapa.'); return; }
     setEnviando(true);
     // vai para o fim da coluna
-    const { data: ult } = await crm.from('crm_contatos').select('posicao').eq('etapa_id', f.etapa_id)
-      .order('posicao', { ascending: false }).limit(1);
-    const posicao = posicaoEntre(((ult ?? [])[0] as { posicao: number } | undefined)?.posicao ?? null, null);
+    const lugar = await patchDaEtapa(etapas.find((x) => x.id === f.etapa_id) ?? null);
     const { data, error } = await crm.from('crm_contatos').insert({
       nome: f.nome.trim(),
       telefone: f.telefone.trim() || null,
@@ -108,11 +110,9 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
       queixa: f.queixa.trim() || null,
       origem_id: f.origem_id || null,
       indicado_por: f.indicado_por.trim() || null,
-      funil_id: f.funil_id,
-      etapa_id: f.etapa_id,
       responsavel_id: f.responsavel_id || null,
       valor_previsto: numeroOuNulo(f.valor_previsto),
-      posicao,
+      ...lugar,
     }).select('*').single();
     setEnviando(false);
     if (error || !data) { setErro('Não foi possível salvar o contato. Tente de novo.'); return; }
@@ -184,6 +184,7 @@ export const CrmNovoContato = ({ funis, etapas, origens, pessoas, funilInicial, 
             )}
             <label className="cx-campo"><span>Etapa</span>
               <select className="cx-input" {...campo('etapa_id')}>
+                {podeSemFunil && <option value="">Nenhum (fora da pipeline)</option>}
                 {etapasDoFunil.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
               </select>
             </label>

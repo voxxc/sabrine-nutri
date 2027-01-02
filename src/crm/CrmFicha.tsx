@@ -16,6 +16,7 @@ import { avisarContato } from './fichaLink';
 import { OFF_TRAFEGO, origemDe,
   carregarConfig, carregarPessoas, chamarFuncao, crm, dataHora, dinheiro, EVENTO_ROTULO, EVENTOS_MANUAIS, idadeTexto, numeroOuNulo, telefoneBonito, telefoneCanonico,
   type CrmContato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
+  patchDaEtapa,
 } from './crmClient';
 import './ficha.css';
 import { confirmar } from '@/lib/dialogo';
@@ -145,12 +146,10 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
     if (ok) setMsg({ ok: true, t: ok });
     return true;
   };
-  const moverPara = async (e: CrmEtapa) => {
+  const moverPara = async (e: CrmEtapa | null) => {
     setMenu(null);
-    if (!c || e.id === c.etapa_id) return;
-    const { data } = await crm.from('crm_contatos').select('posicao').eq('etapa_id', e.id).order('posicao', { ascending: false }).limit(1);
-    const ult = ((data ?? [])[0] as { posicao: number } | undefined)?.posicao ?? 0;
-    await mudar({ funil_id: e.funil_id, etapa_id: e.id, posicao: ult + 1000, etapa_desde: new Date().toISOString() }, `Movido para ${e.nome}.`);
+    if (!c || (e?.id ?? null) === c.etapa_id) return;
+    await mudar({ ...await patchDaEtapa(e), etapa_desde: new Date().toISOString() }, e ? `Movido para ${e.nome}.` : 'Saiu da pipeline.');
   };
   const recarregarContato = async () => {
     const { data } = await crm.from('crm_contatos').select('*').eq('id', id).maybeSingle();
@@ -351,6 +350,7 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
                   <button type="button" onClick={() => setMenu(menu === 'funil' ? null : 'funil')} aria-expanded={menu === 'funil'}><Columns3 /> Funil <ChevronDown /></button>
                   {menu === 'funil' && (
                     <div className="fc-menu">
+                      <button type="button" className={c.etapa_id ? '' : 'ativo'} onClick={() => void moverPara(null)}>Nenhum</button>
                       {funis.filter((x) => !x.arquivado || x.id === c.funil_id).map((x) => (
                         <div key={x.id}><p>{x.nome}</p>
                           {etapas.filter((e) => e.funil_id === x.id).sort((a, b) => a.ordem - b.ordem).map((e) => <button key={e.id} type="button" className={e.id === c.etapa_id ? 'ativo' : ''} onClick={() => void moverPara(e)}><CorEtapa cor={e.cor} />{e.nome}</button>)}

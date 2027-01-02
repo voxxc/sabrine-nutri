@@ -23,8 +23,9 @@ export type CrmContato = {
   queixa: string | null;
   origem_id: string | null;
   indicado_por: string | null;
-  funil_id: string;
-  etapa_id: string;
+  /** null = fora do funil ("Nenhum"): só conversa, ainda não é lead da pipeline */
+  funil_id: string | null;
+  etapa_id: string | null;
   posicao: number;
   etapa_desde: string;
   responsavel_id: string | null;
@@ -181,6 +182,13 @@ export const carregarContatos = async (filtro: { funil?: string; incluirArquivad
   if (!filtro.incluirArquivados) q = q.is('arquivado_em', null);
   const { data } = await q.order('posicao').order('created_at');
   return (data ?? []) as CrmContato[];
+};
+
+/** Coloca o contato no fim da etapa escolhida, ou tira do funil (null = "Nenhum"). */
+export const patchDaEtapa = async (etapa: CrmEtapa | null): Promise<Partial<CrmContato>> => {
+  if (!etapa) return { funil_id: null, etapa_id: null };
+  const { data } = await crm.from('crm_contatos').select('posicao').eq('etapa_id', etapa.id).order('posicao', { ascending: false }).limit(1);
+  return { funil_id: etapa.funil_id, etapa_id: etapa.id, posicao: (((data ?? [])[0] as { posicao: number } | undefined)?.posicao ?? 0) + 1000 };
 };
 
 /** Busca contato já existente pelo telefone (com ou sem 9/DDI) ou e-mail. */
@@ -359,7 +367,7 @@ export const carregarTiposConsulta = async (): Promise<GesTipoConsulta[]> => {
 /** Leva o contato para a etapa que casa com o padrão (ex.: /consulta agendada/i), só se ele ainda estiver antes dela. */
 export const avancarEtapaPara = async (contatoId: string, padrao: RegExp) => {
   const { data: c } = await crm.from('crm_contatos').select('funil_id, etapa_id').eq('id', contatoId).maybeSingle();
-  if (!c) return false;
+  if (!(c as { funil_id: string | null } | null)?.funil_id) return false; // fora do funil: só a equipe coloca
   const { data: es } = await crm.from('crm_etapas').select('*').eq('funil_id', (c as { funil_id: string }).funil_id).order('ordem');
   const etapas = (es ?? []) as CrmEtapa[];
   const alvo = etapas.find((x) => padrao.test(x.nome));

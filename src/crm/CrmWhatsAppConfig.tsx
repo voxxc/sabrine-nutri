@@ -166,7 +166,7 @@ export const CrmWhatsAppConfig = ({ somenteReconectar = false }: { somenteRecone
 
               {!r && <div className="crm-wa-opcoes">
                 <label className="crm-check"><input type="checkbox" checked={c.padrao} disabled={c.padrao} onChange={() => void ajustar(c, { padrao: true })} /> Padrão para conversas novas</label>
-                <label className="crm-check"><input type="checkbox" checked={c.criar_contato} onChange={(e) => void ajustar(c, { criar_contato: e.target.checked })} /> Número novo vira contato no funil</label>
+                <label className="crm-check"><input type="checkbox" checked={c.criar_contato} onChange={(e) => void ajustar(c, { criar_contato: e.target.checked })} /> Número novo vira contato (fora da pipeline)</label>
               </div>}
 
               <div className="crm-wa-botoes">

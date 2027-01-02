@@ -160,22 +160,14 @@ async function acharContato(db: SupabaseClient, k: string) {
   return (data?.[0]?.id as string | undefined) ?? null
 }
 
-/** Número novo escrevendo: vira contato na 1ª etapa do funil padrão, origem WhatsApp. */
+/** Número novo escrevendo: vira contato FORA do funil (conversa não é pipeline), origem WhatsApp. */
 // Número com titular (WhatsApp por pessoa): o contato novo já entra com a titular como responsável.
 async function criarContato(db: SupabaseClient, tel: string | null, nome: string | null, origemNome: 'whatsapp' | 'instagram' = 'whatsapp', responsavel: string | null = null) {
-  const { data: funil } = await db.from('crm_funis').select('id').eq('padrao', true).eq('arquivado', false).maybeSingle()
-  if (!funil) return null
-  const { data: etapa } = await db.from('crm_etapas').select('id').eq('funil_id', funil.id).order('ordem').limit(1).maybeSingle()
-  if (!etapa) return null
   const { data: origem } = await db.from('crm_origens').select('id').ilike('nome', origemNome).maybeSingle()
-  const { data: ult } = await db.from('crm_contatos').select('posicao').eq('etapa_id', etapa.id).order('posicao', { ascending: false }).limit(1)
   const { data, error } = await db.from('crm_contatos').insert({
     nome: (nome ?? '').trim() || (tel ? `WhatsApp ${tel.slice(-4)}` : 'Contato do Instagram'),
     telefone: tel,
-    funil_id: funil.id,
-    etapa_id: etapa.id,
     origem_id: origem?.id ?? null,
-    posicao: ((ult?.[0]?.posicao as number | undefined) ?? 0) + 1000,
     criado_por: null,
     responsavel_id: responsavel,
   }).select('id').single()

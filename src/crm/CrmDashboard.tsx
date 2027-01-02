@@ -180,17 +180,17 @@ const CrmDashboard = () => {
 
   // ---------------------------------------------------------------- Funil comercial
   const funil = useMemo(() => {
-    const coorte = contatos.filter((c) => dentro(c.created_at, lf) && daAba(c));
+    const coorte = contatos.filter((c) => c.etapa_id && dentro(c.created_at, lf) && daAba(c)) /* lead = quem está na pipeline; só conversa não conta */;
     const comConsulta = new Set(consultas.filter((k) => k.status !== 'cancelada').map((k) => k.contato_id));
     const agendadas = coorte.filter((c) => comConsulta.has(c.id));
     const realizadasNoPeriodo = consultas.filter((k) => k.status === 'realizada' && dentro(k.inicio, lf));
     const comConsultaRealizada = [...new Set(realizadasNoPeriodo.map((k) => k.contato_id))].map((id) => contatoPor[id]).filter((c) => c && daAba(c)) as CrmContato[];
-    const fechados = contatos.filter((c) => tipoEtapa[c.etapa_id] === 'ganho' && dentro(c.fechado_em, lf) && daAba(c));
+    const fechados = contatos.filter((c) => tipoEtapa[c.etapa_id ?? ''] === 'ganho' && dentro(c.fechado_em, lf) && daAba(c));
     const pagos = (l: CrmContato[]) => l.filter(ehPago);
     const valor = (c: CrmContato) => Number(c.valor_fechado ?? c.valor_previsto ?? 0);
     const receita = fechados.reduce((s, c) => s + valor(c), 0);
     const receitaTrafego = pagos(fechados).reduce((s, c) => s + valor(c), 0);
-    const emPropostaLista = coorte.filter((c) => tipoEtapa[c.etapa_id] === 'aberta' && Number(c.valor_previsto ?? 0) > 0);
+    const emPropostaLista = coorte.filter((c) => tipoEtapa[c.etapa_id ?? ''] === 'aberta' && Number(c.valor_previsto ?? 0) > 0);
     // custos fixos: valor do mês em que o período cai (como o Solvenza); vários meses = soma
     const mesesNoPeriodo: string[] = [];
     for (let d = new Date(lf.inicio.getFullYear(), lf.inicio.getMonth(), 1); d <= lf.fim; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) mesesNoPeriodo.push(ym(d));
@@ -239,7 +239,7 @@ const CrmDashboard = () => {
     const situacao = (k: CrmConsulta) => (k.status === 'agendada' ? (new Date(k.inicio).getTime() > agora ? 'futuras' : 'sem_status') : k.status);
     const fechadoDe = (ks: CrmConsulta[]) => {
       const ids = [...new Set(ks.map((k) => k.contato_id))];
-      const f = ids.map((id) => contatoPor[id]).filter((c) => c && tipoEtapa[c.etapa_id] === 'ganho') as CrmContato[];
+      const f = ids.map((id) => contatoPor[id]).filter((c) => c && tipoEtapa[c.etapa_id ?? ''] === 'ganho') as CrmContato[];
       return { n: f.length, valor: f.reduce((s, c) => s + Number(c.valor_fechado ?? c.valor_previsto ?? 0), 0), lista: f };
     };
     const grupos = new Map<string, CrmConsulta[]>();
