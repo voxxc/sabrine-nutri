@@ -434,11 +434,22 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
     const ext = (nome.includes('.') ? nome.split('.').pop() : (file.type.split('/')[1] ?? 'bin').split(';')[0]) || 'bin';
     const path = `envios/${eu}/${crypto.randomUUID()}.${ext.toLowerCase().slice(0, 8)}`;
     const mime = (file.type || 'application/octet-stream').split(';')[0];
-    const { error: eu1 } = await crm.storage.from('wa-midia').upload(path, file, { contentType: mime, upsert: false });
-    if (eu1) return { error: 'Não foi possível subir o arquivo. Tente de novo.' };
-    return chamarFuncao<{ conversa_id: string }>('wa-enviar', {
-      ...destino(), texto: legenda, midia: { path, mime, nome, tipo }, ...(citada ? { citada_id: citada.id } : {}),
+    const para = destino();
+    const mandar = (extra: Record<string, unknown> = {}, caminho = path) => chamarFuncao<{ conversa_id: string }>('wa-enviar', {
+      ...para, texto: legenda, midia: { path: caminho, mime, nome, tipo, ...extra }, ...(citada ? { citada_id: citada.id } : {}),
     });
+    const { error: eu1 } = await crm.storage.from('wa-midia').upload(path, file, { contentType: mime, upsert: false });
+    if (!eu1) return mandar();
+    // plano B: o navegador não conseguiu subir direto (bloqueio, rede…); vai junto do pedido de envio
+    console.error('subir arquivo', eu1);
+    if (file.size > 12 * 1024 * 1024) return { error: 'Não foi possível subir o arquivo. Tente de novo.' };
+    let base64 = '';
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      base64 = btoa(s);
+    } catch (e) { console.error('ler arquivo', e); return { error: 'O navegador não conseguiu ler o arquivo. Grave ou anexe de novo.' }; }
+    return mandar({ base64, falha: `${(eu1 as { name?: string }).name}: ${(eu1 as { message?: string }).message}` }, path.replace(/(\.[^.]+)$/, '-b$1'));
   };
   const depoisDeEnviar = async (conversaId?: string) => {
     if (!aberta && conversaId) { await carregarLista(); setNovoContato(null); setParams({ c: conversaId }, { replace: true }); }

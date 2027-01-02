@@ -31,6 +31,10 @@ const rascunhos = new Map<string, Rascunho>();
 export const temRascunhoAudio = (chave: string) => rascunhos.has(chave);
 export const apagarRascunhoAudio = (chave: string) => { rascunhos.delete(chave); };
 
+/** Bytes do pedaço gravado; se a leitura falhar ou demorar, usa o pedaço original. */
+const lerPedaco = (b: Blob): Promise<BlobPart> =>
+  Promise.race([b.arrayBuffer().catch(() => b), new Promise<Blob>((r) => setTimeout(() => r(b), 3000))]);
+
 type Props = { chave?: string; onCancelar: () => void; onEnviar: (blob: Blob) => Promise<void> | void; onErro: (msg: string) => void; enviando?: boolean };
 
 export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }: Props) => {
@@ -46,7 +50,8 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
-  const pedacos = useRef<Blob[]>([]);
+  // cada pedaço é lido para a memória na hora: depois que o microfone fecha, o navegador pode não conseguir ler o original
+  const pedacos = useRef<Promise<BlobPart>[]>([]);
   const niveis = useRef<number[]>([]);
   const inicio = useRef(0);
   const raf = useRef(0);
@@ -54,6 +59,7 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tipoRef = useRef('audio/webm');
   const finalizado = useRef(false);
+  const descartado = useRef(false);
   const vigia = useRef<number>(0);
   // sempre a versão mais nova das funções do pai (o onstop nasce no 1º render)
   const onEnviarRef = useRef(onEnviar);
@@ -74,6 +80,7 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
   // começa a gravar assim que aparece
   useEffect(() => {
     if (rascunhoInicial) return; // já tem áudio gravado desta conversa: não abre o microfone
+    finalizado.current = false; descartado.current = false;
     let vivo = true;
     (async () => {
       try {
@@ -87,8 +94,8 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
         recorderRef.current = rec;
         pedacos.current = [];
         niveis.current = [];
-        rec.ondataavailable = (e) => { if (e.data.size > 0) pedacos.current.push(e.data); };
-        rec.onstop = () => finalizar();
+        rec.ondataavailable = (e) => { if (e.data.size > 0) pedacos.current.push(lerPedaco(e.data)); };
+        rec.onstop = () => void finalizar();
 
         // onda ao vivo: volume do microfone a cada quadro
         const ctx = new AudioContext();
@@ -130,8 +137,8 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
         // saiu da conversa no meio da gravação: guarda o que foi gravado como rascunho
         const duracao = (performance.now() - inicio.current) / 1000;
         const barras = resumir(niveis.current, BARRAS);
-        rec.onstop = () => {
-          const blob = new Blob(pedacos.current, { type: tipoRef.current });
+        rec.onstop = async () => {
+          const blob = new Blob(await Promise.all(pedacos.current), { type: tipoRef.current });
           if (chave && blob.size >= 1000) rascunhos.set(chave, { blob, barras, duracao });
         };
         try { rec.requestData(); } catch { /* ignora */ }
@@ -146,13 +153,14 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
 
   // Fecha a gravação: vira a tela de "ouvir" (com o áudio pronto) e, se pediu, já envia.
   // Se o envio falhar, o áudio continua ali para tentar de novo — nunca fica congelado em "gravando".
-  const finalizar = () => {
+  const finalizar = async () => {
     if (finalizado.current) return;
     finalizado.current = true;
     window.clearTimeout(vigia.current);
     const duracao = (performance.now() - inicio.current) / 1000;
     liberar();
-    const blob = new Blob(pedacos.current, { type: tipoRef.current });
+    const blob = new Blob(await Promise.all(pedacos.current), { type: tipoRef.current });
+    if (descartado.current) return;
     if (blob.size < 1000) { onErroRef.current('Áudio muito curto.'); onCancelarRef.current(); return; }
     const barras = resumir(niveis.current, BARRAS);
     if (chave) rascunhos.set(chave, { blob, barras, duracao });
@@ -168,14 +176,15 @@ export const GravadorAudio = ({ chave, onCancelar, onEnviar, onErro, enviando }:
       try { rec.requestData(); } catch { /* ignora */ }
       rec.stop();
       // rede de segurança: se o navegador não avisar que parou, fecha com o que já foi gravado
-      vigia.current = window.setTimeout(finalizar, 1500);
+      vigia.current = window.setTimeout(() => void finalizar(), 1500);
     } else {
-      finalizar();
+      void finalizar();
     }
   };
 
   const descartar = () => {
     audioRef.current?.pause();
+    descartado.current = true;
     finalizado.current = true;
     window.clearTimeout(vigia.current);
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {

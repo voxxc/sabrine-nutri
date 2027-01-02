@@ -8,6 +8,7 @@ import { admin, conversaDo, corsHeaders, evo, GRAPH, gravarMensagem, json, quemC
 //                                             (sem canal_id: o número de quem envia, se tiver; senão o padrão)
 //  + midia: { path, mime, nome, tipo }        arquivo já enviado pelo navegador para wa-midia/envios/<usuário>/…
 //                                             (tipo imagem | video | audio | documento; texto vira legenda)
+//    midia.base64                             plano B: o navegador não conseguiu subir; o arquivo vem aqui e a função guarda
 //  + citada_id                                responde (cita) esta mensagem do CRM, como no celular
 // Assinatura "*Nome:*" (Equipe › WhatsApp › Config.): ligada por pessoa + número; padrão = ligada em número compartilhado.
 // API oficial: texto livre só até 24 h depois da última mensagem do cliente (regra da Meta);
@@ -33,6 +34,15 @@ serve(async (req) => {
     }
     if (!texto && !midia) return json({ error: 'Escreva a mensagem.' }, 400)
     if (texto.length > 4096) return json({ error: 'Mensagem longa demais (máx. 4096 caracteres).' }, 400)
+
+    if (midia && typeof body.midia.base64 === 'string' && body.midia.base64) {
+      console.log('wa-enviar: arquivo veio pela função', midia.tipo, midia.mime, String(body.midia.falha ?? '').slice(0, 300))
+      if (body.midia.base64.length > 20 * 1024 * 1024) return json({ error: 'Arquivo grande demais para este envio.' }, 400)
+      let cru: Uint8Array
+      try { cru = Uint8Array.from(atob(body.midia.base64), (c) => c.charCodeAt(0)) } catch { return json({ error: 'O arquivo chegou com defeito. Tente de novo.' }, 400) }
+      const { error: eg } = await db.storage.from('wa-midia').upload(midia.path, cru, { contentType: midia.mime, upsert: false })
+      if (eg) { console.error('wa-enviar guardar', eg); return json({ error: 'Não foi possível guardar o arquivo. Tente de novo.' }, 400) }
+    }
 
     // ---------------------------------------------------------------- qual conversa
     let conversa: any = null
