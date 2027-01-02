@@ -9,6 +9,7 @@ import { chamarFuncao, crm, dataHora } from './crmClient';
 import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Smartphone, Stethoscope, UserPlus, Users } from 'lucide-react';
 import { CrmEquipeWhatsApp } from './CrmEquipeWhatsApp';
 import { confirmar, perguntar } from '@/lib/dialogo';
+import { CampoSenha } from '@/lib/CampoSenha';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p> : null);
@@ -199,7 +200,7 @@ export const CrmConfigEquipe = () => {
     if (await contas({ action: 'criar_conta', ...form }, `Conta de ${form.nome} criada. Passe o e-mail e a senha para a pessoa.`)) setForm(null);
   };
   const trocarSenha = async (p: Pessoa) => {
-    const senha = await perguntar(`Nova senha para ${p.nome}`, { rotulo: 'Nova senha', dica: 'Pelo menos 8 caracteres.', minimo: 8, maximo: 72, ok: 'Trocar senha' });
+    const senha = await perguntar(`Nova senha para ${p.nome}`, { rotulo: 'Nova senha', dica: 'Pelo menos 8 caracteres.', minimo: 8, maximo: 72, senha: true, ok: 'Trocar senha' });
     if (senha) void contas({ action: 'redefinir_senha', user_id: p.user_id, senha }, 'Senha trocada.');
   };
   const alternar = (p: Pessoa) => void contas(
@@ -256,7 +257,7 @@ export const CrmConfigEquipe = () => {
           <div className="cx-form-grade">
             <label className="cx-campo"><span>Nome</span><input className="cx-input" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} required maxLength={120} /></label>
             <label className="cx-campo"><span>E-mail</span><input className="cx-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
-            <label className="cx-campo"><span>Senha inicial (8+ caracteres)</span><input className="cx-input" type="text" autoComplete="off" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} required minLength={8} /></label>
+            <label className="cx-campo"><span>Senha inicial (8+ caracteres)</span><CampoSenha className="cx-input" autoComplete="new-password" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} required minLength={8} /></label>
             <label className="cx-campo"><span>Papel</span>
               <select className="cx-input" value={form.papel} onChange={(e) => setForm({ ...form, papel: e.target.value })}>
                 <option value="profissional">Nutricionista</option><option value="atendente">Atendente (só CRM, sem parte clínica)</option><option value="admin">Administração</option>
@@ -403,8 +404,8 @@ export const CrmConfigSeguranca = () => {
         <form className="cx-bloco" onSubmit={trocar}>
           <h3 className="cx-bloco-titulo">Trocar minha senha</h3>
           <div className="cx-form-grade">
-            <label className="cx-campo"><span>Nova senha</span><input className="cx-input" type="password" autoComplete="new-password" value={senha.nova} onChange={(e) => setSenha({ ...senha, nova: e.target.value })} /></label>
-            <label className="cx-campo"><span>Repita a nova senha</span><input className="cx-input" type="password" autoComplete="new-password" value={senha.confirma} onChange={(e) => setSenha({ ...senha, confirma: e.target.value })} /></label>
+            <label className="cx-campo"><span>Nova senha</span><CampoSenha className="cx-input" autoComplete="new-password" value={senha.nova} onChange={(e) => setSenha({ ...senha, nova: e.target.value })} /></label>
+            <label className="cx-campo"><span>Repita a nova senha</span><CampoSenha className="cx-input" autoComplete="new-password" value={senha.confirma} onChange={(e) => setSenha({ ...senha, confirma: e.target.value })} /></label>
           </div>
           <div><button className="cx-btn cheio" type="submit">Trocar senha</button></div>
         </form>

@@ -4,10 +4,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as TeclaReact } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
+import { CampoSenha } from './CampoSenha';
 import './dialogo.css';
 
 type Opcoes = { titulo?: string; ok?: string; nao?: string; perigo?: boolean };
-type OpcoesPergunta = { rotulo: string; inicial?: string; dica?: string; ok?: string; minimo?: number; maximo?: number };
+type OpcoesPergunta = { rotulo: string; inicial?: string; dica?: string; ok?: string; minimo?: number; maximo?: number; senha?: boolean };
 type Pedido = {
   id: number; tipo: 'confirmar' | 'perguntar' | 'avisar';
   titulo: string; texto: string; ok: string; nao: string; perigo: boolean;
@@ -73,7 +74,9 @@ const Janela = ({ p }: { p: Pedido }) => {
         {p.campo && (
           <label className="dlg-campo">
             <span>{p.campo.rotulo}</span>
-            <input data-foco type="text" value={valor} onChange={(e) => setValor(e.target.value)} maxLength={p.campo.maximo ?? 80} autoComplete="off" />
+            {p.campo.senha
+              ? <CampoSenha data-foco value={valor} onChange={(e) => setValor(e.target.value)} maxLength={p.campo.maximo ?? 72} autoComplete="new-password" />
+              : <input data-foco type="text" value={valor} onChange={(e) => setValor(e.target.value)} maxLength={p.campo.maximo ?? 80} autoComplete="off" />}
             {p.campo.dica && <small>{p.campo.dica}</small>}
           </label>
         )}

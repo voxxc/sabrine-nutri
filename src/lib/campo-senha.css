@@ -1,0 +1,7 @@
+/* Olhinho da senha: herda as cores de .crmx ou .np. */
+.csenha { position: relative; display: block; }
+.csenha > input { padding-right: 44px !important; }
+.csenha > input::-ms-reveal, .csenha > input::-ms-clear { display: none; }
+.csenha > button { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 34px; height: 34px; max-height: 100%; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--suave); cursor: pointer; }
+.csenha > button:hover { color: var(--tinta); }
+.csenha svg { width: 18px; height: 18px; }

@@ -1,5 +1,6 @@
 // CRM · tela de entrada (mesmas contas do sistema da Sabrine; só a equipe passa).
 import { useEffect, useState, type FormEvent } from 'react';
+import { CampoSenha } from '@/lib/CampoSenha';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import './crm-temas.css';
@@ -50,7 +51,7 @@ const CrmEntrar = () => {
           <input className="cx-input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </label>
         <label className="cx-campo"><span>Senha</span>
-          <input className="cx-input" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+          <CampoSenha className="cx-input" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </label>
         {erro && <p className="cx-erro" role="alert">{erro}</p>}
         <button className="cx-btn cheio cx-btn-largo" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
