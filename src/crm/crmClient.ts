@@ -234,6 +234,7 @@ export type WaCanal = {
 };
 export type WaConversa = {
   id: string;
+  foto_path?: string | null;
   canal_id: string;
   telefone: string;
   nome: string | null;

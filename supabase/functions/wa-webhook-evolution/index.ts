@@ -231,6 +231,8 @@ serve(async (req) => {
         if (!numero) { console.error('sem número (lid?)', jid); continue }
         const { tipo, texto, mime, nome } = tipoETexto(msg)
         const conversa = await conversaDo(db, canal, numero, saida ? null : d.pushName ?? null, !saida)
+        // foto de perfil do contato (busca de novo a cada 3 dias); erro aqui nunca atrapalha a mensagem
+        if (!saida) await atualizarFoto(db, canal, conversa, numero)
 
         let midia_path: string | null = null
         let bytes: Uint8Array | null = null
@@ -294,6 +296,29 @@ serve(async (req) => {
 
 // ------------------------------------------------------------------ edição cifrada
 /** LIDs (…@lid) que a Evolution conhece (com o nome do contato, ou todos): candidatos a remetente. */
+/** Foto de perfil do WhatsApp → bucket wa-midia (<canal>/fotos/<conversa>.jpg) e wa_conversas.foto_path. */
+async function atualizarFoto(db: SupabaseClient, canal: { id: string; instancia?: string | null }, conversa: { id: string; foto_em?: string | null }, numero: string) {
+  try {
+    if (!canal.instancia) return
+    if (conversa.foto_em && Date.now() - new Date(conversa.foto_em).getTime() < 3 * 86400e3) return
+    const agora = new Date().toISOString()
+    // marca antes: mensagens em sequência não disparam várias buscas
+    await db.from("wa_conversas").update({ foto_em: agora }).eq("id", conversa.id)
+    const r = await evo(`/chat/fetchProfilePictureUrl/${encodeURIComponent(canal.instancia)}`, {
+      method: "POST", body: JSON.stringify({ number: numero.replace(/\D/g, "") }),
+    })
+    const url: string | undefined = r?.profilePictureUrl
+    if (!url) { await db.from("wa_conversas").update({ foto_path: null }).eq("id", conversa.id); return }
+    const resp = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (!resp.ok) return
+    const caminho = `${canal.id}/fotos/${conversa.id}.jpg`
+    const { error } = await db.storage.from("wa-midia").upload(caminho, new Uint8Array(await resp.arrayBuffer()),
+      { contentType: resp.headers.get("content-type") || "image/jpeg", upsert: true })
+    if (error) throw new Error(error.message)
+    await db.from("wa_conversas").update({ foto_path: caminho }).eq("id", conversa.id)
+  } catch (e) { console.error("foto", (e as Error).message) }
+}
+
 async function lidsConhecidos(instancia: string, nome: string | null): Promise<string[]> {
   try {
     const arr = await evo(`/chat/findContacts/${encodeURIComponent(instancia)}`, {

@@ -24,6 +24,7 @@ import { estaSilenciada, salvarPrefs, SEMPRE, useConversaPrefs, type ConversaPre
 import { MenuContexto, type ItemMenu, type MenuAberto } from './conversas/MenuContexto';
 import { GravadorAudio, temRascunhoAudio, apagarRascunhoAudio } from './conversas/GravadorAudio';
 import { AnexosPendentes, tipoDoArquivo, type AnexoPendente } from './conversas/AnexosPendentes';
+import { useFotoUrl, VerFoto } from './conversas/fotos';
 import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
@@ -119,9 +120,23 @@ const Reacoes = ({ m }: { m: WaMensagem }) => {
   );
 };
 
-const Avatar = ({ nome, tam = 40 }: { nome: string; tam?: number }) => (
-  <span className="cv-ava" style={{ width: tam, height: tam, fontSize: Math.round(tam * 0.34) }} aria-hidden="true">{duasLetras(nome)}</span>
-);
+// Foto de perfil do WhatsApp (quando há) no lugar das iniciais; `clicavel` abre a foto em tela cheia.
+const Avatar = ({ nome, tam = 40, foto, clicavel }: { nome: string; tam?: number; foto?: string | null; clicavel?: boolean }) => {
+  const url = useFotoUrl(foto);
+  const [vendo, setVendo] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const estilo = { width: tam, height: tam, fontSize: Math.round(tam * 0.34) };
+  if (!url || falhou) return <span className="cv-ava" style={estilo} aria-hidden="true">{duasLetras(nome)}</span>;
+  const img = <img className="cv-ava cv-ava-foto" style={estilo} src={url} alt="" onError={() => setFalhou(true)} />;
+  if (!clicavel) return img;
+  return (
+    <>
+      <button type="button" className="cv-ava-btn" title="Ver foto" aria-label={`Ver foto de ${nome}`}
+        onClick={(e) => { e.stopPropagation(); setVendo(true); }}>{img}</button>
+      {vendo && <VerFoto url={url} nome={nome} onFechar={() => setVendo(false)} />}
+    </>
+  );
+};
 
 const CanalSelo = ({ tipo }: { tipo?: string }) => tipo === 'meta'
   ? <em className="cv-selo azul">Oficial</em>
@@ -695,7 +710,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
             return (
               <button key={c.id} type="button" className={`cv-item ${tem || p.nao_lida ? 'nao-lida' : ''} ${c.id === abertaId ? 'aberta' : ''}`}
                 onClick={() => abrir(c.id)} onContextMenu={(e) => menuConversa(e, c)} title="Botão direito: arquivar, fixar, silenciar…">
-                <Avatar nome={nome} />
+                <Avatar nome={nome} foto={c.foto_path} />
                 <span className="cv-item-corpo">
                   <span className="cv-item-l1">
                     <b>{nome}</b>
@@ -740,7 +755,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
           <>
             <header className="cv-conv-topo">
               <button type="button" className="cv-ico-btn cv-so-celular" aria-label="Voltar para a lista" onClick={() => { setNovoContato(null); setParams({}); }}><ChevronLeft /></button>
-              <Avatar nome={titulo} tam={36} />
+              <Avatar nome={titulo} tam={36} foto={aberta?.foto_path} clicavel />
               <span className="cv-conv-quem"><b>{titulo}</b><small>{aberta ? telefoneBonito(aberta.telefone) : 'nova conversa'}</small></span>
               {aberta?.modo === 'ia' && <em className="cv-selo verde grande"><Bot /> IA atendendo</em>}
               {foraDaJanela && <em className="cv-selo cinza grande"><Lock /> Janela encerrada</em>}
@@ -1059,7 +1074,7 @@ const Controle = ({ conversa, contatoNovo, titulo, canal, pessoas, eu, nomePesso
     <div className="cv-ctrl">
       <div className="cv-ctrl-cab">
         <div className="cv-ctrl-quem">
-          <Avatar nome={titulo} tam={44} />
+          <Avatar nome={titulo} tam={44} foto={conversa?.foto_path} clicavel />
           <span>
             <b>{titulo}</b>
             <span className="cv-ctrl-selos">

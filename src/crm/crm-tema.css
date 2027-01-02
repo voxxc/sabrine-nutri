@@ -1251,3 +1251,14 @@ button.cv-nota-msg:hover { text-decoration: underline; }
 .cv-conversa { position: relative; }
 .cv-soltar { position: absolute; inset: 8px; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px dashed var(--cv-verde); border-radius: calc(var(--radius) + 4px); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--cv-verde); font-size: 15px; font-weight: 600; pointer-events: none; }
 .cv-soltar svg { width: 20px; height: 20px; }
+
+/* 02/01/2027: foto de perfil nas conversas + ver em tela cheia */
+.cv-ava-foto { object-fit: cover; background: var(--muted, #eee); }
+.cv-ava-btn { padding: 0; border: 0; background: none; border-radius: 50%; cursor: zoom-in; flex-shrink: 0; line-height: 0; }
+.cv-ava-btn:hover .cv-ava-foto { opacity: .88; }
+.cv-ava-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.cv-verfoto { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
+.cv-verfoto img { max-width: min(92vw, 640px); max-height: 80vh; border-radius: 12px; object-fit: contain; }
+.cv-verfoto span { color: #fff; font-size: 14px; opacity: .85; }
+.cv-verfoto-x { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.cv-verfoto-x:hover { background: rgba(255,255,255,.22); }
