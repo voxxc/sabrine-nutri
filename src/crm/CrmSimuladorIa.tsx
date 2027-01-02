@@ -8,6 +8,7 @@ import { Bot, CalendarCheck, ChevronDown, FlaskConical, KeyRound, PencilLine, Ro
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarLicoes, JanelaLicao, ListaLicoes, type Licao } from './CrmLicoesIa';
 import { chamarFuncao, crm, OBJETIVO_ROTULO, type CrmObjetivo } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 type Canal = { id: string; nome: string; telefone: string | null; tipo: string };
 type ConsultaTeste = { id: string; crianca_nome: string | null; inicio: string; duracao_min: number; tipo: string; status: 'agendada' | 'cancelada'; confirmada_em: string | null };
@@ -152,7 +153,7 @@ export const CrmSimuladorIa = () => {
   };
   const perguntaDe = (i: number) => [...falas.slice(0, i)].reverse().find((f) => f.de === 'cliente')?.texto ?? '';
   const limparTestes = async () => {
-    if (!window.confirm(`Apagar ${testes.length === 1 ? 'a consulta de teste' : `as ${testes.length} consultas de teste`} da agenda? As consultas de verdade não mudam.`)) return;
+    if (!await confirmar(`Apagar ${testes.length === 1 ? 'a consulta de teste' : `as ${testes.length} consultas de teste`} da agenda? As consultas de verdade não mudam.`)) return;
     const { error } = await crm.from('ia_treino_consultas').delete().not('id', 'is', null);
     if (error) { setFalas((l) => [...l, { de: 'aviso', texto: 'Não foi possível apagar as consultas de teste.', em: new Date() }]); return; }
     setTestes([]); recomecar();

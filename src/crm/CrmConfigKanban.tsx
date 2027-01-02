@@ -5,6 +5,7 @@ import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CorEtapa } from './CrmUi';
 import { CrmSecao } from './CrmConfigLayout';
 import { carregarConfig, CORES_ETAPA, crm, TIPO_ETAPA_ROTULO, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmTipoEtapa } from './crmClient';
+import { confirmar, perguntar } from '@/lib/dialogo';
 
 const CrmConfigKanban = () => {
   const { ehAdmin } = useNpAuth();
@@ -59,7 +60,7 @@ const CrmConfigKanban = () => {
     const { count } = await crm.from('crm_contatos').select('id', { count: 'exact', head: true }).eq('etapa_id', e.id);
     if (count) { erro(`"${e.nome}" tem ${count} ${count === 1 ? 'contato' : 'contatos'}. Mova-os para outra etapa antes de apagar.`); return; }
     if (lista.length <= 1) { erro('O funil precisa de pelo menos uma etapa.'); return; }
-    if (!window.confirm(`Apagar a etapa "${e.nome}"?`)) return;
+    if (!await confirmar(`Apagar a etapa "${e.nome}"?`)) return;
     const { error } = await crm.from('crm_etapas').delete().eq('id', e.id);
     if (error) { erro('Não foi possível apagar a etapa.'); return; }
     setEtapas((l) => l.filter((x) => x.id !== e.id));
@@ -67,23 +68,23 @@ const CrmConfigKanban = () => {
 
   // ---------------------------------------------------------------- funis
   const criarFunil = async () => {
-    const nome = window.prompt('Nome do novo funil (ex.: Retorno, Grupo de pais):')?.trim();
+    const nome = await perguntar('Novo funil', { rotulo: 'Nome do funil', dica: 'Exemplos: Retorno, Grupo de pais.', ok: 'Criar funil' });
     if (!nome) return;
     const { data, error } = await crm.from('crm_funis').insert({ nome, ordem: (funis[funis.length - 1]?.ordem ?? 0) + 1 }).select('*').single();
     if (error || !data) { erro('Não foi possível criar o funil.'); return; }
     const f = data as CrmFunil;
-    await crm.from('crm_etapas').insert([
-      { funil_id: f.id, nome: 'Entrada', ordem: 1, cor: 'areia' },
+    const etapasNovas = await crm.from('crm_etapas').insert([
+      { funil_id: f.id, nome: 'Entrada', ordem: 1, cor: 'areia', tipo: 'aberta' },
       { funil_id: f.id, nome: 'Fechou', ordem: 2, cor: 'oliva', tipo: 'ganho' },
       { funil_id: f.id, nome: 'Não seguiu', ordem: 3, cor: 'damasco', tipo: 'perdido' },
     ]);
     await recarregar();
     setFunilId(f.id);
-    ok('Funil criado com 3 etapas. Ajuste como quiser.');
+    if (etapasNovas.error) erro('O funil foi criado, mas sem etapas. Adicione as etapas abaixo.'); else ok('Funil criado com 3 etapas. Ajuste como quiser.');
   };
   const renomearFunil = async () => {
     if (!funil) return;
-    const nome = window.prompt('Novo nome do funil:', funil.nome)?.trim();
+    const nome = await perguntar('Renomear funil', { rotulo: 'Nome do funil', inicial: funil.nome });
     if (!nome || nome === funil.nome) return;
     const { error } = await crm.from('crm_funis').update({ nome }).eq('id', funil.id);
     if (error) { erro('Não foi possível renomear.'); return; }

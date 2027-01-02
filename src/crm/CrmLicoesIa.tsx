@@ -5,6 +5,7 @@ import { GraduationCap, Pencil, Trash2 } from 'lucide-react';
 import { CrmJanela } from './CrmUi';
 import { crm } from './crmClient';
 import './meta-ads.css';
+import { confirmar } from '@/lib/dialogo';
 
 export type Licao = { id: string; pergunta: string; resposta_ruim: string | null; certo: string; ativa: boolean; created_at: string };
 export const carregarLicoes = async (): Promise<Licao[]> => {
@@ -62,7 +63,7 @@ export const ListaLicoes = ({ licoes, podeEditar, aoMudar }: { licoes: Licao[]; 
     if (error) { aoMudar((x) => x.map((y) => (y.id === l.id ? l : y))); setErro('Não foi possível mudar.'); }
   };
   const apagar = async (l: Licao) => {
-    if (!window.confirm('Apagar esta correção? A IA volta a responder como antes.')) return;
+    if (!await confirmar('Apagar esta correção? A IA volta a responder como antes.')) return;
     setErro('');
     const { error } = await crm.from('ia_licoes').delete().eq('id', l.id);
     if (error) setErro('Não foi possível apagar.'); else aoMudar((x) => x.filter((y) => y.id !== l.id));

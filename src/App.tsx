@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Dialogos } from '@/lib/dialogo';
 import { NpAuthProvider } from '@/terapia/NpAuthContext';
 
 const IrParaSite = () => {
@@ -180,6 +181,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        <Dialogos />
       </NpAuthProvider>
     </BrowserRouter>
   );

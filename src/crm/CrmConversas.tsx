@@ -28,6 +28,7 @@ import { origemDe,
   avancarEtapaPara, carregarConfig, carregarPessoas, carregarTiposConsulta, chamarFuncao, crm, telefoneBonito,
   type CrmContato, type CrmEtapa, type CrmOrigem, type CrmPessoa, type GesTipoConsulta, type MetaLead, type WaCanal, type WaConversa, type WaMensagem,
 } from './crmClient';
+import { confirmar, avisar } from '@/lib/dialogo';
 
 const SELECT_CONV = '*, contato:crm_contatos(id, nome, crianca_nome)';
 const JANELA_MS = 24 * 60 * 60 * 1000;
@@ -471,7 +472,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   // ---------------------------------------------------------------- botão direito na mensagem
   const responder = (m: WaMensagem) => { setRespondendo(m); setTimeout(() => campo.current?.focus(), 0); };
   const apagarParaTodos = async (m: WaMensagem) => {
-    if (!window.confirm('Apagar para todos?\n\nA mensagem some do WhatsApp do contato. No CRM ela continua visível com a nota "Apagada às HH:MM".')) return;
+    if (!await confirmar('Apagar para todos?\n\nA mensagem some do WhatsApp do contato. No CRM ela continua visível com a nota "Apagada às HH:MM".')) return;
     const agora = new Date().toISOString();
     setApagadasLocais((a) => ({ ...a, [m.id]: agora }));
     const r = await chamarFuncao('wa-acoes', { acao: 'apagar', mensagem_id: m.id });
@@ -501,7 +502,7 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
   };
   const bloquear = async (c: WaConversa) => {
     const vai = !c.bloqueada;
-    if (vai && !window.confirm(`Bloquear ${nomeConversa(c)}?\n\nO contato não vai mais conseguir mandar mensagens nem ligar para este WhatsApp. Dá para desbloquear depois pelo mesmo menu.`)) return;
+    if (vai && !await confirmar(`Bloquear ${nomeConversa(c)}?\n\nO contato não vai mais conseguir mandar mensagens nem ligar para este WhatsApp. Dá para desbloquear depois pelo mesmo menu.`)) return;
     setAviso(vai ? 'Bloqueando…' : 'Desbloqueando…');
     const r = await chamarFuncao('wa-acoes', { acao: 'bloquear', conversa_id: c.id, bloquear: vai });
     if (r.error) { setAviso(r.error); return; }
@@ -529,12 +530,12 @@ const CrmConversas = ({ filtro: tipoCanal = 'whatsapp' }: { filtro?: Filtro }) =
         acao: () => void salvarPref(c, { favorita: !p.favorita }, p.favorita ? 'Removida dos favoritos.' : 'Adicionada aos favoritos.') },
       'sep',
       ...(evolution ? [{ rotulo: c.bloqueada ? 'Desbloquear' : 'Bloquear', icone: c.bloqueada ? <CircleSlash /> : <Ban />, perigo: !c.bloqueada, acao: () => void bloquear(c) } as ItemMenu] : []),
-      { rotulo: 'Limpar conversa', icone: <CircleMinus />, acao: () => {
-        if (!window.confirm('Limpar esta conversa?\n\nAs mensagens até agora somem da SUA tela. A conversa continua na lista e as próximas mensagens aparecem normalmente. Nada é apagado do celular nem do histórico do CRM.')) return;
+      { rotulo: 'Limpar conversa', icone: <CircleMinus />, acao: async () => {
+        if (!await confirmar('Limpar esta conversa?\n\nAs mensagens até agora somem da SUA tela. A conversa continua na lista e as próximas mensagens aparecem normalmente. Nada é apagado do celular nem do histórico do CRM.')) return;
         void salvarPref(c, { limpa_em: new Date().toISOString() }, 'Conversa limpa.');
       } },
-      { rotulo: 'Apagar conversa', icone: <Trash2 />, perigo: true, acao: () => {
-        if (!window.confirm(`Apagar a conversa com ${nomeConversa(c)}?\n\nEla sai da SUA lista e as mensagens até agora somem da sua tela. Se o contato mandar mensagem de novo, a conversa volta. Nada é apagado do celular nem do histórico do CRM.`)) return;
+      { rotulo: 'Apagar conversa', icone: <Trash2 />, perigo: true, acao: async () => {
+        if (!await confirmar(`Apagar a conversa com ${nomeConversa(c)}?\n\nEla sai da SUA lista e as mensagens até agora somem da sua tela. Se o contato mandar mensagem de novo, a conversa volta. Nada é apagado do celular nem do histórico do CRM.`)) return;
         const agora = new Date().toISOString();
         void salvarPref(c, { apagada_em: agora, limpa_em: agora, fixada: false, arquivada: false }, 'Conversa apagada da sua lista.');
         if (c.id === abertaId) setParams({});

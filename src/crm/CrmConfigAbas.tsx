@@ -8,6 +8,7 @@ import { CrmSecao } from './CrmConfigLayout';
 import { chamarFuncao, crm, dataHora } from './crmClient';
 import { CalendarDays, Headset, KeyRound, Lock, LockOpen, Mail, Search, ShieldCheck, Smartphone, Stethoscope, UserPlus, Users } from 'lucide-react';
 import { CrmEquipeWhatsApp } from './CrmEquipeWhatsApp';
+import { confirmar, perguntar } from '@/lib/dialogo';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p> : null);
@@ -65,7 +66,7 @@ export const ChaveCampo = ({ nome, info, aoMudar }: { nome: string; info?: Chave
         <input className="cx-input" type="password" autoComplete="new-password" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={info ? 'Colar nova chave para trocar' : 'Colar a chave'} aria-label={`Chave ${ROTULO_SERVICO[nome]}`} />
         <button className="cx-btn cheio" type="submit" disabled={ocupado || !valor.trim()}>Salvar</button>
         {info && <button className="cx-btn" type="button" disabled={ocupado} onClick={() => void acao('testar_chave')}>Testar</button>}
-        {info && <button className="cx-btn" type="button" disabled={ocupado} onClick={() => { if (window.confirm('Apagar esta chave?')) void acao('apagar_chave'); }}>Apagar</button>}
+        {info && <button className="cx-btn" type="button" disabled={ocupado} onClick={async () => { if (await confirmar('Apagar esta chave?')) void acao('apagar_chave'); }}>Apagar</button>}
       </form>
       <Aviso msg={msg} />
     </div>
@@ -197,8 +198,8 @@ export const CrmConfigEquipe = () => {
     if (!form) return;
     if (await contas({ action: 'criar_conta', ...form }, `Conta de ${form.nome} criada. Passe o e-mail e a senha para a pessoa.`)) setForm(null);
   };
-  const trocarSenha = (p: Pessoa) => {
-    const senha = window.prompt(`Nova senha para ${p.nome} (8+ caracteres):`);
+  const trocarSenha = async (p: Pessoa) => {
+    const senha = await perguntar(`Nova senha para ${p.nome}`, { rotulo: 'Nova senha', dica: 'Pelo menos 8 caracteres.', minimo: 8, maximo: 72, ok: 'Trocar senha' });
     if (senha) void contas({ action: 'redefinir_senha', user_id: p.user_id, senha }, 'Senha trocada.');
   };
   const alternar = (p: Pessoa) => void contas(
@@ -390,7 +391,7 @@ export const CrmConfigSeguranca = () => {
     setMsg({ tipo: 'ok', texto: 'Senha trocada. Vale também para o NeuroPaladar.' });
   };
   const sairDeTudo = async () => {
-    if (!window.confirm('Sair desta conta em todos os computadores e celulares (inclusive este)?')) return;
+    if (!await confirmar('Sair desta conta em todos os computadores e celulares (inclusive este)?')) return;
     await supabase.auth.signOut({ scope: 'global' });
     nav('/crm/entrar', { replace: true });
   };

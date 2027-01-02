@@ -13,6 +13,7 @@ import {
   type ConsultaStatus, type CrmConsulta, type CrmContato, type CrmPessoa, type GesBloqueio, type GesHorario, type GesTipoConsulta,
 } from '@/crm/crmClient';
 import './gestao.css';
+import { confirmar, avisar } from '@/lib/dialogo';
 
 type Sistema = 'crm' | 'gestao';
 type ContatoMini = Pick<CrmContato, 'id' | 'nome' | 'crianca_nome' | 'crianca_nascimento' | 'telefone' | 'objetivo' | 'parentesco' | 'cidade' | 'modalidade' | 'encaminhado_por' | 'triagem_resumo'>;
@@ -114,11 +115,11 @@ const GesAgenda = ({ sistema = 'gestao' }: { sistema?: Sistema }) => {
   };
 
   const apagarTestes = async (id?: string) => {
-    if (!id && !window.confirm('Apagar todas as consultas de teste da IA (de todos os dias)? As consultas de verdade não mudam.')) return;
+    if (!id && !await confirmar('Apagar todas as consultas de teste da IA (de todos os dias)? As consultas de verdade não mudam.')) return;
     const q = crm.from('ia_treino_consultas').delete();
     setTestes((l) => (id ? l.filter((x) => x.id !== id) : [])); setTesteAberto(null); // na hora
     const { error } = await (id ? q.eq('id', id) : q.not('id', 'is', null));
-    if (error) { window.alert('Não foi possível apagar.'); void carregar(); }
+    if (error) { void avisar('Não foi possível apagar.'); void carregar(); }
   };
 
   const hoje = new Date();
@@ -434,7 +435,7 @@ const DetalheConsulta = ({ sistema, consulta: k, nomeTipo, pessoas, aoFechar, ao
       {erro && <p className="cx-erro">{erro}</p>}
       <div className="crm-form-acoes ges-acoes">
         <button type="button" className="cx-btn vazado crm-apagar" onClick={async () => {
-          if (!window.confirm('Apagar esta consulta da agenda?')) return;
+          if (!await confirmar('Apagar esta consulta da agenda?')) return;
           const { error } = await crm.from('crm_consultas').delete().eq('id', k.id);
           if (error) { setErro('Não foi possível apagar.'); return; }
           aoApagar(k.id);

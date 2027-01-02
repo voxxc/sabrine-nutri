@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { carregarTiposConsulta, crm, dinheiro, STATUS_CONSULTA, TIPO_CONSULTA, type CrmConsulta, type CrmEtapa, type CrmPessoa, type ConsultaStatus, type GesTipoConsulta } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pessoas, aoMudarEtapa, iniciarAgendando = false, jaPaciente = false }: {
   contatoId: string; funilId: string; etapaId: string; etapas: CrmEtapa[]; pessoas: CrmPessoa[]; aoMudarEtapa: () => void; iniciarAgendando?: boolean; jaPaciente?: boolean;
@@ -79,7 +80,7 @@ export const CrmConsultasContato = ({ contatoId, funilId, etapaId, etapas, pesso
     aoMudarEtapa();
   };
   const apagar = async (k: CrmConsulta) => {
-    if (!window.confirm('Apagar esta consulta?')) return;
+    if (!await confirmar('Apagar esta consulta?')) return;
     setLista((l) => l.filter((x) => x.id !== k.id));
     await crm.from('crm_consultas').delete().eq('id', k.id);
   };

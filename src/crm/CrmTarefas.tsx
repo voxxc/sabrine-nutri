@@ -5,6 +5,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { carregarPessoas, crm, dataHora, paraInputDataHora, type CrmPessoa, type CrmTarefa } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 const atrasada = (t: CrmTarefa) => !t.concluida_em && !!t.prazo && new Date(t.prazo).getTime() < Date.now();
 const SELECT = '*, contato:crm_contatos(id, nome, crianca_nome)';
@@ -76,7 +77,7 @@ export const CrmListaTarefas = ({ tarefas, pessoaNome, aoMudar, semContato = fal
     if (error) aoMudar((l) => l.map((x) => (x.id === t.id ? t : x)));
   };
   const apagar = async (t: CrmTarefa) => {
-    if (!window.confirm('Apagar esta tarefa?')) return;
+    if (!await confirmar('Apagar esta tarefa?')) return;
     aoMudar((l) => l.filter((x) => x.id !== t.id));
     const { error } = await crm.from('crm_tarefas').delete().eq('id', t.id);
     if (error) aoMudar((l) => [t, ...l]);

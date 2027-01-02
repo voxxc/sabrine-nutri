@@ -11,6 +11,7 @@ import { THEMES } from './tema/themes';
 import { ACCENTS } from './tema/accents';
 import { STYLES } from './tema/ui-styles';
 import { UI_MODES } from './tema/ui-mode';
+import { confirmar } from '@/lib/dialogo';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 
@@ -121,7 +122,7 @@ const CrmPerfil = () => {
   };
   const applyCombo = (c: SavedCombo) => { setCamadas(c.layers); if (c.theme) setTema(c.theme); if (c.mode) setModo(c.mode); };
   const deleteCombo = async (c: SavedCombo) => {
-    if (!window.confirm(`Excluir a combinação "${c.name}"?`)) return;
+    if (!await confirmar(`Excluir a combinação "${c.name}"?`)) return;
     await setCombos(combos.filter((x) => x.id !== c.id));
   };
 

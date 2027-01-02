@@ -10,6 +10,7 @@ import { CrmJanela } from './CrmUi';
 import { chamarFuncao, crm, STATUS_CANAL, telefoneBonito, type WaCanal } from './crmClient';
 import { nomeNumero, rotuloCaixa, type WaCanalPessoa } from './waPessoa';
 import { CrmWhatsAppIa } from './CrmWhatsAppIa';
+import { confirmar, perguntar } from '@/lib/dialogo';
 
 type Pessoa = { user_id: string; nome: string; email: string | null; papel: string; status: string };
 type Aba = 'numeros' | 'meta' | 'ia' | 'config';
@@ -67,12 +68,12 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
   const novoNumero = async () => {
     // número que CAIU volta com "Gerar QR" no próprio número — número novo é só para quem nunca foi conectado
     const caidos = evolution.filter((c) => !c.vinculada && c.status !== 'conectado' && (c.telefone || c.conversas > 0));
-    if (caidos.length && !window.confirm(
-      `Atenção: ${caidos.map((c) => nomeNumero(c)).join(', ')} está desconectado.\n\n`
-      + 'Para RECONECTAR um número que caiu, NÃO crie número novo: clique nele na lista e depois em "Gerar QR".\n\n'
-      + 'Criar número novo só para um número que NUNCA foi conectado ao CRM. Criar mesmo assim?',
+    if (caidos.length && !await confirmar(
+      `${caidos.map((c) => nomeNumero(c)).join(', ')} está desconectado. Para reconectar, não crie outro: clique nele na lista e depois em "Gerar QR".\n\n`
+      + 'Crie um número novo só se ele nunca foi conectado ao CRM.',
+      { titulo: 'Criar um número novo mesmo assim?', ok: 'Criar mesmo assim' },
     )) return;
-    const nome = window.prompt('Nome deste WhatsApp (aparece nas conversas):', `WhatsApp ${primeiroNome(pessoa.nome)}${evolution.length ? ` ${evolution.length + 1}` : ''}`)?.trim();
+    const nome = await perguntar('Novo número de WhatsApp', { rotulo: 'Nome deste WhatsApp', inicial: `WhatsApp ${primeiroNome(pessoa.nome)}${evolution.length ? ` ${evolution.length + 1}` : ''}`, dica: 'É o nome que aparece nas conversas.', ok: 'Continuar' });
     if (!nome) return;
     const r = await acao('criar_evolution', { nome, dono_id: pessoa.user_id }, 'Número criado. Leia o QR code no celular.');
     if (r) { const lista = await recarregar(); const novo = (r as { canal?: WaCanal }).canal?.id; if (novo && lista.some((c) => c.id === novo)) setSelId(novo); }
@@ -85,7 +86,7 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
     setUsarExistente(((data ?? []) as Outro[]).filter((c) => !meus.has(c.id)));
   };
   const tornarTitular = async (c: Outro) => {
-    if (!window.confirm(`Passar "${c.nome}" para ${pessoa.nome}? As conversas deste número vão para a caixa dela e os contatos novos entram com ela como responsável.`)) return;
+    if (!await confirmar(`Passar "${c.nome}" para ${pessoa.nome}? As conversas deste número vão para a caixa dela e os contatos novos entram com ela como responsável.`)) return;
     if (await acao('definir_dono', { canal_id: c.id, user_id: pessoa.user_id }, `${c.nome} agora é de ${primeiroNome(pessoa.nome)}.`)) {
       setUsarExistente(null); await recarregar(); setSelId(c.id);
     }
@@ -98,17 +99,17 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
 
   const desconectar = async (c: WaCanalPessoa) => {
     const aviso = c.compartilhado
-      ? `Este número também é usado por ${c.vinculados.map(nomeDe).join(', ')}. Desconectar derruba o número para TODAS. Para tirar só uma pessoa, use "Desvincular" na janela dela.\n\nDesconectar mesmo assim?`
-      : 'Desconectar este WhatsApp do CRM? As conversas continuam aqui; para voltar, é só "Gerar QR".';
-    if (!window.confirm(aviso)) return;
+      ? `Este número também é usado por ${c.vinculados.map(nomeDe).join(', ')}. Desconectar derruba o número para todas. Para tirar só uma pessoa, use "Desvincular" na janela dela.`
+      : 'As conversas continuam aqui; para voltar, é só "Gerar QR".';
+    if (!await confirmar(aviso, { titulo: 'Desconectar este WhatsApp do CRM?' })) return;
     if (await acao('desconectar', { canal_id: c.id }, 'WhatsApp desconectado. O histórico continua no CRM.')) await recarregar();
   };
   const desvincular = async (c: WaCanalPessoa) => {
-    if (!window.confirm(`${primeiroNome(pessoa.nome)} deixa de usar este número. Ele continua conectado para a titular (${nomeDe(c.dono_id)}) e as demais. Desvincular?`)) return;
+    if (!await confirmar(`${primeiroNome(pessoa.nome)} deixa de usar este número. Ele continua conectado para a titular (${nomeDe(c.dono_id)}) e as demais.`, { titulo: 'Desvincular deste número?' })) return;
     if (await acao('desvincular', { canal_id: c.id, user_id: pessoa.user_id }, 'Desvinculada deste número.')) await recarregar();
   };
   const tirarTitular = async (c: WaCanalPessoa) => {
-    if (!window.confirm(`Deixar "${c.nome}" sem titular? O número continua conectado; as conversas voltam para a caixa geral.`)) return;
+    if (!await confirmar(`Deixar "${c.nome}" sem titular? O número continua conectado; as conversas voltam para a caixa geral.`, { ok: 'Deixar sem titular' })) return;
     if (await acao('definir_dono', { canal_id: c.id, user_id: null }, 'O número ficou sem titular.')) await recarregar();
   };
   const ajustar = async (c: WaCanalPessoa, patch: Partial<Pick<WaCanal, 'padrao' | 'criar_contato'>>) => {
@@ -129,7 +130,7 @@ export const CrmEquipeWhatsApp = ({ pessoa, equipe, aoFechar }: { pessoa: Pessoa
   const salvarMeta = async () => {
     const m = (metas ?? []).find((x) => x.id === metaEscolhido);
     if (!m) return;
-    if (m.dono_id && m.dono_id !== pessoa.user_id && !window.confirm(`Este número é de ${nomeDe(m.dono_id)}. Passar para ${pessoa.nome}?`)) return;
+    if (m.dono_id && m.dono_id !== pessoa.user_id && !await confirmar(`Hoje este número é de ${nomeDe(m.dono_id)}.`, { titulo: `Passar o número para ${pessoa.nome}?`, ok: 'Passar' })) return;
     if (await acao('definir_dono', { canal_id: m.id, user_id: pessoa.user_id }, 'Número da API oficial atribuído.')) { setMetas(null); setMetaEscolhido(''); await recarregar(); }
   };
   const removerMeta = async (m: Outro) => {

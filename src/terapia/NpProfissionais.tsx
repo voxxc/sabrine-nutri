@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { gerarSenha, np, npContas, PAPEL_ROTULO, type NpPapel, type NpPerfil } from './npClient';
 import { useNpAuth } from './NpAuthContext';
+import { confirmar } from '@/lib/dialogo';
 
 const URL_ENTRAR = `${window.location.origin}/entrar`;
 
@@ -68,7 +69,7 @@ const NpProfissionais = () => {
   };
 
   const redefinir = async (p: NpPerfil) => {
-    if (!window.confirm(`Gerar uma senha nova para ${p.nome}? A senha atual deixa de funcionar.`)) return;
+    if (!await confirmar(`Gerar uma senha nova para ${p.nome}? A senha atual deixa de funcionar.`)) return;
     setOcupado(p.user_id);
     setErro('');
     try {
@@ -85,7 +86,7 @@ const NpProfissionais = () => {
 
   const alternarStatus = async (p: NpPerfil) => {
     const novo = p.status === 'ativo' ? 'bloqueado' : 'ativo';
-    if (novo === 'bloqueado' && !window.confirm(`Bloquear o acesso de ${p.nome}?`)) return;
+    if (novo === 'bloqueado' && !await confirmar(`Bloquear o acesso de ${p.nome}?`)) return;
     setOcupado(p.user_id);
     setErro('');
     try {

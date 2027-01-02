@@ -18,6 +18,7 @@ import { OFF_TRAFEGO, origemDe,
   type CrmContato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
 } from './crmClient';
 import './ficha.css';
+import { confirmar } from '@/lib/dialogo';
 
 type Doc = { id: string; nome: string; caminho: string; tamanho: number | null; enviado_por: string | null; created_at: string };
 type Aba = 'form' | 'notas' | 'historico' | 'ligacoes' | 'docs' | 'negocio' | 'consultas' | 'tarefas' | 'triagem';
@@ -165,7 +166,7 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
     return true;
   };
   const apagarEvento = async (ev: CrmEvento) => {
-    if (!window.confirm('Apagar este registro?')) return;
+    if (!await confirmar('Apagar este registro?')) return;
     setEventos((l) => l.filter((x) => x.id !== ev.id));
     const { error } = await crm.from('crm_eventos').delete().eq('id', ev.id);
     if (error) void recarregarEventos();
@@ -191,7 +192,7 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
     if (data?.signedUrl) window.location.href = data.signedUrl; else setMsg({ ok: false, t: 'Não foi possível abrir o documento.' });
   };
   const apagarDoc = async (d: Doc) => {
-    if (!window.confirm(`Apagar "${d.nome}"?`)) return;
+    if (!await confirmar(`Apagar "${d.nome}"?`)) return;
     setDocs((l) => l.filter((x) => x.id !== d.id));
     const { error } = await crm.from('crm_documentos').delete().eq('id', d.id);
     if (error) { setDocs((l) => [d, ...l]); setMsg({ ok: false, t: 'Não foi possível apagar o documento.' }); return; }
@@ -201,7 +202,7 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
   const virarPaciente = async () => {
     if (!c) return;
     if (!c.crianca_nome?.trim()) { setMsg({ ok: false, t: 'Preencha o nome da criança antes (lápis, no topo).' }); return; }
-    if (!window.confirm(`Cadastrar ${c.crianca_nome} como paciente no NeuroPaladar?`)) return;
+    if (!await confirmar(`Cadastrar ${c.crianca_nome} como paciente no NeuroPaladar?`)) return;
     const { data, error } = await crm.rpc('crm_virar_paciente', { _contato: c.id });
     if (error || !data) { setMsg({ ok: false, t: 'Não foi possível cadastrar a criança.' }); return; }
     receber({ ...c, paciente_id: data as string }); void recarregarEventos();
@@ -210,11 +211,11 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
   const arquivar = async () => {
     if (!c) return;
     const arq = !c.arquivado_em;
-    if (arq && !window.confirm('Arquivar esta ficha? Ela sai do funil, mas continua em Contatos.')) return;
+    if (arq && !await confirmar('Arquivar esta ficha? Ela sai do funil, mas continua em Contatos.')) return;
     await mudar({ arquivado_em: arq ? new Date().toISOString() : null }, arq ? 'Ficha arquivada.' : 'De volta ao funil.');
   };
   const excluir = async () => {
-    if (!c || !window.confirm(`Excluir a ficha de ${c.nome} de vez? Histórico, tarefas, consultas e documentos também somem. Não dá para desfazer.`)) return;
+    if (!c || !await confirmar(`Excluir a ficha de ${c.nome} de vez? Histórico, tarefas, consultas e documentos também somem. Não dá para desfazer.`)) return;
     const { error } = await crm.from('crm_contatos').delete().eq('id', c.id);
     if (error) { setMsg({ ok: false, t: 'Não foi possível excluir.' }); return; }
     if (docs.length) await crm.storage.from(BUCKET).remove(docs.map((d) => d.caminho));
@@ -240,12 +241,12 @@ export const CrmFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void })
 
   const etapa = etapas.find((e) => e.id === c?.etapa_id);
   const origem = c ? origemDe(c, origens) : null;
-  const trocarOrigem = (o: { id: string; nome: string }) => {
+  const trocarOrigem = async (o: { id: string; nome: string }) => {
     setMenu(null);
     if (!c || o.id === origem?.id) return;
     // indicação precisa dizer quem indicou: abre a edição já com a origem escolhida
     if (/^indica/i.test(o.nome) && !c.indicado_por?.trim()) { if (!editando) abrirEdicao(); setF((x) => ({ ...x, origem_id: o.id })); setMsg({ ok: true, t: 'Preencha "Indicado por" e salve.' }); return; }
-    if (!window.confirm(`Trocar a origem de ${origem?.nome} para ${o.nome}? Isso muda em qual origem este lead conta no Dashboard.`)) return;
+    if (!await confirmar(`Trocar a origem de ${origem?.nome} para ${o.nome}? Isso muda em qual origem este lead conta no Dashboard.`)) return;
     void mudar(o.id === 'off' ? { origem_id: null, indicado_por: null } : { origem_id: o.id }, `Origem alterada para ${o.nome}.`);
   };
   const lead = leads[0];

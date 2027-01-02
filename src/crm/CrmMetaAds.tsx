@@ -12,6 +12,7 @@ import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm } from './crmClient';
 import { trocarDemo } from './demo/estado';
 import './meta-ads.css';
+import { confirmar } from '@/lib/dialogo';
 
 // ------------------------------------------------------------------ formatos
 export const brl = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -435,7 +436,7 @@ export const MetaCampanhas = () => {
   const tot = lista.reduce((s, c) => ({ spend: s.spend + c.spend, imp: s.imp + c.impressions, cli: s.cli + c.clicks, leads: s.leads + c.leads, crm: s.crm + c.leads_crm, cons: s.cons + c.consultas }), { spend: 0, imp: 0, cli: 0, leads: 0, crm: 0, cons: 0 });
   const alternar = async (c: Campanha) => {
     const novo = st(c) === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    if (!window.confirm(`${novo === 'PAUSED' ? 'Pausar' : 'Ativar'} a campanha "${c.nome}" na Meta?`)) return;
+    if (!await confirmar(`${novo === 'PAUSED' ? 'Pausar' : 'Ativar'} a campanha "${c.nome}" na Meta?`)) return;
     setMudando(c.id); setMsg('');
     setLocal((l) => ({ ...l, [c.id]: novo })); // mostra na hora
     const r = await chamarFuncao('meta-ads', { action: 'status_campanha', conexao_id: conexao, campanha_id: c.id, status: novo });
@@ -665,7 +666,7 @@ export const MetaAnalise = () => {
     if (r.data?.analise) setHist((h) => [r.data!.analise, ...h]);
   };
   const apagar = async (id: string) => {
-    if (!window.confirm('Apagar esta análise do histórico?')) return;
+    if (!await confirmar('Apagar esta análise do histórico?')) return;
     setHist((h) => h.filter((x) => x.id !== id));
     await crm.from('meta_analises').delete().eq('id', id);
   };
@@ -749,7 +750,7 @@ const Ga4Config = ({ aoSalvar, propriedade }: { aoSalvar: () => void; propriedad
       </label>
       <div className="ma-acoes">
         <button type="button" className="cx-btn cheio" disabled={ocupado || !prop.trim() || (!js.trim() && !propriedade)} onClick={() => void salvar()}>{ocupado ? 'Conferindo…' : 'Salvar e testar'}</button>
-        {propriedade && <button type="button" className="cx-btn" disabled={ocupado} onClick={async () => { if (!window.confirm('Desconectar o GA4?')) return; await chamarFuncao('meta-ads', { action: 'ga4_apagar' }); memoria.clear(); aoSalvar(); }}>Desconectar</button>}
+        {propriedade && <button type="button" className="cx-btn" disabled={ocupado} onClick={async () => { if (!await confirmar('Desconectar o GA4?')) return; await chamarFuncao('meta-ads', { action: 'ga4_apagar' }); memoria.clear(); aoSalvar(); }}>Desconectar</button>}
       </div>
       {msg && <p className={msg.ok ? 'ma-ok' : 'cx-erro'} role="status">{msg.t}</p>}
     </article>

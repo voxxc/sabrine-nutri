@@ -18,6 +18,7 @@ import {
   type CrmEtapa, type CrmFunil, type CrmPessoa, type MetaConexao, type MetaLead,
 } from './crmClient';
 import './google-ads.css';
+import { confirmar } from '@/lib/dialogo';
 
 type Aba = 'meta' | 'whatsapp' | 'google' | 'gemini' | 'deepseek' | 'openai';
 const ABAS: { id: Aba; rot: string }[] = [
@@ -200,7 +201,7 @@ const ConexoesMeta = ({ aoContar }: { aoContar: (n: number) => void }) => {
                   <button type="button" className="ig-btn" disabled={ocupado === c.id} onClick={() => void acao(c.id, { action: 'testar', conexao_id: c.id }, () => 'Conexão conferida.')}><RefreshCw /> Testar</button>
                   <button type="button" className="ig-btn" onClick={() => setForm(editar(c))}><Pencil /> Editar</button>
                   <button type="button" className="ig-btn fantasma perigo" disabled={ocupado === c.id}
-                    onClick={() => { if (window.confirm(`Remover a conexão "${c.nome}"? Os contatos e leads já recebidos continuam.`)) void acao(c.id, { action: 'apagar', conexao_id: c.id }, () => 'Conexão removida.'); }}>
+                    onClick={async () => { if (await confirmar(`Remover a conexão "${c.nome}"? Os contatos e leads já recebidos continuam.`)) void acao(c.id, { action: 'apagar', conexao_id: c.id }, () => 'Conexão removida.'); }}>
                     <Trash2 /> Remover
                   </button>
                 </div>
@@ -332,7 +333,7 @@ const GoogleAdsCard = () => {
   };
   const testar = async () => { const r = await acao<GadsTeste>('testar'); setTeste(r.error ? { ok: false, error: r.error } : r.data ?? null); };
   const desconectar = async () => {
-    if (!window.confirm('Desconectar o Google Ads? O CRM para de atualizar os números até conectar de novo (os já trazidos continuam salvos).')) return;
+    if (!await confirmar('Desconectar o Google Ads? O CRM para de atualizar os números até conectar de novo (os já trazidos continuam salvos).')) return;
     const r = await acao('desconectar'); setTeste(null); await carregar();
     setAviso(r.error ? { ok: false, t: r.error } : { ok: true, t: 'Google Ads desconectado.' });
   };

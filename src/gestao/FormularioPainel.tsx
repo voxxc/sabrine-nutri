@@ -4,6 +4,7 @@ import { Copy, MessageCircle, Send } from 'lucide-react';
 import { crm, linkWhatsApp, telefoneBonito } from '@/crm/crmClient';
 import { ANAMNESE, chamarFormulario, COLUNAS_FORM, dia, respondida, type Formulario, type Paciente, type Respostas } from './gesClient';
 import { avisarPaciente } from './pacienteLink';
+import { confirmar } from '@/lib/dialogo';
 
 const PERGUNTAS = ANAMNESE.flatMap((b) => b.perguntas);
 const emTexto = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join(', ') : v ?? '').trim();
@@ -68,7 +69,7 @@ export const FormularioPainel = ({ p, r, mudarR, salvar }: { p: Paciente; r: Res
         {wa && <a className="cx-btn" href={`${wa}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer"><MessageCircle className="cx-ico" /> Abrir no WhatsApp</a>}</div>}
       {erro && <p className="cx-erro" role="alert">{erro}</p>}{ok && <p className="crm-ok" role="status">{ok}</p>}
       <div className="crm-form-acoes">
-        {aberto && <button type="button" className="cx-btn" onClick={() => { if (window.confirm(aberto.salvo_em ? 'Cancelar o link? A família já começou a responder e não vai conseguir continuar.' : 'Cancelar o link? Ele para de funcionar.')) void marcar(aberto, { cancelado_em: new Date().toISOString() }); }}>Cancelar link</button>}
+        {aberto && <button type="button" className="cx-btn" onClick={async () => { if (await confirmar(aberto.salvo_em ? 'Cancelar o link? A família já começou a responder e não vai conseguir continuar.' : 'Cancelar o link? Ele para de funcionar.', { ok: 'Cancelar link', nao: 'Voltar' })) void marcar(aberto, { cancelado_em: new Date().toISOString() }); }}>Cancelar link</button>}
         {ativo && !url && <button type="button" className={`cx-btn${novo ? '' : ' cheio'}`} disabled={ocupado} onClick={() => void pedir()}><Send className="cx-ico" /> {ocupado ? 'Gerando…' : aberto ? (vencido ? 'Gerar link de novo' : 'Ver o link') : ultimo ? 'Pedir de novo' : 'Gerar link'}</button>}
         {novo && <button type="button" className="cx-btn cheio" onClick={() => void marcar(novo, { conferido_em: new Date().toISOString() })}>Já conferi</button>}
       </div>

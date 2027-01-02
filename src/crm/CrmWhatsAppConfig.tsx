@@ -4,6 +4,7 @@
 //  * API oficial (Meta): colar App ID, WABA ID, Phone Number ID, App Secret e token; cadastrar o webhook na Meta
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { chamarFuncao, crm, STATUS_CANAL, telefoneBonito, type WaCanal } from './crmClient';
+import { confirmar, perguntar } from '@/lib/dialogo';
 
 type Info = { evolution: 'nao_instalada' | 'online' | 'fora_do_ar'; webhook_meta: string };
 type FormMeta = { canal_id?: string; nome: string; app_id: string; waba_id: string; phone_number_id: string; app_secret: string; token: string };
@@ -59,7 +60,7 @@ export const CrmWhatsAppConfig = ({ somenteReconectar = false }: { somenteRecone
   };
 
   const conectarQr = async () => {
-    const nome = window.prompt('Nome deste WhatsApp (aparece nas conversas):', canais.length ? 'WhatsApp 2' : 'WhatsApp da clínica')?.trim();
+    const nome = await perguntar('Novo número de WhatsApp', { rotulo: 'Nome deste WhatsApp', inicial: canais.length ? 'WhatsApp 2' : 'WhatsApp da clínica', dica: 'É o nome que aparece nas conversas.', ok: 'Continuar' });
     if (!nome) return;
     await acao('criar_evolution', null, { nome }, 'Leia o QR code no celular: WhatsApp › Aparelhos conectados › Conectar aparelho.');
   };
@@ -90,7 +91,7 @@ export const CrmWhatsAppConfig = ({ somenteReconectar = false }: { somenteRecone
   };
 
   const apagar = async (c: WaCanal) => {
-    if (!window.confirm(`Apagar "${c.nome}"? As conversas e mensagens deste número somem do CRM (os contatos continuam).`)) return;
+    if (!await confirmar(`Apagar "${c.nome}"? As conversas e mensagens deste número somem do CRM (os contatos continuam).`)) return;
     await acao('apagar', c, {}, 'Canal apagado.');
   };
 
@@ -177,7 +178,7 @@ export const CrmWhatsAppConfig = ({ somenteReconectar = false }: { somenteRecone
                   <button type="button" className="cx-btn vazado" onClick={() => setMeta({ canal_id: c.id, nome: c.nome, app_id: c.meta_app_id ?? '', waba_id: c.meta_waba_id ?? '', phone_number_id: c.meta_phone_number_id ?? '', app_secret: '', token: '' })}>Editar dados</button>
                 )}
                 {c.tipo === 'evolution' && c.status === 'conectado' && !r && (
-                  <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={() => { if (window.confirm('Desconectar este WhatsApp do CRM?')) void acao('desconectar', c, {}, 'Desconectado.'); }}>Desconectar</button>
+                  <button type="button" className="cx-btn vazado" disabled={!!ocupado} onClick={async () => { if (await confirmar('Desconectar este WhatsApp do CRM?')) void acao('desconectar', c, {}, 'Desconectado.'); }}>Desconectar</button>
                 )}
                 {!r && <button type="button" className="cx-btn vazado crm-apagar" disabled={!!ocupado} onClick={() => void apagar(c)}>Apagar</button>}
               </div>

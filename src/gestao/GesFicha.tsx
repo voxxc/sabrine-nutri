@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import '@/crm/ficha.css';
 import GesPaciente from './GesPaciente';
+import { confirmar } from '@/lib/dialogo';
 
 const GesFicha = ({ id, aoFechar }: { id: string; aoFechar: () => void }) => {
   const [saindo, setSaindo] = useState(false);
   const painel = useRef<HTMLDivElement>(null);
   const pendente = useRef(false); // texto escrito e ainda não salvo
-  const fechar = useCallback(() => {
-    if (pendente.current && !window.confirm('Fechar a ficha e descartar o que ainda não foi salvo?')) return;
+  const fechar = useCallback(async () => {
+    if (pendente.current && !await confirmar('Fechar a ficha e descartar o que ainda não foi salvo?', { ok: 'Descartar', nao: 'Continuar editando', perigo: true })) return;
     pendente.current = false; setSaindo(true); window.setTimeout(aoFechar, 190);
   }, [aoFechar]);
   useEffect(() => { setSaindo(false); painel.current?.querySelector('.fc-rolagem')?.scrollTo(0, 0); }, [id]);

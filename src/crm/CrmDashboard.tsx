@@ -14,6 +14,7 @@ import {
   carregarConfig, carregarPessoas, chamarFuncao, crm, origemDe, origemPaga, STATUS_CONSULTA,
   type CrmConsulta, type CrmContato, type CrmCusto, type CrmEtapa, type CrmFunil, type CrmOrigem, type CrmPessoa, type MetaConexao,
 } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 // ------------------------------------------------------------------ período (Diário / Semana / Mês / Personalizado)
 type Faixa = { tipo: 'dia' | 'semana' | 'mes' | 'custom'; mes: string; de: string; ate: string };
@@ -574,7 +575,7 @@ const CustosFixos = ({ custos, aoFechar }: { custos: CrmCusto[]; aoFechar: () =>
     if (!error) setLista((l) => l.map((x) => (x.id === c.id ? { ...x, fim } : x)));
   };
   const apagar = async (c: CrmCusto) => {
-    if (!window.confirm(`Apagar "${c.nome}"? Some de todos os meses.`)) return;
+    if (!await confirmar(`Apagar "${c.nome}"? Some de todos os meses.`)) return;
     const { error } = await crm.from('crm_custos').delete().eq('id', c.id);
     if (!error) setLista((l) => l.filter((x) => x.id !== c.id));
   };

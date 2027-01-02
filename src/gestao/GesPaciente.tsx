@@ -13,6 +13,7 @@ import {
   ANAMNESE, dia, diaOuMes, grauPorAlimentos, GRAUS, GRUPOS, PERFIS, respondida, RITMO, SITUACAO, TIPO_DOC,
   type Alimento, type Atendimento, type Documento, type GrupoAlimento, type Medida, type Paciente, type Pergunta, type Respostas, type Situacao,
 } from './gesClient';
+import { confirmar } from '@/lib/dialogo';
 
 const BUCKET = 'ges-documentos';
 const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -229,7 +230,7 @@ const GesPaciente = ({ gaveta }: { gaveta?: { id: string; pendente: MutableRefOb
     setAts((l) => [novo, ...l.filter((x) => x.id !== novo.id)]); setNova(null); setMsg({ ok: true, t: 'Atendimento salvo.' }); avisarPaciente(p.id);
   };
   const apagar = async (tabela: string, k: string, tirar: () => void, voltar: () => void, pergunta: string) => {
-    if (!window.confirm(pergunta)) return;
+    if (!await confirmar(pergunta)) return;
     tirar(); const { data, error } = await crm.from(tabela).delete().eq('id', k).select('id');
     if (error || !data?.length) { voltar(); falha('Não foi possível apagar.'); } else avisarPaciente(p.id);
   };
@@ -335,7 +336,7 @@ const GesPaciente = ({ gaveta }: { gaveta?: { id: string; pendente: MutableRefOb
               <dl className="gp-dados">{info.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v ? '' : 'falta'}>{v ?? 'Falta preencher'}</dd></div>)}</dl>
               {p.nome_original && p.nome_original !== p.nome && <p className="cx-dica-esq">No sistema antigo: {p.nome_original}</p>}
               {contato && <LinkFicha className="crm-link" id={contato.id}>Abrir a ficha do lead</LinkFicha>}
-              {!p.arquivado_em && <button type="button" className="crm-link" onClick={() => { if (window.confirm('Arquivar este paciente? Nada é apagado: ele sai da lista e pode voltar quando quiser.')) void salvar({ arquivado_em: new Date().toISOString() }, 'Paciente arquivado.'); }}>Arquivar</button>}
+              {!p.arquivado_em && <button type="button" className="crm-link" onClick={async () => { if (await confirmar('Arquivar este paciente? Nada é apagado: ele sai da lista e pode voltar quando quiser.')) void salvar({ arquivado_em: new Date().toISOString() }, 'Paciente arquivado.'); }}>Arquivar</button>}
             </section>
             {familia.length > 0 && <section className="cx-bloco"><div className="cx-bloco-cab"><h3>Mesmo telefone</h3></div><p className="cx-dica-esq">Provável família. São fichas separadas.</p><ul className="gp-familia">{familia.map((f) => <li key={f.id}><LinkPaciente id={f.id}>{f.nome}</LinkPaciente></li>)}</ul></section>}
           </aside>
@@ -353,7 +354,7 @@ const GesPaciente = ({ gaveta }: { gaveta?: { id: string; pendente: MutableRefOb
                 <Campo rot="Evolução: o que a família contou e o que você observou" inteiro><textarea className="cx-input cx-textarea" rows={6} value={nova.evolucao} onChange={(e) => setNova({ ...nova, evolucao: e.target.value })} maxLength={20000} /></Campo>
                 <Campo rot="Conduta: orientações e próximos passos" inteiro><textarea className="cx-input cx-textarea" rows={4} value={nova.conduta} onChange={(e) => setNova({ ...nova, conduta: e.target.value })} maxLength={20000} /></Campo>
               </div>
-              <div className="crm-form-acoes"><button type="button" className="cx-btn" onClick={() => { if (!(nova.evolucao || nova.conduta) || window.confirm('Descartar o que foi escrito?')) setNova(null); }}>Cancelar</button><button type="submit" className="cx-btn cheio">Salvar atendimento</button></div>
+              <div className="crm-form-acoes"><button type="button" className="cx-btn" onClick={async () => { if (!(nova.evolucao || nova.conduta) || await confirmar('Descartar o que foi escrito?')) setNova(null); }}>Cancelar</button><button type="submit" className="cx-btn cheio">Salvar atendimento</button></div>
             </form>
           )}
           {agendar && contato && <CrmConsultasContato iniciarAgendando jaPaciente={ats.length > 0 || docs.some((d) => d.importado)} contatoId={contato.id} funilId={contato.funil_id} etapaId={contato.etapa_id} etapas={etapas} pessoas={pessoas} aoMudarEtapa={() => void carregarConsultas(contato.id)} />}

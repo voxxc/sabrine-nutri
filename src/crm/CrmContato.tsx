@@ -11,6 +11,7 @@ import {
   numeroOuNulo, telefoneBonito, telefoneCanonico,
   type CrmContato as Contato, type CrmEtapa, type CrmEvento, type CrmFunil, type CrmOrigem, type CrmPessoa, type CrmTarefa, type CrmTipoEvento, type MetaLead,
 } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 type Form = Record<'nome' | 'telefone' | 'email' | 'cidade' | 'crianca_nome' | 'crianca_nascimento' | 'queixa' | 'origem_id'
   | 'indicado_por' | 'valor_previsto' | 'valor_fechado' | 'motivo_perda' | 'observacoes', string>;
@@ -142,7 +143,7 @@ const CrmContato = () => {
   };
 
   const apagarEvento = async (ev: CrmEvento) => {
-    if (!window.confirm('Apagar este registro do histórico?')) return;
+    if (!await confirmar('Apagar este registro do histórico?')) return;
     setEventos((l) => l.filter((x) => x.id !== ev.id));
     const { error } = await crm.from('crm_eventos').delete().eq('id', ev.id);
     if (error) void recarregarEventos();
@@ -150,7 +151,7 @@ const CrmContato = () => {
 
   const virarPaciente = async () => {
     if (!c.crianca_nome?.trim()) { setMsg({ tipo: 'erro', texto: 'Preencha e salve o nome da criança antes.' }); return; }
-    if (!window.confirm(`Cadastrar ${c.crianca_nome} como paciente no NeuroPaladar?`)) return;
+    if (!await confirmar(`Cadastrar ${c.crianca_nome} como paciente no NeuroPaladar?`)) return;
     const { data, error } = await crm.rpc('crm_virar_paciente', { _contato: c.id });
     if (error || !data) { setMsg({ tipo: 'erro', texto: 'Não foi possível cadastrar a criança. Tente de novo.' }); return; }
     setC({ ...c, paciente_id: data as string });
@@ -160,12 +161,12 @@ const CrmContato = () => {
 
   const arquivar = async () => {
     const arq = !c.arquivado_em;
-    if (arq && !window.confirm('Arquivar este contato? Ele sai do funil, mas continua na lista de contatos.')) return;
+    if (arq && !await confirmar('Arquivar este contato? Ele sai do funil, mas continua na lista de contatos.')) return;
     await mudar({ arquivado_em: arq ? new Date().toISOString() : null }, arq ? 'Contato arquivado.' : 'Contato de volta ao funil.');
   };
 
   const apagar = async () => {
-    if (!window.confirm(`Apagar ${c.nome} de vez? O histórico e as tarefas também somem. Não dá para desfazer.`)) return;
+    if (!await confirmar(`Apagar ${c.nome} de vez? O histórico e as tarefas também somem. Não dá para desfazer.`)) return;
     const { error } = await crm.from('crm_contatos').delete().eq('id', c.id);
     if (error) { setMsg({ tipo: 'erro', texto: 'Não foi possível apagar.' }); return; }
     nav('/crm/contatos', { replace: true });

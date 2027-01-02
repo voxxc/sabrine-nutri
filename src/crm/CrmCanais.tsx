@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useNpAuth } from '@/terapia/NpAuthContext';
 import { CrmCabecalho } from './CrmUi';
 import { chamarFuncao, crm, dataHora, STATUS_CANAL, telefoneBonito, type WaCanal } from './crmClient';
+import { confirmar } from '@/lib/dialogo';
 
 type Msg = { tipo: 'ok' | 'erro'; texto: string } | null;
 const Aviso = ({ msg }: { msg: Msg }) => (msg ? <p className={msg.tipo === 'erro' ? 'cx-erro' : 'crm-ok'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p> : null);
@@ -254,7 +255,7 @@ export const CrmInstagramConfig = () => {
               <div className="crm-wa-botoes">
                 <button type="button" className="cx-btn" disabled={ocupado} onClick={() => void acao({ action: 'atualizar', canal_id: c.id }, 'Conexão conferida.')}>Conferir</button>
                 <button type="button" className="cx-btn" onClick={() => setForm({ canal_id: c.id, nome: c.nome, app_id: c.meta_app_id ?? '', page_id: c.meta_page_id ?? '', app_secret: '', token: '' })}>Editar</button>
-                <button type="button" className="cx-btn crm-apagar" disabled={ocupado} onClick={() => { if (window.confirm(`Apagar "${c.nome}"? As conversas do Instagram somem do CRM.`)) void acao({ action: 'apagar', canal_id: c.id }, 'Conta desconectada.'); }}>Apagar</button>
+                <button type="button" className="cx-btn crm-apagar" disabled={ocupado} onClick={async () => { if (await confirmar(`Apagar "${c.nome}"? As conversas do Instagram somem do CRM.`)) void acao({ action: 'apagar', canal_id: c.id }, 'Conta desconectada.'); }}>Apagar</button>
               </div>
             )}
           </section>

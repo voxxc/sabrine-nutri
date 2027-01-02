@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Settings, Trash2 } from 'lucide-react';
 import { CrmSecao } from '@/crm/CrmConfigLayout';
 import { np } from './npClient';
 import { useNpAuth } from './NpAuthContext';
+import { confirmar } from '@/lib/dialogo';
 
 const ABAS = [
   { para: 'categorias', rot: 'Categorias' },
@@ -84,7 +85,7 @@ const ListaEditavel = ({ tabela, filtro, extra, comDescricao, max }: {
     await Promise.all([np.from(tabela).update({ ordem: b.ordem }).eq('id', a.id), np.from(tabela).update({ ordem: a.ordem }).eq('id', b.id)]);
   };
   const apagar = async (x: Linha) => {
-    if (!window.confirm(`Apagar "${x.nome}"? Os conteúdos ligados a ele ficam sem essa marcação.`)) return;
+    if (!await confirmar(`Apagar "${x.nome}"? Os conteúdos ligados a ele ficam sem essa marcação.`)) return;
     setLista((l) => (l ?? []).filter((y) => y.id !== x.id));
     const { error } = await np.from(tabela).delete().eq('id', x.id);
     if (error) setErro('Não foi possível apagar (pode estar em uso).');
